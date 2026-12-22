@@ -312,13 +312,7 @@ fn PatternExpander::class_to_item(
     span,
     items: class
     .ranges()
-    .map(r => {
-      @ast.ClassSetItem::Range({
-        span,
-        start: literal(r.start()),
-        end: literal(r.end()),
-      })
-    }),
+    .map(r => Range({ span, start: literal(r.start()), end: literal(r.end()), })),
   }
   union.into_item()
 }
