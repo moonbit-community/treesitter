@@ -75,6 +75,8 @@ priv struct PatternArguments {
   positional : Array[PatternNode]
   labeled : Array[LabeledPattern]
   has_ellipsis : Bool
+  /// There is a `$...ARGS`.
+  records_rest : Bool
 }
 
 ///|
@@ -110,6 +112,8 @@ priv enum Placeholder {
   Name(String)
   EllipsisName(String)
   Dots
+  /// `...` alone on an unindented line.
+  LineDots
   Str(PatternNode)
 }
 
@@ -305,7 +309,14 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
         )
       }
       copy(i)
-      pieces.push(Placeholder(index=placeholder("...", Dots), readings=Lower))
+      let index = if (i == 0 || text[i - 1] == '\n') &&
+        text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        is (['\n', ..] | []) {
+        placeholder("...\n", LineDots)
+      } else {
+        placeholder("...", Dots)
+      }
+      pieces.push(Placeholder(index~, readings=Lower))
       i += 3
       copied = i
       previous_word = ""
@@ -451,7 +462,7 @@ fn Lexed::placeholder_of(
         match placeholder {
           Name(name) => Metavariable(name)
           EllipsisName(name) => EllipsisMetavariable(name)
-          Dots => Ellipsis
+          Dots | LineDots => Ellipsis
           Str(node) => node
         },
       )
@@ -510,6 +521,15 @@ fn build_pattern(
     let labeled = []
     let positional = []
     for i in 1..<children.length() {
+      if children[i] is Ellipsis &&
+        lexed.placeholders.search_by(p => p is LineDots) is Some(at) &&
+        nodes[i].text == Some("\{placeholder_prefix}\{at}_") {
+        // A new line does not end an expression.
+        raise PatternError(
+          message="`...` on a line of its own continues the expression before it; write `;;` before it, or put it on the same line if it stands for arguments",
+          offset=0,
+        )
+      }
       if nodes[i].kind == calls.labeled_argument &&
         children[i] is Tree(argument) &&
         nodes[i].children.search_by(j => {
@@ -527,14 +547,12 @@ fn build_pattern(
         positional.push(children[i])
       }
     }
-    // `$...ARGS` records everything it stands for, in order.
-    if !positional.iter().any(p => p is EllipsisMetavariable(_)) {
-      arguments = Some({
-        positional,
-        labeled,
-        has_ellipsis: positional.iter().any(p => p is Ellipsis),
-      })
-    }
+    arguments = Some({
+      positional,
+      labeled,
+      has_ellipsis: positional.iter().any(p => p.is_ellipsis()),
+      records_rest: positional.iter().any(p => p is EllipsisMetavariable(_)),
+    })
   }
   Tree({
     kind: node.kind,

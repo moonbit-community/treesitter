@@ -139,8 +139,10 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
   Semgrep, `rec` is ignored, so this includes `let rec f ... in f`.
 - After a nested `let ... in`, what follows belongs to its body: `a; ...; b` does
   not match across it.
-- With `$...ARGS` in a call, labelled arguments have to be where the pattern has
-  them. With `...` they can be anywhere.
+- The arguments `$...ARGS` stands for have to be next to each other:
+  `f ~x:$X $...ARGS` does not match `f a ~x:1 b`, but `f ~x:$X ...` does.
+- `...` alone on a line needs `;;` before it when it stands for definitions: a new
+  line does not end an expression.
 - `try $E` reports the whole `try`, with its cases.
 - Function parameters match as they are written: `~x` is not `~(x : int)`.
 - Code in optional parameter defaults, `else begin ... end` and some other

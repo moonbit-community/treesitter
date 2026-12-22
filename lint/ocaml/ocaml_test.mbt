@@ -439,3 +439,33 @@ test "numbers and units are not looked for as they are written" {
   check("x land 255", "let _ = x land 0xff", ["x land 0xff"])
   check("f ()", "let _ = f begin end", ["f begin end"])
 }
+
+///|
+test "recorded arguments" {
+  check("f ~x:$X $...ARGS", "let _ = f ~x a; f a ~x:1; f ~x:1 ~y:2 a; f a", [
+    "f ~x a", "f a ~x:1", "f ~x:1 ~y:2 a",
+  ])
+  check("f ~x:$X $...ARGS", "let _ = f a ~x:1 b", [])
+  check("f $X $...ARGS", "let _ = f ~x:1 a; f a ~x:1", ["f a ~x:1"])
+}
+
+///|
+test "`...` on a line of its own" {
+  assert_true(
+    pattern_error("let $X = foo ()\n...\nlet $Y = bar $X").contains(
+      "write `;;`",
+    ),
+  )
+  check(
+    "let $X = foo ()\n;;\n...\nlet $Y = bar $X",
+    "let a = foo ()\nlet u = 0\nlet b = bar a",
+    ["let a = foo ()\nlet u = 0\nlet b = bar a"],
+  )
+  check("f 1\n  ...\n  3", "let _ = f 1 2 3", ["f 1 2 3"])
+}
+
+///|
+test "names and quotes in patterns" {
+  check("f é' '\"' $X", "let _ = f é' '\"' 1", ["f é' '\"' 1"])
+  check("(* '''\"' *) f $X", "let _ = f 1", ["f 1"])
+}

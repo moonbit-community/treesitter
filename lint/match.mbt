@@ -94,6 +94,24 @@ priv struct Matcher {
 type Continuation = () -> Bool raise BudgetExceeded
 
 ///|
+/// Whether the code is a name, a path or a plain number. It never needs
+/// parentheses, and may be where they are not allowed, as in `fun x -> ...`.
+fn Matcher::is_name(self : Matcher, binding : Binding) -> Bool {
+  self.tree.source.bytes[binding.start:binding.end]
+  .iter()
+  .all(b => {
+    b
+    is (b'a'..<=b'z'
+    | b'A'..<=b'Z'
+    | b'0'..<=b'9'
+    | b'_'
+    | b'.'
+    | b'\''
+    | b'\x80'..<=b'\xff')
+  })
+}
+
+///|
 fn Matcher::bind(
   self : Matcher,
   name : String,
@@ -109,7 +127,9 @@ fn Matcher::bind(
       if !self.tree.same_binding(bound, binding, self.budget) {
         return false
       }
-      if bound.outer_start < bound.start || binding.outer_start == binding.start {
+      if bound.outer_start < bound.start ||
+        binding.outer_start == binding.start ||
+        self.is_name(bound) {
         return k()
       }
       // A fix needs the parentheses if one of the places does.
@@ -402,6 +422,7 @@ fn Matcher::any_order(
 
 ///|
 priv struct LabeledArgument {
+  index : Int32
   label : Int32
   value : Int32?
   optional : Bool
@@ -434,6 +455,7 @@ fn Matcher::labeled_argument(self : Matcher, index : Int32) -> LabeledArgument? 
     return None
   }
   Some({
+    index,
     label: node.children[at],
     value: argument_value(node.children, at),
     optional: nodes[node.children[0]].kind == calls.optional_marker,
@@ -479,10 +501,58 @@ fn Matcher::call(
     return false
   }
   self.node(pattern.children[0], callee, () => {
-    self.labels(arguments, 0, labeled, Array::make(labeled.length(), false), () => {
-      self.siblings(arguments.positional, positional, end, k)
+    let used = Array::make(labeled.length(), false)
+    self.labels(arguments, 0, labeled, used, () => {
+      if !arguments.records_rest {
+        return self.siblings(arguments.positional, positional, end, k)
+      }
+      // `$...ARGS` also stands for the labelled arguments that are left.
+      let left = rest.filter(index => {
+        !labeled
+        .iter()
+        .zip(used.iter())
+        .any(entry => entry.0.index == index && entry.1)
+      })
+      self.siblings(arguments.positional, left, end, () => {
+        self.are_arguments(arguments.positional) && k()
+      })
     })
   })
+}
+
+///|
+/// Whether what the metavariables of a call with `$...ARGS` stand for can be
+/// copied: `$...ARGS` cannot leave out an argument in the middle, and only
+/// `$...ARGS` stands for labelled ones.
+fn Matcher::are_arguments(
+  self : Matcher,
+  positional : Array[PatternNode],
+) -> Bool {
+  let nodes = self.tree.nodes
+  for pattern in positional {
+    guard pattern is (Metavariable(name) | EllipsisMetavariable(name)) else {
+      continue
+    }
+    for entry in self.bindings {
+      if entry.0 != name {
+        continue
+      }
+      match entry.1.bound {
+        Node(index) =>
+          if nodes[index].kind == self.language.calls.labeled_argument {
+            return false
+          }
+        Nodes(indices) =>
+          for i in 1..<indices.length() {
+            if indices[i] != nodes[indices[i - 1]].last + 1 {
+              return false
+            }
+          }
+        Content(_) => ()
+      }
+    }
+  }
+  true
 }
 
 ///|
@@ -511,7 +581,7 @@ fn Matcher::labels(
     if used[j] {
       continue
     }
-    let { label, value, optional, typed, } = argument
+    let { label, value, optional, typed, .. } = argument
     // `~x:e` and `?x:e` pass different values; `~(x : t)` has a type instead.
     if optional != pattern.optional || typed != pattern.typed {
       continue

@@ -523,3 +523,21 @@ test "fixes keep parentheses, wherever the metavariable is bound first" {
     assert_eq(findings.map(f => f.fix), [Some("g (1 + 2)")])
   }
 }
+
+///|
+test "fixes do not add parentheses to names" {
+  for
+    entry in [
+      (
+        "pattern: \"{ $F = $F }\"\nfix: \"{ $F }\"", "let f x = { x = (x) }", "{ x }",
+      ),
+      (
+        "pattern: fun $X -> f $X\nfix: fun $X -> g $X", "let h = fun x -> f begin x end",
+        "fun x -> g x",
+      ),
+      ("pattern: ($X, f $X)\nfix: g $X", "let _ = (-1, f (-1))", "g (-1)"),
+    ] {
+    let (_, findings) = run(entry.0, entry.1)
+    assert_eq(findings.map(f => f.fix), [Some(entry.2)])
+  }
+}

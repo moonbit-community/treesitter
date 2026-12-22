@@ -211,7 +211,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       }
       return None
     }
-    if at(start + 2) == '\'' {
+    if at(start + 2) == '\'' && !(at(start + 1) is ('\'' | '\n' | '\r')) {
       return Some(Opaque(start + 3))
     }
     // Outside the basic plane, a character has two units.
@@ -220,7 +220,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
     }
     return None
   }
-  if c is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9') {
+  if c is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9' | 0x80..<=0xFFFF) {
     let mut end = start + 1
     while at(end)
           is ('a'..<='z'
@@ -314,7 +314,14 @@ fn comment_end(text : String, start : Int32) -> Int32 {
         return i
       }
     } else if text[i]
-      is ('"' | '\'' | '{' | 'a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') &&
+      is ('"'
+      | '\''
+      | '{'
+      | 'a'..<='z'
+      | 'A'..<='Z'
+      | '0'..<='9'
+      | '_'
+      | 0x80..<=0xFFFF) &&
       literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) {
       i = end
     } else {
