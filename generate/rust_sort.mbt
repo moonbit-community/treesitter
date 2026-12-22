@@ -64,9 +64,7 @@ fn[T] UnstableSorter::swap(
   a : Int32,
   b : Int32,
 ) -> Unit {
-  let tmp = self.v[a]
-  self.v[a] = self.v[b]
-  self.v[b] = tmp
+  self.v.swap(a, b)
 }
 
 ///|
@@ -353,27 +351,27 @@ fn[T] UnstableSorter::small_sort_network(
   }
   let scratch = self.v[base:base + len].to_owned()
   self.bidirectional_merge(base, len, scratch)
-  for i in 0..<len {
-    self.v[base + i] = scratch[i]
-  }
+  scratch[:len].blit_to(self.v, dst_offset=base)
 }
 
 ///|
-/// Merges the two sorted halves of `v[base..base + len]` into `dst`.
+/// Merges the two sorted halves of `v[base..base + len]` into
+/// `dst[dst_base..dst_base + len]`.
 fn[T] UnstableSorter::bidirectional_merge(
   self : UnstableSorter[T],
   base : Int32,
   len : Int32,
   dst : Array[T],
+  dst_base~ : Int32 = 0,
 ) -> Unit {
   let src = self.v
   let len_div_2 = len / 2
   let mut left = base
   let mut right = base + len_div_2
-  let mut d = 0
+  let mut d = dst_base
   let mut left_rev = base + len_div_2 - 1
   let mut right_rev = base + len - 1
-  let mut d_rev = len - 1
+  let mut d_rev = dst_base + len - 1
   for _ in 0..<len_div_2 {
     // merge_up
     let is_l = !(self.is_less)(src[right], src[left])
@@ -414,95 +412,99 @@ fn[T] UnstableSorter::swap_if_less(
 }
 
 ///|
+let sort9_pairs : ReadOnlyArray[(Int32, Int32)] = [
+  (0, 3),
+  (1, 7),
+  (2, 5),
+  (4, 8),
+  (0, 7),
+  (2, 4),
+  (3, 8),
+  (5, 6),
+  (0, 2),
+  (1, 3),
+  (4, 5),
+  (7, 8),
+  (1, 4),
+  (3, 6),
+  (5, 7),
+  (0, 1),
+  (2, 4),
+  (3, 5),
+  (6, 8),
+  (2, 3),
+  (4, 5),
+  (6, 7),
+  (1, 2),
+  (3, 4),
+  (5, 6),
+]
+
+///|
 fn[T] UnstableSorter::sort9_optimal(
   self : UnstableSorter[T],
   b : Int32,
 ) -> Unit {
-  let pairs = [
-    (0, 3),
-    (1, 7),
-    (2, 5),
-    (4, 8),
-    (0, 7),
-    (2, 4),
-    (3, 8),
-    (5, 6),
-    (0, 2),
-    (1, 3),
-    (4, 5),
-    (7, 8),
-    (1, 4),
-    (3, 6),
-    (5, 7),
-    (0, 1),
-    (2, 4),
-    (3, 5),
-    (6, 8),
-    (2, 3),
-    (4, 5),
-    (6, 7),
-    (1, 2),
-    (3, 4),
-    (5, 6),
-  ]
-  for p in pairs {
+  for p in sort9_pairs {
     self.swap_if_less(b, p.0, p.1)
   }
 }
+
+///|
+let sort13_pairs : ReadOnlyArray[(Int32, Int32)] = [
+  (0, 12),
+  (1, 10),
+  (2, 9),
+  (3, 7),
+  (5, 11),
+  (6, 8),
+  (1, 6),
+  (2, 3),
+  (4, 11),
+  (7, 9),
+  (8, 10),
+  (0, 4),
+  (1, 2),
+  (3, 6),
+  (7, 8),
+  (9, 10),
+  (11, 12),
+  (4, 6),
+  (5, 9),
+  (8, 11),
+  (10, 12),
+  (0, 5),
+  (3, 8),
+  (4, 7),
+  (6, 11),
+  (9, 10),
+  (0, 1),
+  (2, 5),
+  (6, 9),
+  (7, 8),
+  (10, 11),
+  (1, 3),
+  (2, 4),
+  (5, 6),
+  (9, 10),
+  (1, 2),
+  (3, 4),
+  (5, 7),
+  (6, 8),
+  (2, 3),
+  (4, 5),
+  (6, 7),
+  (8, 9),
+  (3, 4),
+  (5, 6),
+]
 
 ///|
 fn[T] UnstableSorter::sort13_optimal(
   self : UnstableSorter[T],
   b : Int32,
 ) -> Unit {
-  let pairs = [
-    (0, 12),
-    (1, 10),
-    (2, 9),
-    (3, 7),
-    (5, 11),
-    (6, 8),
-    (1, 6),
-    (2, 3),
-    (4, 11),
-    (7, 9),
-    (8, 10),
-    (0, 4),
-    (1, 2),
-    (3, 6),
-    (7, 8),
-    (9, 10),
-    (11, 12),
-    (4, 6),
-    (5, 9),
-    (8, 11),
-    (10, 12),
-    (0, 5),
-    (3, 8),
-    (4, 7),
-    (6, 11),
-    (9, 10),
-    (0, 1),
-    (2, 5),
-    (6, 9),
-    (7, 8),
-    (10, 11),
-    (1, 3),
-    (2, 4),
-    (5, 6),
-    (9, 10),
-    (1, 2),
-    (3, 4),
-    (5, 7),
-    (6, 8),
-    (2, 3),
-    (4, 5),
-    (6, 7),
-    (8, 9),
-    (3, 4),
-    (5, 6),
-  ]
-  for p in pairs {
+  for p in sort13_pairs {
     self.swap_if_less(b, p.0, p.1)
   }
 }
@@ -556,50 +558,19 @@ fn[T] UnstableSorter::small_sort_general(
   if len < 2 {
     return
   }
-  let v = self.v
   let len_div_2 = len / 2
-  let scratch = v[base:base + len].to_owned()
+  let scratch = self.v[base:base + len].to_owned()
   let presorted_len = if len >= 8 {
     self.sort4_stable(base, scratch, 0)
     self.sort4_stable(base + len_div_2, scratch, len_div_2)
     4
   } else {
-    scratch[0] = v[base]
-    scratch[len_div_2] = v[base + len_div_2]
     1
   }
-  for offset in [0, len_div_2] {
-    let desired_len = if offset == 0 { len_div_2 } else { len - len_div_2 }
-    for i in presorted_len..<desired_len {
-      scratch[offset + i] = v[base + offset + i]
-      // `insert_tail` within `scratch[offset..]`.
-      let tail = offset + i
-      let mut sift = tail - 1
-      if (self.is_less)(scratch[tail], scratch[sift]) {
-        let tmp = scratch[tail]
-        let mut dst = tail
-        while true {
-          scratch[dst] = scratch[sift]
-          dst = sift
-          if sift == offset {
-            break
-          }
-          sift -= 1
-          if !(self.is_less)(tmp, scratch[sift]) {
-            break
-          }
-        }
-        scratch[dst] = tmp
-      }
-    }
-  }
-  // Merge `scratch` back into `v[base..base + len]`.
-  let merged = scratch.copy()
-  let sorter = { v: scratch, is_less: self.is_less, small: self.small, }
-  sorter.bidirectional_merge(0, len, merged)
-  for i in 0..<len {
-    v[base + i] = merged[i]
-  }
+  let sorter = { ..self, v: scratch, }
+  sorter.insertion_sort_shift_left(0, len_div_2, presorted_len)
+  sorter.insertion_sort_shift_left(len_div_2, len - len_div_2, presorted_len)
+  sorter.bidirectional_merge(0, len, self.v, dst_base=base)
 }
 
 ///|

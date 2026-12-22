@@ -83,13 +83,15 @@ fn RenderedParser::to_language(self : RenderedParser) -> @language.Language {
       }
     }
   }
-  let external_scanner_states = []
-  for externals in self.external_lex_states {
-    let row = Array::make(self.external_token_count, false)
+  let external_scanner_states = Array::make(
+    self.external_lex_states.length() * self.external_token_count,
+    false,
+  )
+  for i, externals in self.external_lex_states {
+    let base = i * self.external_token_count
     for index in externals {
-      row[index] = true
+      external_scanner_states[base + index] = true
     }
-    external_scanner_states.push_iter(row.iter())
   }
   let reserved_words = []
   if with_reserved_words && self.reserved_word_sets.length() > 1 {

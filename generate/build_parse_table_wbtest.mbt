@@ -41,10 +41,7 @@ test "auxiliary context lookup" {
   let second = contexts.push(grammar, first, [auxiliary_use(y_repeat, block)])
   let third = contexts.push(grammar, second, [auxiliary_use(x_repeat, block)])
   let parents = (context, symbol) => {
-    match contexts.parents(context, symbol) {
-      Some(view) => Some(view.to_owned())
-      None => None
-    }
+    contexts.parents(context, symbol).map(view => view.to_owned())
   }
 
   // The nearest context has the symbol.

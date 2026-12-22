@@ -232,27 +232,22 @@ fn Generator::symbol_lists(
   })
   for symbol in self.parse_table.symbols {
     let value = self.symbol_order[symbol]
-    names[value] = self.str_pool.resolve(
-      match self.default_aliases.get(symbol) {
-        Some(alias) => alias.value
-        None => self.metadata_for_symbol(symbol).0
-      },
-    )
+    let (name_id, kind) = match self.default_aliases.get(symbol) {
+      Some(alias) => (alias.value, alias.kind())
+      None => self.metadata_for_symbol(symbol)
+    }
+    names[value] = self.str_pool.resolve(name_id)
     public_symbols[value] = self.symbol_order[self.symbol_map[symbol]]
-    metadata[value] = match self.default_aliases.get(symbol) {
-      Some(alias) => { visible: true, named: alias.is_named, supertype: false, }
-      None =>
-        match self.metadata_for_symbol(symbol).1 {
-          Named => { visible: true, named: true, supertype: false, }
-          Anonymous => { visible: true, named: false, supertype: false, }
-          Hidden =>
-            {
-              visible: false,
-              named: true,
-              supertype: self.syntax_grammar.supertype_symbols.contains(symbol),
-            }
-          Auxiliary => { visible: false, named: false, supertype: false, }
+    metadata[value] = match kind {
+      Named => { visible: true, named: true, supertype: false, }
+      Anonymous => { visible: true, named: false, supertype: false, }
+      Hidden =>
+        {
+          visible: false,
+          named: true,
+          supertype: self.syntax_grammar.supertype_symbols.contains(symbol),
         }
+      Auxiliary => { visible: false, named: false, supertype: false, }
     }
   }
   for i, alias in self.unique_aliases {

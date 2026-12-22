@@ -182,17 +182,27 @@ fn RenderedParser::add_stats(self : RenderedParser, w : CWriter) -> Unit {
 }
 
 ///|
+fn RenderedParser::each_symbol_and_alias(
+  self : RenderedParser,
+  f : (Int32) -> Unit,
+) -> Unit {
+  for value in self.symbol_values {
+    f(value)
+  }
+  for value in self.symbol_count..<(self.symbol_count + self.alias_count) {
+    f(value)
+  }
+}
+
+///|
 fn RenderedParser::add_symbol_enum(self : RenderedParser, w : CWriter) -> Unit {
   w.add_line("enum ts_symbol_identifiers {")
   w.indent()
-  for value in self.symbol_values {
+  self.each_symbol_and_alias(value => {
     if value != 0 {
       w.add_line("\{self.idents[value]} = \{value},")
     }
-  }
-  for value in self.symbol_count..<(self.symbol_count + self.alias_count) {
-    w.add_line("\{self.idents[value]} = \{value},")
-  }
+  })
   w.dedent()
   w.add_line("};")
   w.add_line("")
@@ -205,16 +215,11 @@ fn RenderedParser::add_symbol_names_list(
 ) -> Unit {
   w.add_line("static const char * const ts_symbol_names[] = {")
   w.indent()
-  for value in self.symbol_values {
+  self.each_symbol_and_alias(value => {
     w.add_line(
       "[\{self.idents[value]}] = \"\{Generator::sanitize_str(self.symbol_names[value])}\",",
     )
-  }
-  for value in self.symbol_count..<(self.symbol_count + self.alias_count) {
-    w.add_line(
-      "[\{self.idents[value]}] = \"\{Generator::sanitize_str(self.symbol_names[value])}\",",
-    )
-  }
+  })
   w.dedent()
   w.add_line("};")
   w.add_line("")
@@ -227,16 +232,11 @@ fn RenderedParser::add_unique_symbol_map(
 ) -> Unit {
   w.add_line("static const TSSymbol ts_symbol_map[] = {")
   w.indent()
-  for value in self.symbol_values {
+  self.each_symbol_and_alias(value => {
     w.add_line(
       "[\{self.idents[value]}] = \{self.idents[self.public_symbol_map[value]]},",
     )
-  }
-  for value in self.symbol_count..<(self.symbol_count + self.alias_count) {
-    w.add_line(
-      "[\{self.idents[value]}] = \{self.idents[self.public_symbol_map[value]]},",
-    )
-  }
+  })
   w.dedent()
   w.add_line("};")
   w.add_line("")
@@ -280,7 +280,7 @@ fn RenderedParser::add_symbol_metadata_list(
 ) -> Unit {
   w.add_line("static const TSSymbolMetadata ts_symbol_metadata[] = {")
   w.indent()
-  let print = (value : Int32) => {
+  self.each_symbol_and_alias(value => {
     let metadata = self.symbol_metadata[value]
     w.add_line("[\{self.idents[value]}] = {")
     w.indent()
@@ -291,13 +291,7 @@ fn RenderedParser::add_symbol_metadata_list(
     }
     w.dedent()
     w.add_line("},")
-  }
-  for value in self.symbol_values {
-    print(value)
-  }
-  for value in self.symbol_count..<(self.symbol_count + self.alias_count) {
-    print(value)
-  }
+  })
   w.dedent()
   w.add_line("};")
   w.add_line("")
@@ -431,7 +425,6 @@ fn RenderedParser::add_supertype_map(
   w.add_line("static const TSMapSlice ts_supertype_map_slices[] = {")
   w.indent()
   let mut row_id = 0
-  let supertype_ids = [0]
   for row in self.supertype_rows {
     let (supertype, subtypes) = row
     let length = subtypes.length()
@@ -439,22 +432,22 @@ fn RenderedParser::add_supertype_map(
       "[\{self.idents[supertype]}] = {.index = \{row_id}, .length = \{length}},",
     )
     row_id += length
-    supertype_ids.push(row_id)
   }
   w.dedent()
   w.add_line("};")
   w.add_line("")
   w.add_line("static const TSSymbol ts_supertype_map_entries[] = {")
   w.indent()
-  for i, row in self.supertype_rows {
-    let row_index = supertype_ids[i]
+  let mut row_index = 0
+  for row in self.supertype_rows {
+    let (_, subtypes) = row
     w.add_line("[\{row_index}] =")
     w.indent()
-    for subtype in row.1 {
-      w.add_whitespace()
-      w.add("\{self.idents[subtype]},\n")
+    for subtype in subtypes {
+      w.add_line("\{self.idents[subtype]},")
     }
     w.dedent()
+    row_index += subtypes.length()
   }
   w.dedent()
   w.add_line("};")

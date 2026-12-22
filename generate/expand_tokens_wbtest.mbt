@@ -5,46 +5,38 @@
 fn simulate_nfa(grammar : LexicalGrammar, s : String) -> (Int32, String)? {
   let start_states = grammar.variables.map(v => v.start_state)
   let cursor = NfaCursor::new(grammar.nfa, start_states)
-  let chars : Array[Char] = s.iter().collect()
-  let slice = (start : Int32, end : Int32) => {
-    String::from_array(chars[start:end])
-  }
+  let chars = s.to_array()
   let mut result : (Int32, String)? = None
   let mut result_precedence = -2147483648
   let mut start_char = 0
   let mut end_char = 0
-  for c in chars {
+  let record_completions = () => {
     for completion in cursor.completions() {
       let (id, precedence) = completion
-      if result is None || result_precedence <= precedence {
-        result = Some((id, slice(start_char, end_char)))
+      if result_precedence <= precedence {
+        result = Some((id, String::from_array(chars[start_char:end_char])))
         result_precedence = precedence
       }
     }
-    let transition = cursor
+  }
+  for c in chars {
+    record_completions()
+    guard cursor
       .transitions()
       .iter()
       .find_first(t => {
         t.characters.contains(c.to_int()) && t.precedence >= result_precedence
       })
-    match transition {
-      Some({ states, is_separator, .. }) => {
-        cursor.reset(states)
-        end_char += 1
-        if is_separator {
-          start_char = end_char
-        }
-      }
-      None => break
+      is Some({ states, is_separator, .. }) else {
+      return result
+    }
+    cursor.reset(states)
+    end_char += 1
+    if is_separator {
+      start_char = end_char
     }
   }
-  for completion in cursor.completions() {
-    let (id, precedence) = completion
-    if result is None || result_precedence <= precedence {
-      result = Some((id, slice(start_char, end_char)))
-      result_precedence = precedence
-    }
-  }
+  record_completions()
   result
 }
 

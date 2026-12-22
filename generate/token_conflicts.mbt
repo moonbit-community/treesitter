@@ -215,23 +215,15 @@ fn TokenConflictMap::prefer_token(
   left : (Int32, Int32),
   right : (Int32, Int32),
 ) -> Bool {
-  let c = left.0.compare(right.0)
-  if c < 0 {
-    false
-  } else if c > 0 {
-    true
-  } else {
-    let c = grammar.variables[left.1].implicit_precedence.compare(
-      grammar.variables[right.1].implicit_precedence,
-    )
-    if c < 0 {
-      false
-    } else if c > 0 {
-      true
-    } else {
-      left.1 < right.1
-    }
+  if left.0 != right.0 {
+    return left.0 > right.0
   }
+  let left_prec = grammar.variables[left.1].implicit_precedence
+  let right_prec = grammar.variables[right.1].implicit_precedence
+  if left_prec != right_prec {
+    return left_prec > right_prec
+  }
+  left.1 < right.1
 }
 
 ///|
@@ -267,16 +259,14 @@ fn get_starting_chars(
   cursor : NfaCursor,
   grammar : LexicalGrammar,
 ) -> Array[CharacterSet] {
-  let result = Array(capacity=grammar.variables.length())
-  for variable in grammar.variables {
+  grammar.variables.map(variable => {
     cursor.reset([variable.start_state])
     let all_chars = CharacterSet::empty()
     for transition in cursor.transition_chars() {
       all_chars.add_in_place(transition.0)
     }
-    result.push(all_chars)
-  }
-  result
+    all_chars
+  })
 }
 
 ///|

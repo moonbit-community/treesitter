@@ -92,23 +92,21 @@ fn prods(
 ///|
 test "flatten_grammar" {
   let (grammar, interner) = flatten_named(p => {
-    let nt1 = non_term(p, 1)
-    let nt2 = non_term(p, 2)
-    let nt3 = non_term(p, 3)
-    let nt4 = non_term(p, 4)
-    let nt5 = non_term(p, 5)
-    let nt6 = non_term(p, 6)
-    let nt7 = non_term(p, 7)
-    let inner = {
-      let s = p.seq([nt3, nt4])
-      p.prec_right(Integer(102), s)
-    }
-    let choice = p.choice([inner, nt5])
-    let pl = {
-      let s = p.seq([nt2, choice, nt6])
-      p.prec_left(Integer(101), s)
-    }
-    p.seq([nt1, pl, nt7])
+    p.seq([
+      non_term(p, 1),
+      p.prec_left(
+        Integer(101),
+        p.seq([
+          non_term(p, 2),
+          p.choice([
+            p.prec_right(Integer(102), p.seq([non_term(p, 3), non_term(p, 4)])),
+            non_term(p, 5),
+          ]),
+          non_term(p, 6),
+        ]),
+      ),
+      non_term(p, 7),
+    ])
   })
   assert_eq(prods(grammar, 0, interner), [
     {
@@ -148,23 +146,21 @@ test "flatten_grammar" {
 ///|
 test "flatten_grammar_with_maximum_dynamic_precedence" {
   let (grammar, interner) = flatten_named(p => {
-    let nt1 = non_term(p, 1)
-    let nt2 = non_term(p, 2)
-    let nt3 = non_term(p, 3)
-    let nt4 = non_term(p, 4)
-    let nt5 = non_term(p, 5)
-    let nt6 = non_term(p, 6)
-    let nt7 = non_term(p, 7)
-    let inner = {
-      let s = p.seq([nt3, nt4])
-      p.prec_dynamic(102, s)
-    }
-    let choice = p.choice([inner, nt5])
-    let pd = {
-      let s = p.seq([nt2, choice, nt6])
-      p.prec_dynamic(101, s)
-    }
-    p.seq([nt1, pd, nt7])
+    p.seq([
+      non_term(p, 1),
+      p.prec_dynamic(
+        101,
+        p.seq([
+          non_term(p, 2),
+          p.choice([
+            p.prec_dynamic(102, p.seq([non_term(p, 3), non_term(p, 4)])),
+            non_term(p, 5),
+          ]),
+          non_term(p, 6),
+        ]),
+      ),
+      non_term(p, 7),
+    ])
   })
   assert_eq(prods(grammar, 0, interner), [
     {
@@ -232,20 +228,11 @@ test "flatten_grammar_with_final_precedence" {
 ///|
 test "flatten_grammar_with_field_names" {
   let (grammar, interner) = flatten_named(p => {
-    let t1 = term(p, 1)
-    let f1 = {
-      let n = p.intern("first-thing")
-      p.field(n, t1)
-    }
-    let t2 = term(p, 2)
-    let t3 = term(p, 3)
-    let f2 = {
-      let n = p.intern("second-thing")
-      p.field(n, t3)
-    }
-    let blank = p.blank()
-    let choice = p.choice([blank, f2])
-    p.seq([f1, t2, choice])
+    p.seq([
+      p.field(p.intern("first-thing"), term(p, 1)),
+      term(p, 2),
+      p.choice([p.blank(), p.field(p.intern("second-thing"), term(p, 3))]),
+    ])
   })
   assert_eq(prods(grammar, 0, interner), [
     {
@@ -271,14 +258,7 @@ test "precedence_inherited_through_inner_metadata" {
   // A prec region inherited by an inner symbol that carries _different_ metadata
   // (field).
   let (grammar, interner) = flatten_named(p => {
-    let a = term(p, 1)
-    let b = term(p, 2)
-    let bf = {
-      let n = p.intern("f")
-      p.field(n, b)
-    }
-    let s = p.seq([a, bf])
-    p.prec(Integer(5), s)
+    p.prec(Integer(5), p.seq([term(p, 1), p.field(p.intern("f"), term(p, 2))]))
   })
   assert_eq(prods(grammar, 0, interner), [
     {
@@ -315,13 +295,7 @@ test "flatten_grammar_with_recursive_inline_variable" {
 ///|
 test "flatten_grammar_with_unknown_reserved" {
   // Unknown reserved context
-  try
-    flatten_named(p => {
-      let t1 = term(p, 1)
-      let ctx = p.intern("nope")
-      p.reserved(t1, ctx)
-    })
-  catch {
+  try flatten_named(p => p.reserved(term(p, 1), p.intern("nope"))) catch {
     err => assert_eq(err, NoReservedWordSet("nope"))
   } noraise {
     _ => fail("expected an error")
