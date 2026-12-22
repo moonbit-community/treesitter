@@ -19,6 +19,11 @@ pub let ocaml : @lint.Language = {
     "empty_list": "list_expression",
     "quoted_string": "string",
     "extended_module_path": "module_path",
+    // The same in a signature.
+    "open_module_signature": "open_module",
+    "include_module_type": "include_module",
+    "module_type_path": "module_path",
+    "module_type_name": "module_name",
   },
   kind_classes: {
     "value_name": "value",
@@ -32,7 +37,29 @@ pub let ocaml : @lint.Language = {
     "if_expression": ["else_clause"],
     "value_definition": ["rec"],
     "let_binding": [":", "item_attribute"],
-    "type_definition": ["nonrec", "item_attribute"],
+    "type_definition": ["nonrec"],
+    // `[@@...]` after any other definition.
+    "class_binding": ["item_attribute"],
+    "class_initializer": ["item_attribute"],
+    "class_type_binding": ["item_attribute"],
+    "exception_definition": ["item_attribute"],
+    "external": ["item_attribute"],
+    "include_module": ["item_attribute"],
+    "inheritance_definition": ["item_attribute"],
+    "inheritance_specification": ["item_attribute"],
+    "instance_variable_definition": ["item_attribute"],
+    "instance_variable_specification": ["item_attribute"],
+    "item_extension": ["item_attribute"],
+    "kind_definition": ["item_attribute"],
+    "method_definition": ["item_attribute"],
+    "method_specification": ["item_attribute"],
+    "module_binding": ["item_attribute"],
+    "module_type_definition": ["item_attribute"],
+    "open_module": ["item_attribute"],
+    "quoted_item_extension": ["item_attribute"],
+    "type_binding": ["item_attribute"],
+    "type_parameter_constraint": ["item_attribute"],
+    "value_specification": ["item_attribute"],
   },
   optional_fields: { "let_binding": ["type"] },
   nonempty_ellipsis: ["let_binding"],
@@ -195,16 +222,23 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   if c == '\'' {
     // 'x' is a character; 'a is a type variable.
     if at(start + 1) == '\\' {
-      let mut i = start + 3
-      while i < text.length() && i < start + 12 {
-        if text[i] == '\'' {
-          return Some(Opaque(i + 1))
-        }
-        i += 1
+      let length = match at(start + 2) {
+        '\\' | '"' | '\'' | 'n' | 't' | 'b' | 'r' | ' ' => 1
+        '0'..<='9' | 'x' => 3
+        'o' => 4
+        _ => return None
+      }
+      let end = start + 2 + length
+      if at(end) == '\'' &&
+        text
+        .clamped_view(start=start + 3, end~)
+        .iter()
+        .all(c => c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')) {
+        return Some(Opaque(end + 1))
       }
       return None
     }
-    if at(start + 2) == '\'' {
+    if at(start + 2) == '\'' && !(at(start + 1) is ('\'' | '\n' | '\r')) {
       return Some(Opaque(start + 3))
     }
     // Outside the basic plane, a character has two units.
@@ -213,15 +247,13 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
     }
     return None
   }
-  if c is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9') {
+  if c is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9' | 0x80..<=0xFFFF) {
+    // `x'` is a name, but `1'a'` is a number and a character.
+    let is_number = c is ('0'..<='9')
     let mut end = start + 1
     while at(end)
-          is ('a'..<='z'
-          | 'A'..<='Z'
-          | '_'
-          | '0'..<='9'
-          | '\''
-          | 0x80..<=0xFFFF) {
+          is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9' | 0x80..<=0xFFFF) ||
+          (at(end) == '\'' && !is_number) {
       end += 1
     }
     return Some(Opaque(end))
@@ -246,13 +278,35 @@ fn string_end(text : String, start : Int32) -> (Int32, Bool) {
 ///|
 fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
   let mut i = start + 1
+  let mut id_start = i
+  // An extension: `{%name|...|}`, `{%%name id|...|id}`.
+  if i < text.length() && text[i] == '%' {
+    while i < text.length() && text[i] == '%' {
+      i += 1
+    }
+    while i < text.length() &&
+          text[i]
+          is ('a'..<='z'
+          | 'A'..<='Z'
+          | '0'..<='9'
+          | '_'
+          | '.'
+          | '\''
+          | 0x80..<=0xFFFF) {
+      i += 1
+    }
+    while i < text.length() && text[i] is (' ' | '\t' | '\r' | '\n') {
+      i += 1
+    }
+    id_start = i
+  }
   while i < text.length() && text[i] is ('a'..<='z' | '_' | 0x80..<=0xFFFF) {
     i += 1
   }
   if i >= text.length() || text[i] != '|' {
     return None
   }
-  let id = text.clamped_view(start=start + 1, end=i)
+  let id = text.clamped_view(start=id_start, end=i)
   let close = "|\{id}}"
   guard text.clamped_view(start=i + 1).find(close) is Some(length) else {
     return None
@@ -268,7 +322,8 @@ fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
 }
 
 ///|
-/// Comments nest, and strings and characters in them count as such.
+/// Comments nest, and strings and characters in them count as such. The quote
+/// in an identifier like `x'` does not start a character.
 fn comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
@@ -283,7 +338,8 @@ fn comment_end(text : String, start : Int32) -> Int32 {
       if depth == 0 {
         return i
       }
-    } else if text[i] is ('"' | '\'' | '{') &&
+    } else if text[i]
+      is ('"' | '\'' | '{' | 'a'..<='z' | 'A'..<='Z' | '_' | 0x80..<=0xFFFF) &&
       literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) {
       i = end
     } else {

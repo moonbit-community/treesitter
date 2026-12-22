@@ -78,6 +78,7 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
       let report = @lint.check_file(tree, rules)
       for annotation in annotations {
         if !file.rules.iter().any(rule => annotation.is_about(rule.id)) &&
+          !file.skipped.iter().any(id => annotation.is_about(id)) &&
           annotation.kind == Reported {
           failed({
             ..file_problem(target, "no rule in \{path} has the annotated id"),

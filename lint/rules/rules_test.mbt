@@ -462,3 +462,92 @@ test "forms of annotations" {
     ("e", 4),
   ])
 }
+
+///|
+test "negations and conditions count as operators" {
+  let bomb = StringBuilder()
+  bomb.write_string("pattern-either:\n  - &a0\n    patterns:\n")
+  bomb.write_string("      - pattern: x\n")
+  for _ in 0..<200 {
+    bomb.write_string("      - pattern-not: y\n")
+  }
+  for i in 1..<13 {
+    bomb.write_string(
+      "  - &a\{i}\n    pattern-either: [*a\{i - 1}, *a\{i - 1}]\n",
+    )
+  }
+  assert_true(errors(one_rule(bomb.to_string())).contains("too many patterns"))
+}
+
+///|
+test "the line of an error in a literal block" {
+  let text = errors(one_rule("pattern: |\n\n  let x = 1\n  let (("))
+  assert_true(text.has_prefix("9:7 [r] invalid pattern"))
+}
+
+///|
+test "a fix does not depend on longer names" {
+  let (_, findings) = run(
+    (
+      #|patterns:
+      #|  - pattern-inside: f $X $XY ...
+      #|  - pattern: target
+      #|fix: $XY
+    ),
+    "let _ = f (1 + ) 42 target",
+  )
+  assert_eq(findings.length(), 1)
+  assert_eq(findings[0].fix, Some("42"))
+}
+
+///|
+test "annotations are at the start of comments" {
+  let source = @lint.Source::new(
+    @utf8.encode(
+      "(* ruleid: a *)\nlet x = fold ~ok:bad \"ruleid: b\"\nlet y = 1\n",
+    ),
+  )
+  @debug.assert_eq(@lint.annotations(source).map(a => (a.rule_id, a.line)), [
+    ("a", 2),
+  ])
+}
+
+///|
+test "fixes keep parentheses, wherever the metavariable is bound first" {
+  for
+    body in [
+      "patterns:\n  - pattern: ($X, $Y)\n  - pattern: f $X\nfix: g $X", "patterns:\n  - pattern: f $X\n  - pattern: ($X, $Y)\nfix: g $X",
+      "pattern: ($X, f $X)\nfix: g $X",
+    ] {
+    let (_, findings) = run(body, "let _ = (1 + 2, f (1 + 2))")
+    assert_eq(findings.map(f => f.fix), [Some("g (1 + 2)")])
+  }
+}
+
+///|
+test "fixes do not add parentheses to names" {
+  for
+    entry in [
+      (
+        "pattern: \"{ $F = $F }\"\nfix: \"{ $F }\"", "let f x = { x = (x) }", "{ x }",
+      ),
+      (
+        "pattern: fun $X -> f $X\nfix: fun $X -> g $X", "let h = fun x -> f begin x end",
+        "fun x -> g x",
+      ),
+      ("pattern: ($X, f $X)\nfix: g $X", "let _ = (-1, f (-1))", "g (-1)"),
+      ("pattern: f $X\nfix: g $X", "let _ = f (x)", "g x"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (r.count)", "!(r.count)"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (M.count)", "!M.count"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (M.r.x)", "!(M.r.x)"),
+      ("pattern: f $X\nfix: g $X", "let _ = f (h x)", "g (h x)"),
+      ("pattern: f $X ~x:$X\nfix: g ~$X", "let y = f (x) ~x:x", "g ~x"),
+      (
+        "pattern: module $A = Make($M)\nfix: let () = $M.init ()", "module A = Make(MyMod)",
+        "let () = MyMod.init ()",
+      ),
+    ] {
+    let (_, findings) = run(entry.0, entry.1)
+    assert_eq(findings.map(f => f.fix), [Some(entry.2)])
+  }
+}

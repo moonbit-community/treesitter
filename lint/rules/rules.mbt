@@ -236,6 +236,17 @@ fn unsupported(key : String, location : Location) -> LoadError {
 }
 
 ///|
+fn count_operator(
+  count : Ref[Int32],
+  location : Location,
+) -> Unit raise LoadError {
+  count.val += 1
+  if count.val > max_formulas {
+    raise LoadError("the rule has too many patterns", location)
+  }
+}
+
+///|
 /// Load the operator `key`. Negations and conditions are handled by
 /// `patterns`, the only place where they mean something.
 fn load_formula(
@@ -246,10 +257,7 @@ fn load_formula(
   depth : Int32,
   count : Ref[Int32],
 ) -> @lint.Formula raise LoadError {
-  count.val += 1
-  if count.val > max_formulas {
-    raise LoadError("the rule has too many patterns", location)
-  }
+  count_operator(count, location)
   if depth > max_formula_depth {
     raise LoadError("the patterns are nested too deeply", location)
   }
@@ -309,6 +317,9 @@ fn load_all(
   let conditions = []
   for item in node.items("`patterns`") {
     let (key, value, location) = operator(item, "`patterns`")
+    if key is ("pattern-not" | "pattern-not-inside" | "metavariable-regex") {
+      count_operator(count, location)
+    }
     match key {
       "pattern-not" => negative.push(Pattern(load_pattern(value, language)))
       "pattern-not-inside" =>
@@ -379,7 +390,9 @@ fn load_pattern(
       let lines = before.iter().filter(c => c == '\n').count()
       // Only literal blocks keep the lines of the file.
       let location = if node.value is Scalar(_, Literal) {
-        { ..node.location, line: node.location.line + lines, }
+        // The location is that of the first line that is not empty.
+        let empty = text.iter().take_while(c => c == '\n').count()
+        { ..node.location, line: node.location.line - empty + lines, }
       } else {
         node.location
       }

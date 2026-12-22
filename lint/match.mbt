@@ -94,6 +94,33 @@ priv struct Matcher {
 type Continuation = () -> Bool raise BudgetExceeded
 
 ///|
+/// Whether the code is a name, maybe in a module. It never needs parentheses,
+/// and may be where they are not allowed, as in `fun x -> ...`. A field is not
+/// a name: `!(r.x)` is not `!r.x`.
+fn Matcher::is_name(self : Matcher, binding : Binding) -> Bool {
+  let bytes = self.tree.source.bytes
+  let mut segment = binding.start
+  for i in binding.start..<binding.end {
+    match bytes[i] {
+      b'.' => {
+        if !(bytes[segment] is (b'A'..<=b'Z')) {
+          return false
+        }
+        segment = i + 1
+      }
+      b'a'..<=b'z'
+      | b'A'..<=b'Z'
+      | b'0'..<=b'9'
+      | b'_'
+      | b'\''
+      | b'\x80'..<=b'\xff' => ()
+      _ => return false
+    }
+  }
+  true
+}
+
+///|
 fn Matcher::bind(
   self : Matcher,
   name : String,
@@ -103,9 +130,32 @@ fn Matcher::bind(
   if name == "$_" {
     return k()
   }
-  for entry in self.bindings {
+  let binding = if binding.outer_start < binding.start && self.is_name(binding) {
+    { ..binding, outer_start: binding.start, outer_end: binding.end, }
+  } else {
+    binding
+  }
+  for i, entry in self.bindings {
     if entry.0 == name {
-      return self.tree.same_binding(entry.1, binding, self.budget) && k()
+      let bound = entry.1
+      if !self.tree.same_binding(bound, binding, self.budget) {
+        return false
+      }
+      if bound.outer_start < bound.start || binding.outer_start == binding.start {
+        return k()
+      }
+      // A fix needs the parentheses if one of the places does.
+      self.bindings[i] = (
+        name,
+        {
+          ..bound,
+          outer_start: binding.outer_start,
+          outer_end: binding.outer_end,
+        },
+      )
+      let stop = k()
+      self.bindings[i] = entry
+      return stop
     }
   }
   self.bindings.push((name, binding))
@@ -127,8 +177,10 @@ fn Matcher::node(
     return false
   }
   match pattern {
+    // A labelled argument is not an expression.
     Metavariable(name) =>
       node.named &&
+      node.kind != self.language.calls.labeled_argument &&
       self.bind(
         name,
         {
@@ -383,11 +435,29 @@ fn Matcher::any_order(
 }
 
 ///|
-/// A labelled argument in code: its label, value and whether it is optional.
-fn Matcher::labeled_argument(
-  self : Matcher,
-  index : Int32,
-) -> (Int32, Int32?, Bool)? {
+priv struct LabeledArgument {
+  index : Int32
+  label : Int32
+  value : Int32?
+  optional : Bool
+  typed : Bool
+}
+
+///|
+/// What follows the label at `at`: the value of `~x:value`, or the type of
+/// `~(x : type)`, which ends with a parenthesis.
+fn[T] argument_value(children : Array[T], at : Int32) -> T? {
+  let last = children.length() - (if at > 1 { 2 } else { 1 })
+  if at < last {
+    Some(children[last])
+  } else {
+    None
+  }
+}
+
+///|
+/// A labelled argument in code.
+fn Matcher::labeled_argument(self : Matcher, index : Int32) -> LabeledArgument? {
   let calls = self.language.calls
   let nodes = self.tree.nodes
   let node = nodes[index]
@@ -398,13 +468,13 @@ fn Matcher::labeled_argument(
     is Some(at) else {
     return None
   }
-  let value = if at + 1 < node.children.length() {
-    node.children.last()
-  } else {
-    None
-  }
-  let optional = nodes[node.children[0]].kind == calls.optional_marker
-  Some((node.children[at], value, optional))
+  Some({
+    index,
+    label: node.children[at],
+    value: argument_value(node.children, at),
+    optional: nodes[node.children[0]].kind == calls.optional_marker,
+    typed: at > 1,
+  })
 }
 
 ///|
@@ -445,10 +515,46 @@ fn Matcher::call(
     return false
   }
   self.node(pattern.children[0], callee, () => {
-    self.labels(arguments, 0, labeled, Array::make(labeled.length(), false), () => {
-      self.siblings(arguments.positional, positional, end, k)
+    let used = Array::make(labeled.length(), false)
+    self.labels(arguments, 0, labeled, used, () => {
+      if !arguments.records_rest {
+        return self.siblings(arguments.positional, positional, end, k)
+      }
+      // `$...ARGS` also stands for the labelled arguments that are left.
+      let left = rest.filter(index => {
+        !labeled
+        .iter()
+        .zip(used.iter())
+        .any(entry => entry.0.index == index && entry.1)
+      })
+      self.siblings(arguments.positional, left, end, () => {
+        self.are_contiguous(arguments.positional) && k()
+      })
     })
   })
+}
+
+///|
+/// Whether what each `$...ARGS` of a call stands for can be copied: it cannot
+/// leave out an argument in the middle.
+fn Matcher::are_contiguous(
+  self : Matcher,
+  positional : Array[PatternNode],
+) -> Bool {
+  let nodes = self.tree.nodes
+  for pattern in positional {
+    guard pattern is EllipsisMetavariable(name) else { continue }
+    for entry in self.bindings {
+      if entry.0 == name && entry.1.bound is Nodes(indices) {
+        for i in 1..<indices.length() {
+          if indices[i] != nodes[indices[i - 1]].last + 1 {
+            return false
+          }
+        }
+      }
+    }
+  }
+  true
 }
 
 ///|
@@ -457,7 +563,7 @@ fn Matcher::labels(
   self : Matcher,
   arguments : PatternArguments,
   i : Int32,
-  labeled : Array[(Int32, Int32?, Bool)],
+  labeled : Array[LabeledArgument],
   used : Array[Bool],
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
@@ -465,7 +571,7 @@ fn Matcher::labels(
     if !arguments.has_ellipsis {
       // Optional arguments the pattern does not mention are fine.
       for j, argument in labeled {
-        if !used[j] && !argument.2 {
+        if !used[j] && !argument.optional {
           return false
         }
       }
@@ -477,9 +583,9 @@ fn Matcher::labels(
     if used[j] {
       continue
     }
-    let (label, value, optional) = argument
-    // `~x:e` and `?x:e` pass different values.
-    if optional != pattern.optional {
+    let { label, value, optional, typed, .. } = argument
+    // `~x:e` and `?x:e` pass different values; `~(x : t)` has a type instead.
+    if optional != pattern.optional || typed != pattern.typed {
       continue
     }
     used[j] = true
@@ -542,7 +648,7 @@ fn Pattern::matches(
           )
         }
       }
-      Window(patterns) => {
+      Window(patterns, whole_file~) => {
         // Ellipses at the ends reach as far as they can.
         let leading = patterns[0] is Ellipsis
         let trailing = patterns.last() is Some(Ellipsis)
@@ -562,6 +668,16 @@ fn Pattern::matches(
             tree.nodes[i].named || tree.nodes[i].error
           })
           matcher.windows(core, children, leading, trailing, first_only, record)
+        }
+        // The tree of a file with one item is that item alone.
+        if whole_file &&
+          shortest <= 1 &&
+          tree.nodes.get(0) is Some(node) &&
+          node.named &&
+          !node.error &&
+          !language.wrappers.contains(node.kind) &&
+          !language.sequences.contains(node.kind) {
+          matcher.windows(core, [0], leading, trailing, first_only, record)
         }
       }
     }
@@ -590,8 +706,8 @@ fn Matcher::windows(
   for i in (children.length() - 1)>..0 {
     ends[i] = if nodes[children[i + 1]].error { i } else { ends[i + 1] }
   }
+  let recorded : Map[(Int32, Int32), Unit] = Map([])
   for first in 0..<children.length() {
-    let recorded : Map[Int32, Unit] = Map([])
     fn from(i : Int32, j : Int32) -> Bool raise BudgetExceeded {
       self.budget.step()
       if i == patterns.length() {
@@ -600,14 +716,14 @@ fn Matcher::windows(
           return false
         }
         let end = if trailing { ends[j - 1] } else { j - 1 }
+        let start = if leading { starts[first] } else { first }
         if first_only {
           // One match for each range, not for each start.
-          if recorded.contains(end) {
+          if recorded.contains((start, end)) {
             return trailing
           }
-          recorded[end] = ()
+          recorded[(start, end)] = ()
         }
-        let start = if leading { starts[first] } else { first }
         ignore(
           record(
             nodes[children[start]].outer_start,
@@ -630,10 +746,10 @@ fn Matcher::windows(
         }
         EllipsisMetavariable(name) => {
           for next in j..<=children.length() {
-            let at = if j > 0 {
+            let at = if j > first {
               nodes[children[j - 1]].outer_end
             } else {
-              nodes[children[0]].outer_start
+              nodes[children[first]].outer_start
             }
             if self.bind_nodes(name, children[j:next], at, () => {
                 from(i + 1, next)

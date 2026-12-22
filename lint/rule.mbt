@@ -196,8 +196,14 @@ fn Evaluation::intersect(
         continue
       }
       if self.compatible(x, y) {
-        let bindings = x.bindings.copy()
-        for name, binding in y.bindings {
+        // A fix copies the code from inside the range it replaces.
+        let (inner, outer) = if y.is_in(x) && !x.is_in(y) {
+          (y, x)
+        } else {
+          (x, y)
+        }
+        let bindings = inner.bindings.copy()
+        for name, binding in outer.bindings {
           if !bindings.contains(name) {
             bindings[name] = binding
           }
@@ -413,20 +419,22 @@ pub fn Rule::check(
 
     let fix = match self.fix {
       // Parentheses are kept: `$X` may end up next to another operator.
-      Some(fix) if is_intact(range.start, range.end) &&
-        range.bindings
-        .iter()
-        .all(entry => {
-          !fix.contains(entry.0) ||
-          is_intact(entry.1.outer_start, entry.1.outer_end)
-        }) =>
-        Some(
-          interpolate(fix, name => {
-            range.bindings
-            .get(name)
-            .map(b => source.text(b.outer_start, b.outer_end))
-          }),
-        )
+      Some(fix) if is_intact(range.start, range.end) => {
+        let mut intact = true
+        let text = interpolate(fix, name => {
+          range.bindings
+          .get(name)
+          .map(b => {
+            intact = intact && is_intact(b.outer_start, b.outer_end)
+            source.text(b.outer_start, b.outer_end)
+          })
+        })
+        if intact {
+          Some(text)
+        } else {
+          None
+        }
+      }
       _ => None
     }
     findings.push({

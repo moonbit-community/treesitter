@@ -213,7 +213,10 @@ fn SyntaxTree::normalize(
     let mut content = None
     // Go down through the nodes that only wrap another one.
     while true {
-      content = if node.error || node.missing || !node.named {
+      content = if node.error ||
+        node.missing ||
+        !node.named ||
+        node.children.iter().any(i => raw[i].missing) {
         None
       } else {
         (language.string_content)(node.kind, bytes[node.start:node.end])
@@ -237,7 +240,11 @@ fn SyntaxTree::normalize(
         child.named &&
         !child.error &&
         !child.missing &&
-        language.wrappers.contains(node.kind) {
+        (
+          language.wrappers.contains(node.kind) ||
+          // `a;` is `a`.
+          language.sequences.contains(node.kind)
+        ) {
         node = child
         continue
       }
@@ -262,8 +269,15 @@ fn SyntaxTree::normalize(
         child.named &&
         !child.error &&
         !child.missing &&
-        child.start == node.start &&
-        child.end == node.end {
+        child.end == node.end &&
+        (
+          child.start == node.start ||
+          // `| A` is `A`.
+          node.children
+          .iter()
+          .take_while(i => raw[i].start < child.start)
+          .all(i => raw[i].extra || is_separator(raw[i]))
+        ) {
         if outer_kind == "" {
           outer_kind = node.kind
         }
@@ -281,7 +295,9 @@ fn SyntaxTree::normalize(
     for i in node.children.length()>..0 {
       let child = raw[node.children[i]]
       if !child.extra {
-        end = if child.end < end { child.end } else { end }
+        if i + 1 < node.children.length() && child.end < end {
+          end = child.end
+        }
         break
       }
     }

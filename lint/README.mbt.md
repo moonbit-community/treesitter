@@ -120,6 +120,8 @@ labelled argument. `a |> f` and `f @@ a` are not `f a`. `C $X` does not match
 - The cases of `match`, `try` and `function` match in any order, and there can
   be more of them.
 - `let x = e` matches `let rec`, and with a type annotation or attributes.
+  Attributes of other definitions do not matter either, unless the pattern has
+  some.
 - Numbers are compared by value (`0x10` is `16`), but not across types (`16L`).
 - `a; b` matches anywhere in a longer sequence.
 - `let $X = $E in`, `if $C`, `try $E` and `| $P -> $E` are accepted although
@@ -142,12 +144,18 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
   Semgrep, `rec` is ignored, so this includes `let rec f ... in f`.
 - After a nested `let ... in`, what follows belongs to its body: `a; ...; b` does
   not match across it.
+- The arguments `$...ARGS` stands for have to be next to each other:
+  `f ~x:$X $...ARGS` does not match `f a ~x:1 b`, but `f ~x:$X ...` does.
+- `...` alone on a line needs `;;` before it when it stands for definitions: a new
+  line does not end an expression.
 - `try $E` reports the whole `try`, with its cases.
 - Function parameters match as they are written: `~x` is not `~(x : int)`.
 - Code in optional parameter defaults, `else begin ... end` and some other
   places is searched, where Semgrep 1.136 misses it.
 - Metavariables in the content of attributes and `{%ext|...|}` strings are an
   error.
+- A metavariable right after `\#open` or `for%module` is taken for a module, as
+  after `open` and `module`.
 - Columns are in code points, and a rule over its budget gives status 2.
 
 ## Testing rules

@@ -341,3 +341,285 @@ test "long numbers" {
   check("f 9", "let _ = f 9, f \{number}, f \{number}.0", ["f 9"])
   check("f 1.5", "let _ = f 1.5, f 1_.5, f 1.50", ["f 1.5", "f 1_.5"])
 }
+
+///|
+test "labelled arguments without a colon" {
+  check("f ~x:$X", "let y = f ~x", ["f ~x"])
+  check("f ?x:$X", "let y = f ?x", ["f ?x"])
+  check("f ~x:1", "let y = f ~x", [])
+}
+
+///|
+test "a file with one item" {
+  check("...\nopen Unsafe", "open Unsafe", ["open Unsafe"])
+  check("open Unsafe;;\n...", "(* c *) open Unsafe", ["open Unsafe"])
+  check("open Unsafe;;\n...", "open Safe", [])
+  check("open Unsafe\nopen $M", "open Unsafe", [])
+  check("open Unsafe;;\n...", "", [])
+}
+
+///|
+test "one match for each range" {
+  let tree = parse("let _ = a (); a ()")
+  let pattern = @lint.Pattern::compile(@ocaml.ocaml, "...; a (); ...")
+  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  assert_eq(@lint.check_file(tree, [rule]).findings.length(), 1)
+}
+
+///|
+test "quotes in comments and extensions" {
+  check("(* x' '\"' *)\nf $X", "let _ = f 42", ["f 42"])
+  check("f {%re|(*|} $X", "let _ = f {%re|(*|} 1", ["f {%re|(*|} 1"])
+  check(
+    "f {%a.b id|\"|} $1|id} \"...\"",
+    "let _ = f {%a.b id|\"|} $1|id} \"s\"",
+    ["f {%a.b id|\"|} $1|id} \"s\""],
+  )
+}
+
+///|
+test "only the metavariables that have to be are capitalized" {
+  check(
+    "match $E with | $C ($X) -> $F $Y",
+    "let _ = match opt with | Some x -> f (x, 1)",
+    ["match opt with | Some x -> f (x, 1)"],
+  )
+  check(
+    "match $E with | $C ($X) -> r.$FIELD",
+    "let _ = match opt with | Some x -> r.a",
+    ["match opt with | Some x -> r.a"],
+  )
+  check(
+    "match $E with | $C ($X) -> 1 | $D ($Y) -> 2",
+    "let _ = match e with | A x -> 1 | B y -> 2",
+    ["match e with | A x -> 1 | B y -> 2"],
+  )
+}
+
+///|
+test "an unclosed string is not a string" {
+  check("\"$S\"", "let s = \"hello\\\"", [])
+}
+
+///|
+test "where a pattern is invalid" {
+  fn offset(pattern : String) -> Int32 {
+    try @lint.Pattern::compile(@ocaml.ocaml, pattern) catch {
+      PatternError(offset~, ..) => offset
+    } noraise {
+      _ => -1
+    }
+  }
+
+  assert_eq(offset("\"=~/abcdef/\" + )"), 13)
+  assert_eq(offset("open $M )"), 8)
+}
+
+///|
+test "labelled arguments with a type" {
+  let code = "let _ = f ~(x : int); f ~(x : string); f ~x; f ~x:1"
+  check("f ~(x : int)", code, ["f ~(x : int)"])
+  check("f ~(x : $T)", code, ["f ~(x : int)", "f ~(x : string)"])
+  check("f ~x:$V", code, ["f ~x", "f ~x:1"])
+}
+
+///|
+test "characters in patterns" {
+  check("(* '\\' *) f 'x' $X", "let _ = f 'x' 42", ["f 'x' 42"])
+  check(
+    "f '\\'' '\\\\' '\\065' '\\x41' '\\o101' $X",
+    "let _ = f '\\'' '\\\\' '\\065' '\\x41' '\\o101' 1",
+    ["f '\\'' '\\\\' '\\065' '\\x41' '\\o101' 1"],
+  )
+  check("$M.été", "let _ = Mod.été, r.été", ["Mod.été", "r.été"])
+}
+
+///|
+test "numbers and units are not looked for as they are written" {
+  check("x land 255", "let _ = x land 0xff", ["x land 0xff"])
+  check("f ()", "let _ = f begin end", ["f begin end"])
+}
+
+///|
+test "recorded arguments" {
+  check("f ~x:$X $...ARGS", "let _ = f ~x a; f a ~x:1; f ~x:1 ~y:2 a; f a", [
+    "f ~x a", "f a ~x:1", "f ~x:1 ~y:2 a",
+  ])
+  check("f ~x:$X $...ARGS", "let _ = f a ~x:1 b", [])
+  check("f $X $...ARGS", "let _ = f ~x:1 a; f a ~x:1", ["f a ~x:1"])
+  check("f $_ $...ARGS", "let _ = f ~x:1 a; f ~x:1; f a ~x:1", ["f a ~x:1"])
+}
+
+///|
+test "`...` on a line of its own" {
+  assert_true(
+    pattern_error("let $X = foo ()\n...\nlet $Y = bar $X").contains(
+      "write `;;`",
+    ),
+  )
+  check(
+    "let $X = foo ()\n;;\n...\nlet $Y = bar $X",
+    "let a = foo ()\nlet u = 0\nlet b = bar a",
+    ["let a = foo ()\nlet u = 0\nlet b = bar a"],
+  )
+  check("f 1\n  ...\n  3", "let _ = f 1 2 3", ["f 1 2 3"])
+}
+
+///|
+test "names and quotes in patterns" {
+  check("f é' '\"' $X", "let _ = f é' '\"' 1", ["f é' '\"' 1"])
+  check("(* '''\"' *) f $X", "let _ = f 1", ["f 1"])
+  check("(* 1'\"' *) f $X", "let _ = f 1", ["f 1"])
+  check("f 1'\"' $X", "let _ = f 1 '\"' 2", ["f 1 '\"' 2"])
+}
+
+///|
+test "capitalized metavariables among many" {
+  check(
+    "let $F ($C ($A, $B)) = $E1 + $E2",
+    "let add (Pair (x, y)) = x + y\nlet Box (Pair (x, y)) = x + y",
+    ["let add (Pair (x, y)) = x + y"],
+  )
+  check(
+    "match $X with | $C $A -> f $P $Q $R $S $T $U",
+    "let _ = match e with | A x -> f 1 2 3 4 5 6",
+    ["match e with | A x -> f 1 2 3 4 5 6"],
+  )
+  check("open État\n;;\n$R.x", "open État\n;;\nr.x", ["open État\n;;\nr.x"])
+}
+
+///|
+test "attributes of definitions" {
+  check("type $T = int", "type t = int [@@deriving show]\ntype u = int", [
+    "type t = int [@@deriving show]", "type u = int",
+  ])
+  check(
+    "type t = int [@@deriving show]",
+    "type t = int [@@deriving show]\ntype t = int",
+    ["type t = int [@@deriving show]"],
+  )
+  check("external $F : $T = \"a\"", "external f : int = \"a\" [@@noalloc]", [
+    "external f : int = \"a\" [@@noalloc]",
+  ])
+  check(
+    "module $M = struct let x = 1 end",
+    "module A = struct let x = 1 end [@@a]",
+    ["module A = struct let x = 1 end [@@a]"],
+  )
+  check("open $M", "open A [@@a]", ["open A [@@a]"])
+  check("exception $E", "exception A [@@deprecated]", [
+    "exception A [@@deprecated]",
+  ])
+}
+
+///|
+test "large invalid patterns are rejected at once" {
+  let pattern = StringBuilder()
+  pattern.write_string("$A.a $B.a $C.a $D.a")
+  for i in 0..<1000 {
+    pattern.write_string(" $X\{i}")
+  }
+  pattern.write_string(" (")
+  assert_true(pattern_error(pattern.to_string()).contains("not valid"))
+  assert_true(pattern_error("f $état").contains("invalid metavariable"))
+  assert_true(pattern_error("f $RÉ").contains("invalid metavariable"))
+}
+
+///|
+test "`open` and `include` in signatures" {
+  let code = "module type S = sig open Unix include Map.S include Foo end\nopen Unix\ninclude Bar"
+  check("open Unix", code, ["open Unix", "open Unix"])
+  check("open $M", code, ["open Unix", "open Unix"])
+  check("include Map.S", code, ["include Map.S"])
+  check("include $M", code, ["include Map.S", "include Foo", "include Bar"])
+  check("open $M", "module type S = sig open A [@@a] end", ["open A [@@a]"])
+}
+
+///|
+test "capitals in a pattern that needs a context" {
+  check(
+    "| $C $X -> $M1.a $M2.b $M3.c $M4.d $P $Q $R $S",
+    "let f = function | A x -> B.a c.b D.c e.d 1 2 3 4",
+    ["A x -> B.a c.b D.c e.d 1 2 3 4"],
+  )
+}
+
+///|
+test "a `|` before the only constructor" {
+  let code = "type t = Foo of int\ntype t = (* c *) | Foo of int\ntype t = Foo\ntype t =\n  | Foo"
+  check("type t = Foo of int", code, [
+    "type t = Foo of int", "type t = (* c *) | Foo of int",
+  ])
+  check("type $T = | $C of $U", code, [
+    "type t = Foo of int", "type t = (* c *) | Foo of int",
+  ])
+  check("type t = Foo", code, ["type t = Foo", "type t =\n  | Foo"])
+}
+
+///|
+test "a file that is one sequence" {
+  let tree = parse("a (); b ()")
+  let pattern = @lint.Pattern::compile(@ocaml.ocaml, "$X ;; ...")
+  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  @debug.assert_eq(
+    @lint.check_file(tree, [rule]).findings.map(f => (f.start, f.end)),
+    [(0, 10), (6, 10)],
+  )
+}
+
+///|
+test "every `$_` is on its own" {
+  check("($_.a, $_.b)", "let _ = (M.a, r.b), (r.a, M.b)", [
+    "M.a, r.b", "r.a, M.b",
+  ])
+  check("type $_ = $_ of $_", "type t = A of int", ["type t = A of int"])
+  check("f $_.a $_.b $_.c $_.d $_.e", "let _ = f r.a r.b r.c r.d r.e", [
+    "f r.a r.b r.c r.d r.e",
+  ])
+}
+
+///|
+test "indented `...` on a line of its own" {
+  assert_true(
+    pattern_error(
+      "module $M = struct\n  let $X = $E1\n  ...\n  let $Y = $E2\nend",
+    ).contains("write `;;`"),
+  )
+  check(
+    "module $M = struct\n  let $X = $E1\n  ;;\n  ...\n  let $Y = $E2\nend",
+    "module A = struct let a = 1 let b = 2 let c = 3 end",
+    ["module A = struct let a = 1 let b = 2 let c = 3 end"],
+  )
+  check("let $X =\n  f\n    1\n    ...\n    3", "let x = f 1 2 3", [
+    "let x = f 1 2 3",
+  ])
+}
+
+///|
+test "a `;` after a single expression" {
+  check(
+    "if $C then work $X",
+    "let _ = if c then begin work x; end\nlet _ = if c then (work y;)\nlet _ = if c then work z",
+    ["if c then begin work x; end", "if c then (work y;)", "if c then work z"],
+  )
+  check("if c then (work $X;)", "let _ = if c then work x", ["if c then work x"])
+  check(
+    "for $I = $A to $B do work $I done",
+    "let r n = for i = 0 to n do work i; done",
+    ["for i = 0 to n do work i; done"],
+  )
+  check("f (work 1)", "let _ = f (work 1;)", ["f (work 1;)"])
+  check("work $X", "let _ = (work x;)\nlet f () = work y;", ["work x", "work y"])
+  check("a (); b ()", "let _ = (a (); b ();)", ["a (); b ()"])
+}
+
+///|
+test "metavariables and `...` right after a name or a number" {
+  for
+    pattern in [
+      "open M$X", "open A$X", "f M...", "val f : 'M$X -> unit", "let x = 0...10",
+      "let x = 0$X", "f $X...", "f $X$Y",
+    ] {
+    assert_true(pattern_error(pattern).contains("inside a token"))
+  }
+}
