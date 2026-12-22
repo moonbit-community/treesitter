@@ -7,7 +7,7 @@ test "compact round trip of the sample language" {
   assert_eq(@language.Language::from_compact_base64(text), language)
   // Line breaks and other ASCII whitespace are ignored.
   let wrapped = StringBuilder()
-  for i, c in text.to_array() {
+  for i, c in text {
     if i % 7 == 0 {
       wrapped.write_string("\n  ")
     }
@@ -72,24 +72,12 @@ test "compact round trip of edge values" {
 ///|
 test "compact rejects malformed data" {
   let compact = sample_language().to_compact()
-  let bad_version = Bytes::from_array(
-    [b'\x63'] + compact.to_array()[1:].to_owned(),
+  let bad_version = b"\x63" + compact[1:].to_owned()
+  inspect(
+    compact_error(bad_version),
+    content="invalid compact language: unsupported format version 99",
   )
-  try @language.Language::from_compact(bad_version) catch {
-    e =>
-      inspect(
-        e,
-        content="invalid compact language: unsupported format version 99",
-      )
-  } noraise {
-    _ => fail("expected an error")
-  }
-  let truncated = Bytes::from_array(compact.to_array()[:compact.length() - 1])
-  try @language.Language::from_compact(truncated) catch {
-    _ => ()
-  } noraise {
-    _ => fail("expected an error")
-  }
+  assert_true(compact_error(compact[:compact.length() - 1]) != "no error")
   try @language.Language::from_compact_base64("not base64!") catch {
     e => inspect(e, content="invalid compact language: invalid base64 text")
   } noraise {
@@ -108,7 +96,7 @@ test "compact rejects malformed data" {
 }
 
 ///|
-fn compact_error(data : Bytes) -> String {
+fn compact_error(data : BytesView) -> String {
   try @language.Language::from_compact(data) catch {
     e => Show::to_string(e)
   } noraise {

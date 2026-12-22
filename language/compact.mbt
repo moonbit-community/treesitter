@@ -76,16 +76,14 @@ priv struct CompactWriter {
 }
 
 ///|
-fn CompactWriter::uint(self : CompactWriter, value : Int32) -> Unit raise {
+fn CompactWriter::uint(
+  self : CompactWriter,
+  value : Int32,
+) -> Unit raise CompactError {
   if value < 0 {
     raise CompactError("negative value \{value} in an unsigned field")
   }
-  let mut v = value
-  while v >= 0x80 {
-    self.buf.write_byte(((v & 0x7f) | 0x80).to_byte())
-    v = v >> 7
-  }
-  self.buf.write_byte(v.to_byte())
+  lz_write_uint(self.buf, value)
 }
 
 ///|
@@ -127,13 +125,7 @@ fn CompactWriter::sparse(
   values : Array[Int32],
 ) -> Unit raise {
   self.uint(values.length())
-  let mut nonzero = 0
-  for v in values {
-    if v != 0 {
-      nonzero += 1
-    }
-  }
-  self.uint(nonzero)
+  self.uint(values.count_if(v => v != 0))
   let mut previous = -1
   for i, v in values {
     if v != 0 {
@@ -170,9 +162,8 @@ fn CompactWriter::index_deltas(
 
 ///|
 fn CompactWriter::string(self : CompactWriter, value : String) -> Unit raise {
-  let chars = value.to_array()
-  self.uint(chars.length())
-  for c in chars {
+  self.uint(value.char_length())
+  for c in value {
     self.uint(c.to_int())
   }
 }
