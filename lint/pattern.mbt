@@ -24,8 +24,8 @@ let max_ambiguous_metavariables = 4
 let max_capital_choices = 127
 
 ///|
-/// How much text to parse, in UTF-16 units, looking for the metavariables to
-/// capitalize. A pattern of ordinary size does not come near it.
+/// How much text to parse in each context, in UTF-16 units, looking for the
+/// metavariables to capitalize. A pattern of ordinary size does not come near it.
 let max_tried_text = 200000
 
 ///|
@@ -750,7 +750,6 @@ pub fn Pattern::compile(
     )
   }
   let roots = []
-  let mut tried = 0
   let contexts = [
     { before: "", after: "", prefix: "", suffix: "", select: None, },
     ..language.contexts,
@@ -776,6 +775,7 @@ pub fn Pattern::compile(
       }
     }
     if roots.is_empty() {
+      let mut tried = 0
       // `$C (x)` in a position where only a capitalized name is possible.
       for capitals in lexed.capital_choices() {
         if tried > max_tried_text {

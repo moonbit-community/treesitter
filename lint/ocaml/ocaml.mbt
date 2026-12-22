@@ -19,6 +19,11 @@ pub let ocaml : @lint.Language = {
     "empty_list": "list_expression",
     "quoted_string": "string",
     "extended_module_path": "module_path",
+    // The same in a signature.
+    "open_module_signature": "open_module",
+    "include_module_type": "include_module",
+    "module_type_path": "module_path",
+    "module_type_name": "module_name",
   },
   kind_classes: {
     "value_name": "value",
@@ -40,7 +45,6 @@ pub let ocaml : @lint.Language = {
     "exception_definition": ["item_attribute"],
     "external": ["item_attribute"],
     "include_module": ["item_attribute"],
-    "include_module_type": ["item_attribute"],
     "inheritance_definition": ["item_attribute"],
     "inheritance_specification": ["item_attribute"],
     "instance_variable_definition": ["item_attribute"],
@@ -52,7 +56,6 @@ pub let ocaml : @lint.Language = {
     "module_binding": ["item_attribute"],
     "module_type_definition": ["item_attribute"],
     "open_module": ["item_attribute"],
-    "open_module_signature": ["item_attribute"],
     "quoted_item_extension": ["item_attribute"],
     "type_binding": ["item_attribute"],
     "type_parameter_constraint": ["item_attribute"],

@@ -523,3 +523,22 @@ test "large invalid patterns are rejected at once" {
   assert_true(pattern_error("f $état").contains("invalid metavariable"))
   assert_true(pattern_error("f $RÉ").contains("invalid metavariable"))
 }
+
+///|
+test "`open` and `include` in signatures" {
+  let code = "module type S = sig open Unix include Map.S include Foo end\nopen Unix\ninclude Bar"
+  check("open Unix", code, ["open Unix", "open Unix"])
+  check("open $M", code, ["open Unix", "open Unix"])
+  check("include Map.S", code, ["include Map.S"])
+  check("include $M", code, ["include Map.S", "include Foo", "include Bar"])
+  check("open $M", "module type S = sig open A [@@a] end", ["open A [@@a]"])
+}
+
+///|
+test "capitals in a pattern that needs a context" {
+  check(
+    "| $C $X -> $M1.a $M2.b $M3.c $M4.d $P $Q $R $S",
+    "let f = function | A x -> B.a c.b D.c e.d 1 2 3 4",
+    ["A x -> B.a c.b D.c e.d 1 2 3 4"],
+  )
+}
