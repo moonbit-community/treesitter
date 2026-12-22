@@ -4,4 +4,4 @@ import {
   "moonbitlang/core/buffer",
 }
 
-warnings = "-implicit_impl_as_method-reserved_keyword"
+warnings = "-reserved_keyword"

@@ -11,7 +11,7 @@ import {
   "moonbit-community/treesitter/serde_json",
 }
 
-warnings = "-implicit_impl_as_method-reserved_keyword"
+warnings = "-reserved_keyword"
 
 import {
   "moonbitlang/core/json",

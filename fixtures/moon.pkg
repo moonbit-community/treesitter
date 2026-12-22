@@ -11,4 +11,4 @@ import {
 
 supported_targets = "+native"
 
-warnings = "-implicit_impl_as_method-reserved_keyword"
+warnings = "-reserved_keyword"

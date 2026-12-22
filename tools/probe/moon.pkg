@@ -12,5 +12,3 @@ import {
 pkgtype(kind: "executable")
 
 supported_targets = "+native"
-
-warnings = "-implicit_impl_as_method"

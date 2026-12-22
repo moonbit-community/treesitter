@@ -4,4 +4,4 @@ import {
   "moonbitlang/core/cmp",
 }
 
-warnings = "-implicit_impl_as_method-reserved_keyword-unused_error_type"
+warnings = "-reserved_keyword-unused_error_type"
