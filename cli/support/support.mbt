@@ -78,11 +78,10 @@ pub fn path_join(base : String, rel : String) -> String {
 fn components(path : String) -> Array[String] {
   let result = []
   for i, part in path.split("/") {
-    let part = part.to_owned()
     if part.is_empty() || (part == "." && i > 0) {
       continue
     }
-    result.push(part)
+    result.push(part.to_owned())
   }
   result
 }
@@ -107,7 +106,7 @@ pub fn parent(path : String) -> String? {
   if comps.is_empty() {
     return None
   }
-  let rest = comps[:comps.length() - 1].to_owned().join("/")
+  let rest = comps[:comps.length() - 1].join("/")
   if is_absolute(path) {
     Some("/" + rest)
   } else {
@@ -119,9 +118,8 @@ pub fn parent(path : String) -> String? {
 /// `Path::extension`.
 pub fn extension(path : String) -> String? {
   guard file_name(path) is Some(name) else { return None }
-  match name.rev_find(".") {
-    Some(i) if i > 0 =>
-      Some(name.unsafe_substring(start=i + 1, end=name.length()))
+  match name.rev_split_once(".") {
+    Some((stem, ext)) if !stem.is_empty() => Some(ext.to_owned())
     _ => None
   }
 }
@@ -130,8 +128,8 @@ pub fn extension(path : String) -> String? {
 /// `Path::file_stem`.
 pub fn file_stem(path : String) -> String? {
   guard file_name(path) is Some(name) else { return None }
-  match name.rev_find(".") {
-    Some(i) if i > 0 => Some(name.unsafe_substring(start=0, end=i))
+  match name.rev_split_once(".") {
+    Some((stem, _)) if !stem.is_empty() => Some(stem.to_owned())
     _ => Some(name)
   }
 }
@@ -140,29 +138,23 @@ pub fn file_stem(path : String) -> String? {
 /// `Path::with_extension`.
 pub fn with_extension(path : String, ext : String) -> String {
   guard file_name(path) is Some(name) else { return path }
-  let stem = file_stem(path).unwrap_or(name)
-  let dir = path.unsafe_substring(start=0, end=path.length() - name.length())
+  let stem = match name.rev_split_once(".") {
+    Some((stem, _)) if !stem.is_empty() => stem
+    _ => name[:]
+  }
+  let dir = path[:path.length() - name.length()]
   if ext.is_empty() {
-    dir + stem
+    "\{dir}\{stem}"
   } else {
-    dir + stem + "." + ext
+    "\{dir}\{stem}.\{ext}"
   }
 }
 
 ///|
 /// `Path::starts_with` (component-wise).
 pub fn path_starts_with(path : String, prefix : String) -> Bool {
-  let a = components(path)
-  let b = components(prefix)
-  if is_absolute(path) != is_absolute(prefix) || b.length() > a.length() {
-    return false
-  }
-  for i, c in b {
-    if a[i] != c {
-      return false
-    }
-  }
-  true
+  is_absolute(path) == is_absolute(prefix) &&
+  components(path).has_prefix(components(prefix))
 }
 
 ///|
@@ -263,11 +255,7 @@ pub fn utf8_len(s : String) -> Int32 {
 ///|
 /// The number of `char`s in a string (`str::chars().count()`).
 pub fn char_count(s : String) -> Int32 {
-  let mut n = 0
-  for _ in s {
-    n += 1
-  }
-  n
+  s.char_length()
 }
 
 ///|
