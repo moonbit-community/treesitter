@@ -1089,7 +1089,7 @@ pub fn HighlightIter::next(
 pub fn HighlightIter::iter(
   self : HighlightIter,
 ) -> Iter[Result[HighlightEvent, HighlightError]] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|
@@ -1162,7 +1162,7 @@ pub fn HtmlRenderer::lines(self : HtmlRenderer) -> Iter[String] {
   let html = Bytes::from_array(self.html)
   let line_offsets = self.line_offsets
   let mut i = 0
-  Iter::new(() => {
+  Iter(() => {
     if i >= line_offsets.length() {
       return None
     }

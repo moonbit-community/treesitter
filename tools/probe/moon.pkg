@@ -5,7 +5,6 @@ import {
   "moonbit-community/treesitter/query",
   "moonbit-community/treesitter/generate",
   "moonbitlang/async/fs",
-  "moonbitlang/async",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }

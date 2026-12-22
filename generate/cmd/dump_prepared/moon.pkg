@@ -1,7 +1,6 @@
 import {
   "moonbit-community/treesitter/generate",
   "moonbitlang/core/env",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/async/stdio",
 }

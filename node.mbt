@@ -262,7 +262,7 @@ pub fn Node::children(self : Node, cursor : TreeCursor) -> Iter[Node] {
   ignore(cursor.goto_first_child())
   let count = self.child_count()
   let mut i = 0
-  Iter::new(
+  Iter(
     () => {
       if i >= count {
         return None
@@ -285,7 +285,7 @@ pub fn Node::named_children(self : Node, cursor : TreeCursor) -> Iter[Node] {
   ignore(cursor.goto_first_child())
   let count = self.named_child_count()
   let mut i = 0
-  Iter::new(
+  Iter(
     () => {
       if i >= count {
         return None
@@ -319,7 +319,7 @@ pub fn Node::children_by_field_name(
     cursor.reset(self)
     ignore(cursor.goto_first_child())
   }
-  Iter::new(() => {
+  Iter(() => {
     if !done {
       while cursor.field_id() != field_id {
         if !cursor.goto_next_sibling() {
@@ -348,7 +348,7 @@ pub fn Node::children_by_field_id(
   cursor.reset(self)
   ignore(cursor.goto_first_child())
   let mut done = false
-  Iter::new(() => {
+  Iter(() => {
     if !done {
       while cursor.field_id() != Some(field_id) {
         if !cursor.goto_next_sibling() {

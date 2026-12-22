@@ -60,7 +60,7 @@ fn InlineBuilder::build(
     }
     // An unchanged production always survives
     if !survived {
-      dead.add(prod_id)
+      dead.insert(prod_id)
     } else if did_inline {
       let start = fully_inlined_ids.length()
       for id in final_productions {

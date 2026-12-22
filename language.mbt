@@ -383,17 +383,11 @@ pub fn LookaheadIterator::next(self : LookaheadIterator) -> Int32? {
 ///|
 /// Iterate the remaining valid symbols.
 pub fn LookaheadIterator::iter(self : LookaheadIterator) -> Iter[Int32] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|
 /// Iterate the names of the remaining valid symbols.
 pub fn LookaheadIterator::iter_names(self : LookaheadIterator) -> Iter[String] {
-  Iter::new(() => {
-    if self.raw.next() {
-      self.raw.current_symbol_name()
-    } else {
-      None
-    }
-  })
+  Iter(() => if self.raw.next() { self.raw.current_symbol_name() } else { None })
 }

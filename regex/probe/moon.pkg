@@ -1,6 +1,5 @@
 import {
   "moonbit-community/treesitter/regex",
-  "moonbitlang/async",
   "moonbitlang/async/fs",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",

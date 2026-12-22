@@ -454,7 +454,7 @@ pub async fn highlight(
             continue
           }
           let first = line.split(";").next().unwrap()
-          capture_names.add(first.trim().trim(chars="\"").to_owned())
+          capture_names.insert(first.trim().trim(chars="\"").to_owned())
         }
         config.nonconformant_capture_names(capture_names)
       }

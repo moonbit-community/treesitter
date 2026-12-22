@@ -434,7 +434,7 @@ fn dedup_names(names : Array[String]) -> Array[String] {
     if seen.contains(name) {
       false
     } else {
-      seen.add(name)
+      seen.insert(name)
       true
     }
   })
