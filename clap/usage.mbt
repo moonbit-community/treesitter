@@ -113,8 +113,7 @@ fn Usage::needs_options_tag(self : Usage) -> Bool {
     }
     if self.cmd
       .groups_for_arg(f.id)
-      .iter()
-      .any(g => self.cmd.groups.iter().any(grp => grp.id == g && grp.required)) {
+      .any(g => self.cmd.groups.any(grp => grp.id == g && grp.required)) {
       continue
     }
     return true
@@ -245,7 +244,7 @@ fn Usage::get_required_usage_from(
   for req in [..unrolled_reqs, ..incls] {
     if self.cmd.find_group(req) is Some(_) {
       let group_members = self.cmd.unroll_args_in_group(req)
-      if group_members.iter().any(is_present) {
+      if group_members.any(is_present) {
         continue
       }
       insert_unique(required_groups, self.cmd.format_group(req))

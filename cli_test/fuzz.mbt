@@ -153,7 +153,7 @@ pub async fn fuzz_language_corpus(
     match entry {
       Example(attributes~, ..) =>
         attributes.languages[0].is_empty() ||
-        attributes.languages.iter().any(lang => lang == language_name)
+        attributes.languages.contains(language_name)
       Group(children~, ..) => {
         children.retain(child => retain(child, language_name))
         !children.is_empty()

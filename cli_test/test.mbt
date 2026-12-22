@@ -291,9 +291,7 @@ pub fn strip_sexp_fields(sexp : String) -> String {
     if remaining[:pos].rev_find(" ") is Some(space_pos) {
       let word = remaining[space_pos + 1:pos]
       if !word.is_empty() &&
-        word
-        .iter()
-        .all(b => b.is_ascii_alphabetic() || b.is_ascii_digit() || b == '_') {
+        word.all(b => b.is_ascii_alphabetic() || b.is_ascii_digit() || b == '_') {
         // Emit everything up to and including the space, then `(`
         result.write_view(remaining[:space_pos + 1])
         result.write_char('(')
@@ -500,7 +498,7 @@ fn parse_header(
         // match any known marker is most likely a typo'd attribute.
         if !warned &&
           trimmed.has_prefix(":") &&
-          !trimmed.iter().any(c => c.is_whitespace()) {
+          !trimmed.any(c => c.is_whitespace()) {
           warn(
             "Test header line `\{trimmed}` looks like a test attribute but isn't.",
           )

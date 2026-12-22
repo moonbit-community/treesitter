@@ -202,7 +202,7 @@ fn zsh_get_args_of(parent : @clap.Command, p_global : @clap.Command?) -> String 
 /// argument values.
 fn zsh_value_completion(arg : @clap.Arg) -> String? {
   if possible_values(arg) is Some(values) {
-    if values.iter().any(v => !v.is_hide_set() && v.get_help() is Some(_)) {
+    if values.any(v => !v.is_hide_set() && v.get_help() is Some(_)) {
       let items = []
       for value in values {
         if !value.is_hide_set() {

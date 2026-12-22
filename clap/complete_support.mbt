@@ -130,7 +130,7 @@ fn Command::get_subcommands_containing(
 ) -> Array[Command] {
   let result = []
   for sc in self.subcommands {
-    if sc.args.iter().any(a => a.id == arg.id) {
+    if sc.args.any(a => a.id == arg.id) {
       result.push(sc)
       result.push_iter(sc.get_subcommands_containing(arg).iter())
     }

@@ -112,7 +112,7 @@ fn nushell_append_value_completion_defs(
   s.write_string("\n    [")
   for value in possible_values {
     let vname = value.get_name()
-    if vname.iter().any(c => c.is_whitespace()) {
+    if vname.any(c => c.is_whitespace()) {
       s.write_string(" \"\\\"\{vname}\\\"\"")
     } else {
       s.write_string(" \"\{vname}\"")

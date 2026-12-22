@@ -173,7 +173,6 @@ pub fn PossibleValue::matches(
 ) -> Bool {
   self
   .get_name_and_aliases()
-  .iter()
   .any(name => {
     if ignore_case {
       name.to_lower() == value.to_lower()

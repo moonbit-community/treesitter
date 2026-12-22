@@ -6,7 +6,7 @@
 /// the White_Space property (`char::is_whitespace`, which core's
 /// `Char::is_whitespace` implements identically).
 fn needs_escaping(s : String) -> Bool {
-  s.is_empty() || s.iter().any(c => c.is_whitespace())
+  s.is_empty() || s.any(c => c.is_whitespace())
 }
 
 ///|

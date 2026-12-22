@@ -336,7 +336,7 @@ fn is_short(arg : String) -> Bool {
 ///|
 fn Parser::find_long(self : Parser, long : String) -> Arg? {
   for a in self.cmd.args {
-    if a.long == Some(long) || a.aliases.iter().any(al => al.0 == long) {
+    if a.long == Some(long) || a.aliases.any(al => al.0 == long) {
       return Some(a)
     }
   }
@@ -346,7 +346,7 @@ fn Parser::find_long(self : Parser, long : String) -> Arg? {
 ///|
 fn Parser::find_short(self : Parser, c : Char) -> Arg? {
   for a in self.cmd.args {
-    if a.short == Some(c) || a.short_aliases.iter().any(al => al.0 == c) {
+    if a.short == Some(c) || a.short_aliases.any(al => al.0 == c) {
       return Some(a)
     }
   }
@@ -494,7 +494,6 @@ fn Parser::parse(
     let low_index_mults = is_second_to_last &&
       self.cmd
       .get_positionals()
-      .iter()
       .any(a => a.is_multiple() && positional_count != a.index.unwrap_or(0))
     if low_index_mults {
       let skip_current = match args.get(cursor) {
@@ -789,7 +788,7 @@ fn Parser::parse_value(
   // `BoolValueParser` and the possible-values parsers (which report the
   // lossy value as invalid) requires a `str`.
   if !(arg.get_value_parser() is (PathBuf | Bool | Enum(_))) &&
-    self.invalid_values.iter().any(v => physical_equal(v, value)) {
+    self.invalid_values.any(v => physical_equal(v, value)) {
     raise error_invalid_utf8(self.usage())
   }
   let validation = (msg : String) => {
@@ -828,7 +827,7 @@ fn Parser::parse_value(
         Err(msg) => raise validation(msg)
       }
     Enum(values) =>
-      if values.iter().any(p => p.matches(value, false)) {
+      if values.any(p => p.matches(value, false)) {
         value
       } else {
         raise error_invalid_value(
@@ -1315,7 +1314,6 @@ fn Parser::validate_required(
       let missing_ok = !self.gather_conflicts(potential, arg.id).is_empty() ||
         self.cmd
         .groups_for_arg(arg.id)
-        .iter()
         .any(g => !self.gather_conflicts(potential, g).is_empty())
       if !missing_ok {
         missing_required.push(arg.id)
@@ -1326,7 +1324,6 @@ fn Parser::validate_required(
     } else if self.cmd.find_group(arg_or_group) is Some(group) {
       if !self.cmd
         .unroll_args_in_group(group.id)
-        .iter()
         .any(a => self.matcher.check_explicit(a)) {
         missing_required.push(group.id)
       }

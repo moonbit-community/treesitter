@@ -353,7 +353,7 @@ pub fn Command::has_subcommands(self : Command) -> Bool {
 
 ///|
 pub fn Command::has_visible_subcommands(self : Command) -> Bool {
-  self.subcommands.iter().any(s => s.name != "help" && !s.hide)
+  self.subcommands.any(s => s.name != "help" && !s.hide)
 }
 
 ///|
@@ -419,7 +419,7 @@ fn Command::get_bin_name_fallback(self : Command) -> String {
 ///|
 pub fn Command::find_subcommand(self : Command, name : String) -> Command? {
   for sc in self.subcommands {
-    if sc.name == name || sc.aliases.iter().any(a => a.0 == name) {
+    if sc.name == name || sc.aliases.any(a => a.0 == name) {
       return Some(sc)
     }
   }
@@ -560,11 +560,11 @@ fn Command::long_help_exists_(self : Command) -> Bool {
       v.long_help is Some(_) ||
       (
         !v.hide_possible_values &&
-        v.get_possible_values().iter().any(p => p.should_show_help())
+        v.get_possible_values().any(p => p.should_show_help())
       )
     )
   }
-  self.long_about is Some(_) || self.args.iter().any(should_long)
+  self.long_about is Some(_) || self.args.any(should_long)
 }
 
 ///|

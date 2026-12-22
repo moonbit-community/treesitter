@@ -32,13 +32,9 @@ pub fn Command::render_help(self : Command, use_long : Bool) -> String {
   match self.help_template {
     Some(tmpl) => template.write_templated_help(tmpl)
     None => {
-      let pos = self
-        .get_positionals()
-        .iter()
-        .any(a => should_show_arg(use_long, a))
+      let pos = self.get_positionals().any(a => should_show_arg(use_long, a))
       let non_pos = self
         .get_non_positionals()
-        .iter()
         .any(a => should_show_arg(use_long, a))
       let subcmds = self.has_visible_subcommands()
       template.write_templated_help(
@@ -523,8 +519,7 @@ fn HelpTemplate::spec_vals(self : HelpTemplate, a : Arg) -> String {
 
 ///|
 fn HelpTemplate::use_long_pv(self : HelpTemplate, arg : Arg) -> Bool {
-  self.use_long &&
-  arg.get_possible_values().iter().any(p => p.should_show_help())
+  self.use_long && arg.get_possible_values().any(p => p.should_show_help())
 }
 
 ///|
