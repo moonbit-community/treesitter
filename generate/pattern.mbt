@@ -580,24 +580,16 @@ pub impl Show for RegexError with fn output(self, f) {
   f.write_string("    \{pattern}\n")
   if span is Some(_) {
     let spans = [span, aux_span]
-    // `sort_unstable_by_key(|span| span.map(|s| (s.start, s.end)))`: `None`
-    // first; equal keys are indistinguishable.
-    spans.sort_by((a, b) => {
-      match (a, b) {
-        (None, None) => 0
-        (None, Some(_)) => -1
-        (Some(_), None) => 1
-        (Some(x), Some(y)) => Compare::compare(x, y)
-      }
-    })
+    // `Option::compare` orders `None` first, then `(start, end)`.
+    spans.sort()
     f.write_string("    ")
     let mut column = 0
     for span in spans {
       guard span is Some(span) else { continue }
       let start = self.column(span.start)
       let end = self.column(span.end)
-      let width = @cmp.maximum(if end > start { end - start } else { 0 }, 1)
-      let pad = if start > column { start - column } else { 0 }
+      let width = @cmp.maximum(end - start, 1)
+      let pad = @cmp.maximum(start - column, 0)
       f.write_string(" ".repeat(pad))
       f.write_string("^".repeat(width))
       column = @cmp.maximum(column, start) + width

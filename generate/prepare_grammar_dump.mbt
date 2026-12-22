@@ -178,8 +178,8 @@ pub fn dump_prepared_grammar(g : PreparedGrammar) -> String {
     o.write_string("  \{k}: \{ids}\n")
   }
   o.write_string("strings:\n")
-  for i in 0..<pool.strings.length() {
-    o.write_string("  \{i + 1} \{dump_esc(pool.strings[i])}\n")
+  for i, s in pool.strings {
+    o.write_string("  \{i + 1} \{dump_esc(s)}\n")
   }
   o.to_string()
 }

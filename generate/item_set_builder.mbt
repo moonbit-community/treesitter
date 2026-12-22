@@ -97,8 +97,8 @@ priv struct FirstStepRanks(Map[FirstStepKey, Int32])
 fn FirstStepRanks::new(items : Array[ParseItem]) -> FirstStepRanks {
   let keys = items.map(FirstStepKey::new)
   keys.sort()
-  dedup(keys)
-  let map = Map([])
+  keys.dedup()
+  let map = Map([], capacity=keys.length())
   for rank, key in keys {
     map[key] = rank
   }

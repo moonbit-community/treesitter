@@ -63,9 +63,7 @@ fn InlineBuilder::build(
       dead.insert(prod_id)
     } else if did_inline {
       let start = fully_inlined_ids.length()
-      for id in final_productions {
-        fully_inlined_ids.push(id)
-      }
+      fully_inlined_ids.append(final_productions)
       let end = fully_inlined_ids.length()
       fully_inlined[prod_id] = { start, end, }
     }
@@ -81,7 +79,7 @@ fn InlineBuilder::inline_production_at_step(
   step_index : Int32,
 ) -> Array[Int32] {
   if self.map.get((prod_id, step_index)) is Some(ids) {
-    return ids.copy()
+    return ids
   }
   let si = step_index
   let src = self.out.productions[prod_id]
@@ -113,16 +111,10 @@ fn InlineBuilder::inline_production_at_step(
       if p.requires_eof_lookahead && si + 1 < removed_prod.steps.length() {
         continue
       }
-      let steps = []
-      for k in 0..<si {
-        steps.push(removed_prod.steps[k])
-      }
-      for k in 0..<p.steps_len {
-        steps.push(self.out.steps[p.steps_start + k])
-      }
-      for k in (si + 1)..<removed_prod.steps.length() {
-        steps.push(removed_prod.steps[k])
-      }
+      let steps = Array(capacity=removed_prod.steps.length() - 1 + p.steps_len)
+      steps.append(removed_prod.steps[:si])
+      steps.append(self.out.steps[p.steps_start:p.steps_start + p.steps_len])
+      steps.append(removed_prod.steps[si + 1:])
       let production : ScratchProd = {
         steps,
         dynamic_precedence: removed_prod.dynamic_precedence,
@@ -192,10 +184,7 @@ fn InlineBuilder::inline_production_at_step(
       let p = self.out.productions[id]
       if p.dynamic_precedence == sp.dynamic_precedence &&
         p.requires_eof_lookahead == sp.requires_eof_lookahead &&
-        steps_equal(
-          self.out.steps[p.steps_start:p.steps_start + p.steps_len],
-          sp.steps,
-        ) {
+        self.out.steps[p.steps_start:p.steps_start + p.steps_len] == sp.steps[:] {
         break Some(id)
       }
     } nobreak {
@@ -206,9 +195,7 @@ fn InlineBuilder::inline_production_at_step(
         Some(id) => id
         None => {
           let steps_start = self.out.steps.length()
-          for step in sp.steps {
-            self.out.steps.push(step)
-          }
+          self.out.steps.append(sp.steps)
           self.out.productions.push({
             steps_start,
             steps_len: sp.steps.length(),
@@ -222,24 +209,8 @@ fn InlineBuilder::inline_production_at_step(
       },
     )
   }
-  self.map[(prod_id, step_index)] = result.copy()
+  self.map[(prod_id, step_index)] = result
   result
-}
-
-///|
-fn steps_equal(
-  a : ArrayView[ProductionStep],
-  b : Array[ProductionStep],
-) -> Bool {
-  if a.length() != b.length() {
-    return false
-  }
-  for i in 0..<a.length() {
-    if a[i] != b[i] {
-      return false
-    }
-  }
-  true
 }
 
 ///|

@@ -248,8 +248,7 @@ fn Generator::init(self : Generator) -> Unit {
   // Assign an id to each unique reserved word set
   self.reserved_word_sets.push(TokenSet::new())
   for state in self.parse_table.states {
-    let id = match
-      self.reserved_word_sets.search_by(set => set == state.reserved_words) {
+    let id = match self.reserved_word_sets.search(state.reserved_words) {
       Some(ix) => ix
       None => {
         self.reserved_word_sets.push(state.reserved_words.copy())
@@ -278,12 +277,10 @@ fn Generator::init(self : Generator) -> Unit {
 
   // Determine which states should use the "small state" representation, and which should
   // use the normal array representation.
-  let threshold = if small_state_threshold <
-    self.parse_table.symbols.length() / 2 {
-    small_state_threshold
-  } else {
-    self.parse_table.symbols.length() / 2
-  }
+  let threshold = @cmp.minimum(
+    small_state_threshold,
+    self.parse_table.symbols.length() / 2,
+  )
   let mut large_state_count = 0
   for i, s in self.parse_table.states {
     if i <= 1 ||
@@ -398,27 +395,19 @@ fn Generator::symbols_for_alias(
 ///|
 /// Rust's `{:0width$x}`.
 fn Generator::hex(value : Int32, width : Int32) -> String {
-  let digits = value.to_string(radix=16)
-  if digits.length() >= width {
-    digits
-  } else {
-    "0".repeat(width - digits.length()) + digits
-  }
+  value.to_string(radix=16).pad_start(width, '0')
 }
 
 ///|
 fn Generator::sanitize_identifier(self : Generator, name : StrId) -> String {
   let name = self.str_pool.resolve(name)
   let result = StringBuilder()
-  // Upstream checks `result.ends_with('_')`; track the last pushed character.
-  let mut last : Char? = None
+  // Upstream checks `!result.is_empty() && !result.ends_with('_')`.
+  let mut needs_underscore = false
   for c in name {
-    if (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      c == '_' {
+    if c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' {
       result.write_char(c)
-      last = Some(c)
+      needs_underscore = c != '_'
     } else {
       let code = c.to_int()
       let replacement = match c {
@@ -490,22 +479,22 @@ fn Generator::sanitize_identifier(self : Generator, name : StrId) -> String {
         '\u{feff}' => "BOM"
         _ if code >= 0x80 && code <= 0xFFFF => {
           result.write_string("u\{Generator::hex(code, 4)}")
-          last = Some('0')
+          needs_underscore = true
           continue
         }
         _ if code >= 0x10000 => {
           result.write_string("U\{Generator::hex(code, 8)}")
-          last = Some('0')
+          needs_underscore = true
           continue
         }
         // ' ' in a longer name
         _ => continue
       }
-      if last is Some(l) && l != '_' {
+      if needs_underscore {
         result.write_char('_')
       }
       result.write_string(replacement)
-      last = Some('A')
+      needs_underscore = true
     }
   }
   result.to_string()
