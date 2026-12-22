@@ -132,7 +132,8 @@ MoonBit cannot load compiled parsers, so:
 
 [lint/](lint) is a separate module, `moonbit-community/treesitter-lint`: a
 syntactic linter for OCaml that runs rules in the format of Semgrep. See
-[lint/README.mbt.md](lint/README.mbt.md).
+[lint/README.mbt.md](lint/README.mbt.md), or try it
+[in the browser](https://moonbit-community.github.io/treesitter/).
 
 ## Validation
 
