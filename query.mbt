@@ -401,20 +401,18 @@ fn is_alphanumeric(c : Char) -> Bool {
     }
   }
   let cp = c.to_int()
-  let ranges = cls.ranges()
-  let mut lo = 0
-  let mut hi = ranges.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    if cp < ranges[mid].start() {
-      hi = mid
-    } else if cp > ranges[mid].end() {
-      lo = mid + 1
+  cls
+  .ranges()
+  .binary_search_by(r => {
+    if r.end() < cp {
+      -1
+    } else if r.start() > cp {
+      1
     } else {
-      return true
+      0
     }
-  }
-  false
+  })
+  is Ok(_)
 }
 
 ///|
@@ -427,26 +425,20 @@ fn Query::from_raw_parts(
   let string_count = raw.string_count()
   let capture_count = raw.capture_count()
   let pattern_count = raw.pattern_count()
-  let capture_names = []
-  let capture_quantifiers_vec = []
   let text_predicates_vec = []
   let property_predicates_vec = []
   let property_settings_vec = []
   let general_predicates_vec = []
   // Build a vector of strings to store the capture names.
-  for i in 0..<capture_count {
-    capture_names.push(raw.capture_name_for_id(i))
-  }
+  let capture_names = Array::makei(capture_count, i => {
+    raw.capture_name_for_id(i)
+  })
   // Build a vector to store capture quantifiers.
-  for i in 0..<pattern_count {
-    let capture_quantifiers = []
-    for j in 0..<capture_count {
-      capture_quantifiers.push(
-        CaptureQuantifier::from_ts(raw.capture_quantifier_for_id(i, j)),
-      )
-    }
-    capture_quantifiers_vec.push(capture_quantifiers)
-  }
+  let capture_quantifiers_vec = Array::makei(pattern_count, i => {
+    Array::makei(capture_count, j => {
+      CaptureQuantifier::from_ts(raw.capture_quantifier_for_id(i, j))
+    })
+  })
   // Build a vector of strings to represent literal values used in predicates.
   let string_bytes = Array::makei(string_count, i => {
     raw.string_value_bytes_for_id(i)
@@ -457,8 +449,8 @@ fn Query::from_raw_parts(
     let predicate_steps = raw.predicates_for_pattern(i)
     let byte_offset = raw.start_byte_for_pattern(i).reinterpret_as_int()
     let mut row = 0
-    for k in 0..<byte_offset {
-      if k < source.length() && source[k] == b'\n' {
+    for b in source.clamped_view(end=byte_offset) {
+      if b == b'\n' {
         row += 1
       }
     }
@@ -589,16 +581,13 @@ fn Query::from_raw_parts(
         _ =>
           general_predicates.push({
             operator: operator_name,
-            args: p[1:]
-            .iter()
-            .map(a => {
+            args: p[1:].map(a => {
               if a.type_ is Capture {
                 QueryPredicateArg::Capture(a.value_id)
               } else {
                 String(string_values[a.value_id])
               }
-            })
-            .to_array(),
+            }),
           })
       }
     }
@@ -736,12 +725,7 @@ pub fn Query::capture_quantifiers(
 ///|
 /// Get the index for a given capture name.
 pub fn Query::capture_index_for_name(self : Query, name : StringView) -> Int32? {
-  for i, n in self.capture_names {
-    if n[:] == name {
-      return Some(i)
-    }
-  }
-  None
+  self.capture_names.search_by(n => n[:] == name)
 }
 
 ///|
