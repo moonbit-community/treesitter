@@ -708,11 +708,47 @@ fn pop_count_callback(
 }
 
 ///|
+/// `pop_count` when only one path leads back from the head of `version`,
+/// which is by far the most common case; `None` if there is a fork.
+fn Stack::pop_count_unforked(
+  self : Stack,
+  version : Int32,
+  count : Int32,
+) -> Array[StackSlice]? {
+  let subtrees = Array(capacity=count)
+  let mut node = self.heads[version].node
+  let mut remaining = count
+  while remaining > 0 {
+    guard node.links.length() == 1 else { return None }
+    let link = node.links[0]
+    if link.subtree.is_null() {
+      remaining -= 1
+    } else {
+      subtrees.push(link.subtree)
+      if !link.subtree.extra() {
+        remaining -= 1
+      }
+    }
+    node = link.node
+  }
+  for subtree in subtrees {
+    subtree.retain()
+  }
+  subtree_array_reverse(subtrees)
+  self.slices.clear()
+  self.add_slice(version, node, subtrees)
+  Some(self.slices)
+}
+
+///|
 pub fn Stack::pop_count(
   self : Stack,
   version : Int32,
   count : Int32,
 ) -> Array[StackSlice] {
+  if self.pop_count_unforked(version, count) is Some(slices) {
+    return slices
+  }
   self.iter(version, pop_count_callback, count, count)
 }
 
