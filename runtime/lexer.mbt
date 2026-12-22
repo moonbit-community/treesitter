@@ -61,9 +61,7 @@ fn Lexer::write_debug_buffer(self : Lexer, message : String) -> String? {
   } else {
     self.debug_buffer.length() - 1
   }
-  for i in 0..<n {
-    self.debug_buffer[i] = bytes[i]
-  }
+  self.debug_buffer.blit_from_bytes(0, bytes, 0, n)
   self.debug_buffer[n] = 0
   if self.debug_message_length() == bytes.length() {
     return Some(message)
@@ -78,32 +76,24 @@ fn Lexer::write_debug_buffer(self : Lexer, message : String) -> String? {
 ///|
 /// The length of the C string in the debug buffer.
 fn Lexer::debug_message_length(self : Lexer) -> Int32 {
-  for i in 0..<self.debug_buffer.length() {
-    if self.debug_buffer[i] == 0 {
-      return i
-    }
-  }
-  self.debug_buffer.length()
+  self.debug_buffer.search(0).unwrap_or(self.debug_buffer.length())
 }
 
 ///|
 /// The C string in the debug buffer, without its NUL.
 fn Lexer::debug_message(self : Lexer) -> Bytes {
-  let buffer = self.debug_buffer
-  Bytes::makei(self.debug_message_length(), i => buffer[i])
+  Bytes::from_array(self.debug_buffer[:self.debug_message_length()])
 }
 
 ///|
 fn Lexer::log_char(self : Lexer, message : String, character : Int32) -> Unit {
-  if self.logger is Some(log) {
+  if self.logger is Some(_) {
     let text = if 32 <= character && character < 127 {
       "\{message} character:'\{Int::unsafe_to_char(character)}'"
     } else {
       "\{message} character:\{character}"
     }
-    if self.write_debug_buffer(text) is Some(text) {
-      log(Lex, text)
-    }
+    self.log(text)
   }
 }
 
@@ -349,11 +339,7 @@ pub fn Lexer::advance(self : Lexer, skip : Bool) -> Unit {
   guard self.has_chunk else { return }
   let chunk = self.chunk
   if self.logger is Some(_) {
-    if skip {
-      self.log_char("skip", self.lookahead)
-    } else {
-      self.log_char("consume", self.lookahead)
-    }
+    self.log_char(if skip { "skip" } else { "consume" }, self.lookahead)
   }
   let next_position = self.current_position.bytes + 1
   let current_range_end = self.included_ranges[self.current_included_range_index].end_byte

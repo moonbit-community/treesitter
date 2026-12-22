@@ -470,7 +470,7 @@ fn Parser::lex(self : Parser, version : Int32, parse_state : Int32) -> Subtree {
   let mut error_start_position = length_zero()
   let mut error_end_position = length_zero()
   let mut lookahead_end_byte : UInt32 = 0
-  let mut external_scanner_state_len = 0
+  let mut external_scanner_state = b""
   let mut external_scanner_state_changed = false
   self.lexer.reset(start_position)
   for ;; {
@@ -493,10 +493,13 @@ fn Parser::lex(self : Parser, version : Int32, parse_state : Int32) -> Subtree {
       }
       lookahead_end_byte = self.lexer.finish(lookahead_end_byte)
       if found_token {
-        external_scanner_state_len = self.external_scanner_serialize()
+        let state_len = self.external_scanner_serialize()
+        external_scanner_state = Bytes::from_array(
+          self.scanner_buffer[:state_len],
+        )
         external_scanner_state_changed = !external_scanner_state_eq(
           external_token.external_scanner_state(),
-          buffer_prefix(self.scanner_buffer, external_scanner_state_len),
+          external_scanner_state,
         )
         // Avoid infinite loops caused by the external scanner returning empty
         // tokens. Empty tokens are needed in some circumstances, e.g.
@@ -608,12 +611,9 @@ fn Parser::lex(self : Parser, version : Int32, parse_state : Int32) -> Subtree {
     )
     if found_external_token {
       let data = result.ptr()
-      data.external_scanner_state = buffer_prefix(
-        self.scanner_buffer,
-        external_scanner_state_len,
-      )
+      data.external_scanner_state = external_scanner_state
       data.repeat_depth = external_scanner_state_repeat_depth(
-        data.external_scanner_state,
+        external_scanner_state,
       )
       data.has_external_scanner_state_change = external_scanner_state_changed
     }
@@ -2316,9 +2316,4 @@ pub fn Parser::parse_string(
   string : Bytes,
 ) -> Tree? {
   self.parse_string_encoding(old_tree, string, UTF8)
-}
-
-///|
-fn buffer_prefix(buffer : FixedArray[Byte], length : Int32) -> Bytes {
-  Bytes::makei(length, i => buffer[i])
 }
