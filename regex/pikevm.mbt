@@ -16,7 +16,8 @@ priv struct Sim {
   /// states.
   lists : FixedArray[Int32]
   lengths : FixedArray[Int32]
-  /// `stamps[slot * n + state] == position` iff the state is in that set.
+  /// `stamps[slot * n + state] == position` iff the state was reached there,
+  /// including the states that consume nothing.
   stamps : FixedArray[Int32]
   stack : Array[Int32]
 }

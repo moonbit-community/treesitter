@@ -648,6 +648,19 @@ fn node_range(node : @runtime.Node) -> @runtime.Range {
 }
 
 ///|
+/// Whether visiting the visible node `node` can have any effect: some state is
+/// in progress, or some pattern can start here.
+fn QueryCursor::can_match_at(
+  self : QueryCursor,
+  query : Query,
+  node : @runtime.Node,
+) -> Bool {
+  self.states.length() > 0 ||
+  query.wildcard_root_pattern_count > 0 ||
+  query.pattern_map_search(node.symbol()).0
+}
+
+///|
 /// Walk the tree, processing patterns until at least one pattern finishes.
 /// If one or more patterns finish, return `true` and store their states in the
 /// `finished_states` array. Multiple patterns can finish on the same node. If
@@ -766,7 +779,9 @@ fn QueryCursor::advance(
         node_range,
         self.containing_range,
       )
-      if node_within_containing_range && self.on_visible_node {
+      if node_within_containing_range &&
+        self.on_visible_node &&
+        self.can_match_at(query, node) {
         let symbol = node.symbol()
         let is_named = node.is_named()
         let is_missing = node.is_missing()
