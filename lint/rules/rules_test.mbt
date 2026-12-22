@@ -537,6 +537,9 @@ test "fixes do not add parentheses to names" {
       ),
       ("pattern: ($X, f $X)\nfix: g $X", "let _ = (-1, f (-1))", "g (-1)"),
       ("pattern: f $X\nfix: g $X", "let _ = f (x)", "g x"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (r.count)", "!(r.count)"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (M.count)", "!M.count"),
+      ("pattern: get $X\nfix: \"!$X\"", "let _ = get (M.r.x)", "!(M.r.x)"),
       ("pattern: f $X\nfix: g $X", "let _ = f (h x)", "g (h x)"),
       ("pattern: f $X ~x:$X\nfix: g ~$X", "let y = f (x) ~x:x", "g ~x"),
       (

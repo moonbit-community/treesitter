@@ -469,6 +469,7 @@ test "`...` on a line of its own" {
 test "names and quotes in patterns" {
   check("f é' '\"' $X", "let _ = f é' '\"' 1", ["f é' '\"' 1"])
   check("(* '''\"' *) f $X", "let _ = f 1", ["f 1"])
+  check("(* 1'\"' *) f $X", "let _ = f 1", ["f 1"])
 }
 
 ///|

@@ -338,14 +338,7 @@ fn comment_end(text : String, start : Int32) -> Int32 {
         return i
       }
     } else if text[i]
-      is ('"'
-      | '\''
-      | '{'
-      | 'a'..<='z'
-      | 'A'..<='Z'
-      | '0'..<='9'
-      | '_'
-      | 0x80..<=0xFFFF) &&
+      is ('"' | '\'' | '{' | 'a'..<='z' | 'A'..<='Z' | '_' | 0x80..<=0xFFFF) &&
       literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) {
       i = end
     } else {

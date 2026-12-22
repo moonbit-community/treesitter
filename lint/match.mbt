@@ -94,21 +94,30 @@ priv struct Matcher {
 type Continuation = () -> Bool raise BudgetExceeded
 
 ///|
-/// Whether the code is a name, a path or a plain number. It never needs
-/// parentheses, and may be where they are not allowed, as in `fun x -> ...`.
+/// Whether the code is a name, maybe in a module. It never needs parentheses,
+/// and may be where they are not allowed, as in `fun x -> ...`. A field is not
+/// a name: `!(r.x)` is not `!r.x`.
 fn Matcher::is_name(self : Matcher, binding : Binding) -> Bool {
-  self.tree.source.bytes[binding.start:binding.end]
-  .iter()
-  .all(b => {
-    b
-    is (b'a'..<=b'z'
-    | b'A'..<=b'Z'
-    | b'0'..<=b'9'
-    | b'_'
-    | b'.'
-    | b'\''
-    | b'\x80'..<=b'\xff')
-  })
+  let bytes = self.tree.source.bytes
+  let mut segment = binding.start
+  for i in binding.start..<binding.end {
+    match bytes[i] {
+      b'.' => {
+        if !(bytes[segment] is (b'A'..<=b'Z')) {
+          return false
+        }
+        segment = i + 1
+      }
+      b'a'..<=b'z'
+      | b'A'..<=b'Z'
+      | b'0'..<=b'9'
+      | b'_'
+      | b'\''
+      | b'\x80'..<=b'\xff' => ()
+      _ => return false
+    }
+  }
+  true
 }
 
 ///|
