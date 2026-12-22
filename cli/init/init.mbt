@@ -1061,14 +1061,7 @@ fn path_push(base : String, rel : String) -> String {
 }
 
 ///|
-/// `str::eq_ignore_ascii_case`.
-fn eq_ignore_ascii_case(a : String, b : String) -> Bool {
-  a.length() == b.length() &&
-  a
-  .iter()
-  .zip(b.iter())
-  .all(p => p.0.to_ascii_lowercase() == p.1.to_ascii_lowercase())
-}
+// Delete `eq_ignore_ascii_case`.
 
 // TODO: remove old migrations
 
@@ -1344,25 +1337,17 @@ async fn update_c_makefile(
         ),
       )
     }
-    if !contents.contains("\nDESCRIPTION :=") {
-      let mut version_line = None
-      for l in rust_lines(contents) {
-        if l.has_prefix("VERSION := ") {
-          version_line = Some(l)
-          break
-        }
-      }
-      if version_line is Some(version_line) {
-        @support.log_info("Adding DESCRIPTION to Makefile")
-        let description = match opts.description {
-          Some(d) => d
-          None => "\{opts.camel_parser_name} grammar for tree-sitter"
-        }
-        contents = contents.replace_all(
-          old=version_line,
-          new="\{version_line}\nDESCRIPTION := \{description}",
-        )
-      }
+    if !contents.contains("\nDESCRIPTION :=") &&
+      rust_lines(contents).iter().find_first(l => l.has_prefix("VERSION := "))
+      is Some(version_line) {
+      @support.log_info("Adding DESCRIPTION to Makefile")
+      let description = opts.description.unwrap_or(
+        "\{opts.camel_parser_name} grammar for tree-sitter",
+      )
+      contents = contents.replace_all(
+        old=version_line,
+        new="\{version_line}\nDESCRIPTION := \{description}",
+      )
     }
     write_file(path, contents)
   }
@@ -1631,13 +1616,13 @@ pub async fn get_root_path(path : String) -> String {
   let filename = @support.file_name(path).unwrap()
   let is_package_json = filename == "package.json"
   for ;; {
-    let json = if path_exists(pathbuf) {
+    if path_exists(pathbuf) {
       let contents = read_to_string(pathbuf) catch {
         IoError(e) => raise with_context(e, "Failed to read \{filename}")
       }
-      if is_package_json {
+      let is_root = if is_package_json {
         // `serde_json::from_str::<Map<String, Value>>`.
-        let has_tree_sitter = @support.from_str_with(contents, de => {
+        @support.from_str_with(contents, de => {
           de.deserialize_map("a map", map => {
             let mut found = false
             while map.next_key() is Some(key) {
@@ -1655,20 +1640,17 @@ pub async fn get_root_path(path : String) -> String {
               "Failed to parse \{filename}",
             )
         }
-        Some(has_tree_sitter)
       } else {
         ignore(
           @loader.TreeSitterJSON::parse(contents) catch {
             JsonError(e) => raise with_context(e, "Failed to parse \{filename}")
           },
         )
-        Some(true)
+        true
       }
-    } else {
-      None
-    }
-    if json == Some(true) {
-      return @support.parent(pathbuf).unwrap()
+      if is_root {
+        return @support.parent(pathbuf).unwrap()
+      }
     }
     // `pathbuf.pop()`: the filename, then the directory
     pathbuf = @support.parent(pathbuf).unwrap_or(pathbuf)
@@ -1690,7 +1672,7 @@ async fn generate_file(
 ) -> Unit {
   let filename = @support.file_name(path).unwrap()
   let lower_parser_name = if @support.extension(path) is Some(e) &&
-    eq_ignore_ascii_case(e, "java") {
+    e.equal_ignore_ascii_case("java") {
     to_snake_case(language_name).replace_all(old="_", new="")
   } else {
     to_snake_case(language_name)

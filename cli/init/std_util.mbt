@@ -54,24 +54,17 @@ async fn path_exists(path : String) -> Bool {
 /// `str::lines`: split at `\n`, dropping the `\r` before each `\n`; a
 /// final empty line after a trailing newline is not produced.
 fn rust_lines(s : String) -> Array[String] {
-  let lines = []
   if s.is_empty() {
-    return lines
+    return []
   }
-  let parts = s.split("\n").map(v => v.to_owned()).collect()
+  let parts = s.split("\n").to_array()
   // The last part has no `\n`: its `\r` stays.
   let unterminated = parts.pop()
-  for part in parts {
-    lines.push(
-      if part.has_suffix("\r") {
-        part.clamped_view(end=part.length() - 1).to_owned()
-      } else {
-        part
-      },
-    )
-  }
+  let lines = parts.map(part => {
+    part.strip_suffix("\r").unwrap_or(part).to_owned()
+  })
   if unterminated is Some(part) && !part.is_empty() {
-    lines.push(part)
+    lines.push(part.to_owned())
   }
   lines
 }
@@ -83,30 +76,18 @@ fn rust_lines(s : String) -> Array[String] {
 fn indoc(s : String) -> String {
   let ignore_first_line = s.has_prefix("\n") || s.has_prefix("\r\n")
   let text = if s.has_prefix("\r\n") {
-    s.clamped_view(start=1).to_owned()
+    s.clamped_view(start=1)
   } else {
-    s
+    s.to_string_view()
   }
-  let lines = text.split("\n").map(v => v.to_owned()).collect()
+  let lines = text.split("\n").to_array()
   let mut spaces : Int32? = None
   for i, line in lines {
-    if i == 0 {
-      continue
-    }
-    let mut count : Int32? = None
-    for j, ch in line {
-      if ch != ' ' && ch != '\t' {
-        count = Some(j)
-        break
+    if i > 0 && line.find_by(ch => ch != ' ' && ch != '\t') is Some(n) {
+      spaces = match spaces {
+        Some(m) if m < n => Some(m)
+        _ => Some(n)
       }
-    }
-    if count is Some(n) {
-      spaces = Some(
-        match spaces {
-          Some(m) if m < n => m
-          _ => n
-        },
-      )
     }
   }
   let spaces = spaces.unwrap_or(0)
@@ -116,38 +97,12 @@ fn indoc(s : String) -> String {
       result.write_char('\n')
     }
     if i == 0 {
-      result.write_string(line)
+      result.write_view(line)
     } else if line.length() > spaces {
       result.write_view(line.clamped_view(start=spaces))
     }
   }
   result.to_string()
-}
-
-///|
-/// `char::is_whitespace` (White_Space).
-fn char_is_whitespace(c : Char) -> Bool {
-  if c <= '\u{7F}' {
-    c == ' ' || (c >= '\t' && c <= '\r')
-  } else {
-    c.is_whitespace()
-  }
-}
-
-///|
-/// `str::trim`: without leading and trailing `char::is_whitespace`
-/// characters.
-fn rust_trim(s : String) -> String {
-  let chars = s.to_array()
-  let mut start = 0
-  while start < chars.length() && char_is_whitespace(chars[start]) {
-    start += 1
-  }
-  let mut end = chars.length()
-  while end > start && char_is_whitespace(chars[end - 1]) {
-    end -= 1
-  }
-  String::from_array(chars[start:end])
 }
 
 ///|
@@ -195,18 +150,9 @@ fn case_mapping(
   values : FixedArray[String],
   c : Char,
 ) -> String? {
-  let v = c.to_uint()
-  for lo = 0, hi = keys.length(); lo < hi; {
-    let mid = lo + (hi - lo) / 2
-    if v < keys[mid] {
-      continue lo, mid
-    } else if v > keys[mid] {
-      continue mid + 1, hi
-    } else {
-      break Some(values[mid])
-    }
-  } nobreak {
-    None
+  match keys.binary_search(c.to_uint()) {
+    Ok(i) => Some(values[i])
+    Err(_) => None
   }
 }
 

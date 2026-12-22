@@ -87,25 +87,26 @@ pub async fn Version::run(self : Version) -> Unit {
     JsonError(e) => raise VersionError::Json(e)
   }
   let current_version = tree_sitter_json.metadata.version
-  self.version = match (self.version is Some(_), self.bump) {
-    (false, None) => {
+  let new_version = match (self.version, self.bump) {
+    (None, None) => {
       @support.log_info("Current version: \{current_version}")
       return
     }
-    (true, None) => self.version
-    (false, Some(bump)) => {
-      let v = current_version
-      Some(
-        match bump {
-          Patch => { ..v, patch: v.patch + 1, }
-          Minor => { ..v, minor: v.minor + 1, patch: 0, }
-          Major => { ..v, major: v.major + 1, minor: 0, patch: 0, }
-        },
-      )
-    }
-    (true, Some(_)) => abort("internal error: entered unreachable code")
+    (Some(v), None) => v
+    (None, Some(Patch)) =>
+      { ..current_version, patch: current_version.patch + 1, }
+    (None, Some(Minor)) =>
+      { ..current_version, minor: current_version.minor + 1, patch: 0, }
+    (None, Some(Major)) =>
+      {
+        ..current_version,
+        major: current_version.major + 1,
+        minor: 0,
+        patch: 0,
+      }
+    (Some(_), Some(_)) => abort("internal error: entered unreachable code")
   }
-  let new_version = self.version.unwrap()
+  self.version = Some(new_version)
   let ord = semver_cmp(new_version, current_version)
   if ord < 0 {
     @support.log_warn("New version is lower than current!")
@@ -178,19 +179,6 @@ fn semver_cmp(a : @loader.SemverVersion, b : @loader.SemverVersion) -> Int32 {
 }
 
 ///|
-/// `Ord for str` (byte-wise; the identifiers are ASCII).
-fn lexical_cmp(a : StringView, b : StringView) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let c = a[i].compare(b[i])
-    if c != 0 {
-      return c
-    }
-  }
-  a.length().compare(b.length())
-}
-
-///|
 fn is_numeric_identifier(s : StringView) -> Bool {
   s =~ re"^[0-9]+$"
 }
@@ -203,8 +191,8 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
   if a.is_empty() || b.is_empty() {
     return a.length().compare(b.length())
   }
-  let xs = a.split(".").collect()
-  let ys = b.split(".").collect()
+  let xs = a.split(".").to_array()
+  let ys = b.split(".").to_array()
   for i in 0..<xs.length() {
     if i >= ys.length() {
       return 1
@@ -219,14 +207,14 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
           if c != 0 {
             c
           } else {
-            lexical_cmp(x, y)
+            x.lexical_compare(y)
           }
         } else {
           // 0 < 00 < 1 < 01 < 001 < 2 < 02 < 002 < 10
           let xt = x.trim_start(chars="0")
           let yt = y.trim_start(chars="0")
           let c = xt.length().compare(yt.length())
-          let c = if c != 0 { c } else { lexical_cmp(xt, yt) }
+          let c = if c != 0 { c } else { xt.lexical_compare(yt) }
           if c != 0 {
             c
           } else {
@@ -235,17 +223,13 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
         }
       (true, false) => -1
       (false, true) => 1
-      (false, false) => lexical_cmp(x, y)
+      (false, false) => x.lexical_compare(y)
     }
     if c != 0 {
       return c
     }
   }
-  if xs.length() < ys.length() {
-    -1
-  } else {
-    0
-  }
+  xs.length().compare(ys.length())
 }
 
 ///|
@@ -284,28 +268,16 @@ fn replace_quoted_after(
   line_no~ : Int32,
 ) -> String {
   let bytes = @support.utf8(line)
-  let find_quote = (from : Int32) => {
-    for i in from..<bytes.length() {
-      if bytes[i] == b'"' {
-        return Some(i)
-      }
-    }
-    None
-  }
+  let prefix_bytes = @support.utf8(prefix)
   let unwrap_none = (line : Int32, column : Int32) => {
     @support.rust_panic(
       "called `Option::unwrap()` on a `None` value",
       "crates/cli/src/version.rs:\{line}:\{column}",
     )
   }
-  // `prefix` is ASCII and found (the caller checked), so `prefix_index` is a
-  // character boundary.
-  let prefix_index = @support.utf8_len(
-      line.clamped_view(end=line.find(prefix).unwrap()).to_owned(),
-    ) +
-    @support.utf8_len(prefix)
-  let start_quote = match find_quote(prefix_index) {
-    Some(i) => i + 1
+  let prefix_index = bytes.find(prefix_bytes).unwrap() + prefix_bytes.length()
+  let start_quote = match bytes[prefix_index:].find(b"\"") {
+    Some(i) => prefix_index + i + 1
     None => unwrap_none(line_no + 2, 60)
   }
   // `line[start_quote + 1..]`
@@ -334,8 +306,8 @@ fn replace_quoted_after(
       location,
     )
   }
-  let end_quote = match find_quote(from) {
-    Some(i) => i
+  let end_quote = match bytes[from:].find(b"\"") {
+    Some(i) => from + i
     None => unwrap_none(line_no + 4, 63)
   }
   @support.utf8_lossy(bytes[:start_quote]) +

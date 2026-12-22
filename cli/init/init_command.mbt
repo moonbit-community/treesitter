@@ -29,14 +29,13 @@
 ///|
 /// Read one line of standard input, without its line terminator.
 async fn read_answer() -> String {
-  match @stdio.stdin.read_until("\n") {
-    Some(line) =>
-      if line.has_suffix("\r") {
-        line.clamped_view(end=line.length() - 1).to_owned()
-      } else {
-        line
-      }
-    None => raise anyhow("IO error: unexpected end of input")
+  guard @stdio.stdin.read_until("\n") is Some(line) else {
+    raise anyhow("IO error: unexpected end of input")
+  }
+  if line.strip_suffix("\r") is Some(trimmed) {
+    trimmed.to_owned()
+  } else {
+    line
   }
 }
 
@@ -228,7 +227,9 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
         ),
       )
     "funding" =>
-      opts.funding = Some(rust_trim(input("Funding URL", allow_empty=true)))
+      opts.funding = Some(
+        input("Funding URL", allow_empty=true).trim().to_owned(),
+      )
     "scope" =>
       opts.scope = input("TextMate scope", default="source.\{opts.name}", validate=input => {
         if input.has_prefix("source.") || input.has_prefix("text.") {
@@ -241,7 +242,7 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
       let ft = input("File types (space-separated)", default=opts.name)
       let set = []
       for ext in ft.split(" ") {
-        let ext = rust_trim(ext.to_owned())
+        let ext = ext.trim().to_owned()
         if !ext.is_empty() && !set.contains(ext) {
           set.push(ext)
         }
@@ -254,9 +255,10 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
     "author" => opts.author = input("Author name")
     "email" => {
       let e = input("Author email", allow_empty=true)
-      opts.email = if !rust_trim(e).is_empty() { Some(e) } else { None }
+      opts.email = if !e.trim().is_empty() { Some(e) } else { None }
     }
-    "url" => opts.url = Some(rust_trim(input("Author URL", allow_empty=true)))
+    "url" =>
+      opts.url = Some(input("Author URL", allow_empty=true).trim().to_owned())
     "namespace" =>
       opts.namespace = Some(
         input(
@@ -343,7 +345,7 @@ pub async fn run_init(current_dir : String, update : Bool) -> Unit {
     // Write the re-serialized config back, as newly added optional boolean
     // fields will be included with explicit `false`s rather than implicit
     // `null`s
-    if update && rust_trim(old_config) != rust_trim(new_config) {
+    if update && old_config.trim() != new_config.trim() {
       @support.log_info("Updating tree-sitter.json")
       fs_write(tree_sitter_json_path, @support.to_string_pretty(json.to_json())) catch {
         IoError(e) => raise with_context(e, "Failed to write tree-sitter.json")
