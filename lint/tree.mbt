@@ -240,7 +240,11 @@ fn SyntaxTree::normalize(
         child.named &&
         !child.error &&
         !child.missing &&
-        language.wrappers.contains(node.kind) {
+        (
+          language.wrappers.contains(node.kind) ||
+          // `a;` is `a`.
+          language.sequences.contains(node.kind)
+        ) {
         node = child
         continue
       }

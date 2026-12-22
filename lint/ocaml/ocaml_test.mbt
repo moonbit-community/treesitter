@@ -594,3 +594,21 @@ test "indented `...` on a line of its own" {
     "let x = f 1 2 3",
   ])
 }
+
+///|
+test "a `;` after a single expression" {
+  check(
+    "if $C then work $X",
+    "let _ = if c then begin work x; end\nlet _ = if c then (work y;)\nlet _ = if c then work z",
+    ["if c then begin work x; end", "if c then (work y;)", "if c then work z"],
+  )
+  check("if c then (work $X;)", "let _ = if c then work x", ["if c then work x"])
+  check(
+    "for $I = $A to $B do work $I done",
+    "let r n = for i = 0 to n do work i; done",
+    ["for i = 0 to n do work i; done"],
+  )
+  check("f (work 1)", "let _ = f (work 1;)", ["f (work 1;)"])
+  check("work $X", "let _ = (work x;)\nlet f () = work y;", ["work x", "work y"])
+  check("a (); b ()", "let _ = (a (); b ();)", ["a (); b ()"])
+}
