@@ -7,21 +7,7 @@
 /// `c.is_grapheme_extended() || !is_printable(c)`: the characters that
 /// `escape_debug_ext` escapes as `\u{..}` (rust_debug_table.mbt).
 fn debug_needs_unicode_escape(c : Char) -> Bool {
-  let code = c.to_int()
-  // Binary search over the (first, last) pairs.
-  let n = debug_unicode_escaped.length() / 2
-  for lo = 0, hi = n; lo < hi; {
-    let mid = lo + (hi - lo) / 2
-    if code < debug_unicode_escaped[2 * mid] {
-      continue lo, mid
-    } else if code > debug_unicode_escaped[2 * mid + 1] {
-      continue mid + 1, hi
-    } else {
-      break true
-    }
-  } nobreak {
-    false
-  }
+  in_ranges(debug_unicode_escaped, c.to_int())
 }
 
 ///|
