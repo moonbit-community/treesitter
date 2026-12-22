@@ -31,9 +31,10 @@ test "webbrowser: BROWSER commands" {
     ),
   )
   debug_inspect(
-    split_ascii_whitespace(" a\tb\n c "),
+    // A vertical tab is not ASCII whitespace in Rust.
+    split_ascii_whitespace(" a\tb\n c\u{0b}d "),
     content=(
-      #|["a", "b", "c"]
+      #|["a", "b", "c\u{0b}d"]
     ),
   )
   inspect(is_text_browser("/usr/bin/lynx"), content="true")

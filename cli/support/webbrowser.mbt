@@ -52,15 +52,7 @@ fn target_type_try_from(value : String) -> String raise {
 /// Whether `url::Url::parse` accepts `value` as an absolute URL: it starts
 /// with a scheme (`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`) and `:`.
 fn has_url_scheme(value : String) -> Bool {
-  for i, c in value {
-    match c {
-      'a'..<='z' | 'A'..<='Z' => continue
-      '0'..<='9' | '+' | '-' | '.' if i > 0 => continue
-      ':' => return i > 0
-      _ => return false
-    }
-  }
-  false
+  value =~ re"^[a-zA-Z][0-9a-zA-Z+.\-]*:"
 }
 
 ///|
@@ -258,22 +250,7 @@ fn expand_field_codes(opt : String, url : String) -> (String, Bool) {
 ///|
 /// `str::split_ascii_whitespace`.
 fn split_ascii_whitespace(s : String) -> Array[String] {
-  let result = []
-  let current = StringBuilder()
-  for c in s {
-    if c.is_ascii_whitespace() {
-      if !current.is_empty() {
-        result.push(current.to_string())
-        current.reset()
-      }
-    } else {
-      current.write_char(c)
-    }
-  }
-  if !current.is_empty() {
-    result.push(current.to_string())
-  }
-  result
+  re"[^\t\n\u{c}\r ]+".find(s).map(m => m.content().to_owned()).to_array()
 }
 
 ///|

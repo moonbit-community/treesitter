@@ -57,24 +57,10 @@ fn split_inclusive_newline(s : StringView) -> Array[StringView] {
 ///|
 /// `str::split_whitespace`.
 fn split_whitespace(s : StringView) -> Array[StringView] {
-  let result = []
-  let mut start = -1
-  let mut i = 0
-  for c in s {
-    if c.is_whitespace() {
-      if start >= 0 {
-        result.push(s[start:i])
-        start = -1
-      }
-    } else if start < 0 {
-      start = i
-    }
-    i += c.utf16_len()
-  }
-  if start >= 0 {
-    result.push(s[start:])
-  }
-  result
+  re"[^\t-\r \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]+"
+  .find(s)
+  .map(m => m.content())
+  .to_array()
 }
 
 ///|

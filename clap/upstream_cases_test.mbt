@@ -5,10 +5,17 @@
 // uppercased id, as clap_derive does.
 
 ///|
-fn run_cmd(cmd : @clap.Command, args : Array[String]) -> String {
+fn run_cmd(
+  cmd : @clap.Command,
+  args : Array[String],
+  describe? : (@clap.ArgMatches) -> String,
+) -> String {
   try {
-    let _ = cmd.try_get_matches_from(args)
-    "ok"
+    let m = cmd.try_get_matches_from(args)
+    match describe {
+      Some(f) => "ok \{f(m)}"
+      None => "ok"
+    }
   } catch {
     ClapError(_) as e => "exit \{e.exit_code()}:\n\{e.message()}"
   }
@@ -35,12 +42,7 @@ fn count_cmd(env : String?) -> @clap.Command {
 
 ///|
 fn count_outcome(env : String?, args : Array[String]) -> String {
-  try {
-    let m = count_cmd(env).try_get_matches_from(args)
-    "ok \{describe_arg(m, "verbose")}"
-  } catch {
-    ClapError(_) as e => "exit \{e.exit_code()}:\n\{e.message()}"
-  }
+  run_cmd(count_cmd(env), args, describe=m => describe_arg(m, "verbose"))
 }
 
 ///|
@@ -144,19 +146,16 @@ fn global_cmd() -> @clap.Command {
 
 ///|
 fn describe_globals(m : @clap.ArgMatches) -> String {
-  let parts = [describe_arg(m, "verbose"), describe_arg(m, "color")]
+  let globals = "\{describe_arg(m, "verbose")} \{describe_arg(m, "color")}"
   match m.subcommand() {
-    Some((name, sub)) =>
-      "\{parts.join(" ")} [\{name}: \{describe_globals(sub)}]"
-    None => parts.join(" ")
+    Some((name, sub)) => "\{globals} [\{name}: \{describe_globals(sub)}]"
+    None => globals
   }
 }
 
 ///|
 fn global_outcome(args : Array[String]) -> String {
-  try "ok " + describe_globals(global_cmd().try_get_matches_from(args)) catch {
-    ClapError(_) as e => "exit \{e.exit_code()}:\n\{e.message()}"
-  }
+  run_cmd(global_cmd(), args, describe=describe_globals)
 }
 
 ///|
@@ -492,13 +491,11 @@ test "the binary name is the file name of argv[0]" {
       "./tool",
     ] {
     for args in [[argv0], [argv0, "--x", "1", "sub"]] {
-      let out = run_cmd(cmd(), args)
-      let usage = out
+      let usage = run_cmd(cmd(), args)
         .split("\n")
         .filter(l => l.has_prefix("Usage: "))
-        .map(l => l.to_owned())
-        .collect()
-      usages.push("\{Repr(args)} => \{usage.join("")}")
+        .join("")
+      usages.push("\{Repr(args)} => \{usage}")
     }
   }
   inspect(
