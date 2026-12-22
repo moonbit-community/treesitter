@@ -4,6 +4,7 @@
 /// A `const Subtree *`: a slot in a parent's children array (or a tree's
 /// root). Upstream compares these pointers to tell nodes apart, so slots are
 /// compared by array identity and index.
+#valtype
 pub(all) struct SubtreeSlot {
   array : Array[Subtree]
   index : Int32

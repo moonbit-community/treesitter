@@ -1,6 +1,7 @@
 // Port of tree-sitter lib/src/tree_cursor.h and lib/src/tree_cursor.c.
 
 ///|
+#valtype
 pub(all) struct TreeCursorEntry {
   subtree : SubtreeSlot
   position : Length
