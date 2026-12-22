@@ -104,7 +104,8 @@ let lookup_cache_empty : UInt64 = 0xFFFF_FFFF_FFFF_FFFFUL
 ///|
 /// `Language::lookup` for the parser's language. In "small" parse states that
 /// is a linear search, so the results are kept in a direct-mapped cache, whose
-/// entries are `state << 48 | symbol << 32 | value`.
+/// entries are `state << 48 | symbol << 32 | value`. Like the compiled lex
+/// functions, it relies on the tables of a language never changing.
 fn Parser::lookup(
   self : Parser,
   language : @language.Language,
@@ -147,6 +148,25 @@ fn Parser::table_entry(
     actions_start: action_index + 1,
     action_count: count,
     is_reusable: reusable,
+  }
+}
+
+///|
+/// `Language::next_state` with a cached lookup for non-terminals, whose table
+/// value is the next state.
+fn Parser::next_state(
+  self : Parser,
+  language : @language.Language,
+  state : Int32,
+  symbol : Int32,
+) -> Int32 {
+  if symbol >= language.token_count &&
+    symbol < language.symbol_count &&
+    symbol < @language.ts_builtin_sym_error_repeat &&
+    state < language.state_count {
+    self.lookup(language, state, symbol)
+  } else {
+    language.next_state(state, symbol)
   }
 }
 
@@ -1057,14 +1077,7 @@ fn Parser::reduce(
       }
     }
     let state = self.stack.state(slice_version)
-    // A reduced symbol is a non-terminal, whose table value is the next state.
-    let next_state = if symbol >= language.token_count &&
-      symbol < language.symbol_count &&
-      state < language.state_count {
-      self.lookup(language, state, symbol)
-    } else {
-      language.next_state(state, symbol)
-    }
+    let next_state = self.next_state(language, state, symbol)
     let p = parent.ptr()
     if end_of_non_terminal_extra && next_state == state {
       p.extra = true
@@ -2077,6 +2090,7 @@ pub fn Parser::set_language(
   scanner? : ExternalScannerFactory,
 ) -> Bool {
   self.reset()
+  let previous = self.language
   self.language = None
   self.scanner_factory = None
   if language is Some(language) {
@@ -2089,8 +2103,14 @@ pub fn Parser::set_language(
     }
   }
   self.language = language
-  self.lookup_cache.fill(lookup_cache_empty)
   self.scanner_factory = scanner
+  if previous is Some(previous) &&
+    language is Some(language) &&
+    physical_equal(previous, language) {
+    // The tables derived from the language are still valid.
+    return true
+  }
+  self.lookup_cache.fill(lookup_cache_empty)
   match language {
     Some(language) => {
       self.lex_program = CompiledLexProgram::compile(language.lex_fn)

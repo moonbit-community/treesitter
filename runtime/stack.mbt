@@ -746,7 +746,7 @@ pub fn Stack::pop_count(
   version : Int32,
   count : Int32,
 ) -> Array[StackSlice] {
-  if self.pop_count_unforked(version, count) is Some(slices) {
+  if count >= 0 && self.pop_count_unforked(version, count) is Some(slices) {
     return slices
   }
   self.iter(version, pop_count_callback, count, count)
