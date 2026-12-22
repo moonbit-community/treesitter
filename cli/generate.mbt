@@ -22,7 +22,7 @@ pub impl Show for GenerateError with fn output(self, logger) {
 ///|
 /// An externally tagged enum variant with a payload.
 fn variant(name : String, payload : Json) -> Json {
-  Json::object(Map::from_array([(name, payload)]))
+  Json::object(Map([(name, payload)]))
 }
 
 ///|
@@ -95,10 +95,6 @@ async fn try_exists(path : String) -> Bool {
 }
 
 ///|
-/// `Path::is_dir` (errors are `false`).
-async fn path_is_dir(path : String) -> Bool {
-  (@fs.kind(path, follow_symlink=true) catch { _ => Unknown }) is Directory
-}
 
 ///|
 /// `generate_parser_in_directory`.
@@ -270,7 +266,7 @@ pub async fn load_grammar_file(
   js_runtime : String?,
   current_dir : String,
 ) -> String {
-  if path_is_dir(grammar_path) {
+  if is_dir(grammar_path) {
     raise load_grammar_error(
       Json::string("InvalidPath"),
       "Path to a grammar file with `.js` or `.json` extension is required",
@@ -335,10 +331,7 @@ fn js_error(
   fields : Array[(String, Json)],
   message : String,
 ) -> JSError {
-  let payload = Map::from_array([("runtime", Json::string(runtime))])
-  for field in fields {
-    payload[field.0] = field.1
-  }
+  let payload = Map([("runtime", Json::string(runtime)), ..fields])
   JSError(json=variant(name, Json::object(payload)), message~)
 }
 
@@ -477,24 +470,20 @@ async fn load_js_grammar_file(
     )
   }
   let stdout = @support.utf8_lossy(stdout)
-  let mut grammar_json = stdout
-  match stdout.rev_find("\n") {
-    Some(pos) => {
+  let grammar_json = match stdout.rev_split_once("\n") {
+    Some((node_output, grammar_json)) => {
       // If there's a newline, split the last line from the rest of the
       // output
-      let node_output = stdout.unsafe_substring(start=0, end=pos)
-      grammar_json = stdout.unsafe_substring(start=pos + 1, end=stdout.length())
-      @support.stdout_write_string(node_output) catch {
+      try {
+        @support.stdout_write_string(node_output)
+        @support.stdout_write_string("\n")
+        @support.stdout_flush()
+      } catch {
         e => raise js_io_error(e, None)
       }
-      @support.stdout_write_string("\n") catch {
-        e => raise js_io_error(e, None)
-      }
-      @support.stdout_flush() catch {
-        e => raise js_io_error(e, None)
-      }
+      grammar_json.to_owned()
     }
-    None => ()
+    None => stdout
   }
   let json = @support.parse_json(grammar_json) catch {
     e => {

@@ -51,13 +51,10 @@ async fn select_language(
 /// Parse a range string of the form "start:end".
 fn parse_range(range_str : String?) -> (Int32, Int32)? raise CliError {
   guard range_str is Some(range) else { return None }
-  let err_msg = "Invalid range '\{range}', expected 'start:end'"
-  let parts = range.split(":").map(p => p.to_owned()).collect()
-  guard parts.length() >= 1 && @cli_test.parse_usize(parts[0]) is Some(start) else {
-    raise anyhow(err_msg)
-  }
-  guard parts.length() >= 2 && @cli_test.parse_usize(parts[1]) is Some(end) else {
-    raise anyhow(err_msg)
+  guard range.split(":").to_array() is [start_str, end_str, ..] &&
+    @cli_test.parse_usize(start_str.to_owned()) is Some(start) &&
+    @cli_test.parse_usize(end_str.to_owned()) is Some(end) else {
+    raise anyhow("Invalid range '\{range}', expected 'start:end'")
   }
   Some((u32_offset(start), u32_offset(end)))
 }
@@ -276,19 +273,12 @@ async fn build_run(
       full_path
     }
     None => {
-      let stem = @support.file_stem(
-        if grammar_path.has_suffix("/") {
-          grammar_path.unsafe_substring(start=0, end=grammar_path.length() - 1)
-        } else {
-          grammar_path
-        },
-      ).unwrap_or("")
-      let file_name = if stem.has_prefix("tree-sitter-") {
-        stem.unsafe_substring(start=12, end=stem.length())
-      } else {
-        "parser"
-      }
-      @support.path_join(current_dir, file_name + ".mbt")
+      let trimmed = grammar_path
+        .strip_suffix("/")
+        .map_or(grammar_path, v => v.to_owned())
+      let stem = @support.file_stem(trimmed).unwrap_or("")
+      let file_name = stem.strip_prefix("tree-sitter-").unwrap_or("parser")
+      @support.path_join(current_dir, "\{file_name}.mbt")
     }
   }
   loader.force_rebuild(true)
@@ -514,47 +504,41 @@ fn pick_test_language(
 /// parser has validated with `i64::from_str` and a range check (so `-0` is
 /// 0).
 fn test_number(m : @clap.ArgMatches) -> UInt32? {
-  match m.get_one("test_number") {
-    Some(n) => {
-      let n = if n.has_prefix("-") {
-        n.unsafe_substring(start=1, end=n.length())
-      } else {
-        n
-      }
-      parse_unsigned(n, 0xFFFFFFFFUL).map(n => n.to_uint())
-    }
-    None => None
-  }
+  m
+  .get_one("test_number")
+  .bind(n => {
+    parse_unsigned(
+      n.strip_prefix("-").unwrap_or(n.clamped_view()),
+      0xFFFFFFFFUL,
+    )
+  })
+  .map(n => n.to_uint())
 }
 
 ///|
 /// Rust's `FromStr` for an unsigned integer type whose maximum is `max`
 /// (`u32`, `u64`, `usize`): an optional `+` followed by decimal digits.
 /// `None` stands for a `ParseIntError`.
-fn parse_unsigned(s : String, max : UInt64) -> UInt64? {
-  match from_str_unsigned(s, max) {
-    Ok(n) => Some(n)
-    Err(_) => None
-  }
+fn parse_unsigned(s : StringView, max : UInt64) -> UInt64? {
+  from_str_unsigned(s, max).to_option()
 }
 
 ///|
 /// `<uN as FromStr>::from_str` with `max = uN::MAX`: the value, or the
 /// `IntErrorKind` of the `ParseIntError` (`Empty`, `InvalidDigit` or
 /// `PosOverflow`).
-fn from_str_unsigned(s : String, max : UInt64) -> Result[UInt64, String] {
+fn from_str_unsigned(s : StringView, max : UInt64) -> Result[UInt64, String] {
   if s.is_empty() {
     return Err("Empty")
   }
   // A lone sign is an invalid digit; a leading `+` is accepted.
-  let digits = if s.has_prefix("+") && s.length() > 1 {
-    s.unsafe_substring(start=1, end=s.length())
-  } else {
-    s
+  let digits = match s.strip_prefix("+") {
+    Some(rest) if !rest.is_empty() => rest
+    _ => s
   }
   let mut n = 0UL
   for c in digits {
-    guard c >= '0' && c <= '9' else { return Err("InvalidDigit") }
+    guard c.is_ascii_digit() else { return Err("InvalidDigit") }
     let digit = (c.to_int() - '0'.to_int()).to_uint64()
     if n > (max - digit) / 10UL {
       return Err("PosOverflow")
@@ -899,29 +883,13 @@ fn first_language_in_current_path(
   languages : Array[(@treesitter.Language, String)],
   language_names : Array[String]?,
 ) -> (@treesitter.Language, @loader.LanguageConfiguration) raise {
-  let language = match language_names {
-    Some(names) => {
-      let mut found = None
-      for entry in languages {
-        if names.contains(entry.1) {
-          found = Some(entry.0)
-          break
-        }
-      }
-      match found {
-        Some(l) => l
-        None =>
-          match languages.get(0) {
-            Some(e) => e.0
-            None => raise anyhow("No language found in current path")
-          }
-      }
-    }
-    None =>
-      match languages.get(0) {
-        Some(e) => e.0
-        None => raise anyhow("No language found in current path")
-      }
+  let names = language_names.unwrap_or([])
+  let entry = match languages.iter().find_first(e => names.contains(e.1)) {
+    Some(e) => Some(e)
+    None => languages.get(0)
+  }
+  guard entry is Some((language, _)) else {
+    raise anyhow("No language found in current path")
   }
   guard loader.get_language_configuration_in_current_path() is Some(config) else {
     raise anyhow("No language configuration found in current path")
@@ -1216,15 +1184,17 @@ fn complete_run(m : @clap.ArgMatches) -> Unit {
 ///|
 fn make_cli() -> @clap.Command {
   @commands.regex_validator.val = pattern => {
-    match (Ok(@regex.Regex::new(pattern, utf8=true)) catch { e => Err(e) }) {
-      Ok(_) => None
-      Err(e) => Some(Show::to_string(e))
+    try @regex.Regex::new(pattern, utf8=true) catch {
+      e => Some(Show::to_string(e))
+    } noraise {
+      _ => None
     }
   }
   @commands.semver_validator.val = v => {
-    match (Ok(@loader.SemverVersion::parse(v)) catch { e => Err(e) }) {
-      Ok(_) => None
-      Err(e) => Some(Show::to_string(e))
+    try @loader.SemverVersion::parse(v) catch {
+      e => Some(Show::to_string(e))
+    } noraise {
+      _ => None
     }
   }
   @commands.build_cli()
@@ -1273,20 +1243,14 @@ pub async fn run(
       }
     _ => process_dir(current_dir)
   }
-  let result = Ok(
-    run_command(command, m, command_dir, args, scanners.unwrap_or(_ => None)),
-  ) catch {
-    e => Err(e)
-  }
-  match result {
-    Ok(code) => code
+  try {
+    run_command(command, m, command_dir, scanners.unwrap_or(_ => None))
+    0
+  } catch {
     // Ignore BrokenPipe errors
-    Err(e) if @support.is_broken_pipe(e) => 0
-    Err(_) if !@loader.required_mbtx_scanners.is_empty() => {
-      let required = []
-      for name, path in @loader.required_mbtx_scanners {
-        required.push((name, path))
-      }
+    e if @support.is_broken_pipe(e) => 0
+    _ if !@loader.required_mbtx_scanners.is_empty() => {
+      let required = @loader.required_mbtx_scanners.to_array()
       if @env.get_env_var(@loader.driver_env_var) is Some(_) {
         @support.log_error(
           "The MoonBit scanners \{required.map(r => r.1).join(", ")} are not registered in this driver",
@@ -1303,7 +1267,7 @@ pub async fn run(
         }
       }
     }
-    Err(err) => {
+    err => {
       let chain = CliError(error_chain(err))
       if !error_message(chain).is_empty() {
         @support.log_error(chain.debug())
@@ -1318,10 +1282,8 @@ async fn run_command(
   command : String,
   m : @clap.ArgMatches,
   current_dir : String,
-  args : Array[String],
   scanners : @loader.ScannerRegistry,
-) -> Int32 {
-  ignore(args)
+) -> Unit {
   let loader = @loader.Loader::new()
   loader.set_scanners(scanners)
   match command {
@@ -1356,7 +1318,6 @@ async fn run_command(
     "complete" => complete_run(m)
     _ => ()
   }
-  0
 }
 
 ///|
