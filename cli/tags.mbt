@@ -34,20 +34,20 @@ pub fn generate_tags(
   let source = @support.read_file(path)
   let start = @support.now_ns()
   let (tags, _) = context.generate_tags(config, source)
+  let text = (range : (Int32, Int32)) => {
+    @support.utf8_strict(source[range.0:range.1]).unwrap_or("")
+  }
   for tag in tags.iter() {
     let tag = tag.unwrap_or_error()
     if !opts.quiet {
-      let text = (range : (Int32, Int32)) => {
-        @support.utf8_strict(source[range.0:range.1]).unwrap_or("")
-      }
       stdout.write_string(
         "\{indent_str}\{left(text(tag.name_range), 10)}\t | \{left(config.syntax_type_name(tag.syntax_type_id), 8)}\t\{if tag.is_definition { "def" } else { "ref" }} \{tag.span.0} - \{tag.span.1} `\{text(tag.line_range)}`",
       )
       if tag.docs is Some(docs) {
-        if @support.utf8_len(docs) > 120 {
-          stdout.write_string(
-            "\t\{@loader.rust_debug_str(utf8_prefix(docs, 120))}...",
-          )
+        let docs_utf8 = @support.utf8(docs)
+        if docs_utf8.length() > 120 {
+          let prefix = @support.utf8_strict(docs_utf8[:120]).unwrap_or("")
+          stdout.write_string("\t\{@loader.rust_debug_str(prefix)}...")
         } else {
           stdout.write_string("\t\{@loader.rust_debug_str(docs)}")
         }
@@ -60,24 +60,4 @@ pub fn generate_tags(
       "\{indent_str}time: \{(@support.now_ns() - start) / 1000000L}ms\n",
     )
   }
-}
-
-///|
-/// `str::get(0..n).unwrap_or("")`: the first `n` UTF-8 bytes, or `""` when
-/// `n` is not a character boundary.
-fn utf8_prefix(s : String, n : Int32) -> String {
-  let mut bytes = 0
-  let sb = StringBuilder()
-  for c in s {
-    if bytes == n {
-      return sb.to_string()
-    }
-    let len = @support.utf8_len(c.to_string())
-    if bytes + len > n {
-      return ""
-    }
-    bytes += len
-    sb.write_char(c)
-  }
-  sb.to_string()
 }
