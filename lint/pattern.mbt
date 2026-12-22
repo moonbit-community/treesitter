@@ -283,6 +283,16 @@ fn lex_pattern(
     }
   }
 
+  // `M$X` and `0...` would be read as other code.
+  fn check_start(start : Int32) -> Unit raise PatternError {
+    if start > 0 && is_name_char(text[start - 1]) {
+      raise PatternError(
+        message="a metavariable or `...` is used inside a token",
+        offset=start,
+      )
+    }
+  }
+
   if text.contains(placeholder_prefix) {
     raise PatternError(
       message="names containing `\{placeholder_prefix}` are reserved",
@@ -325,6 +335,7 @@ fn lex_pattern(
           offset=i - 1,
         )
       }
+      check_start(i)
       copy(i)
       let index = if text.clamped_view(end=i).trim_end(chars=" \t")
         is ([.., '\n'] | []) &&
@@ -345,6 +356,7 @@ fn lex_pattern(
       let start = if ellipsis { i + 4 } else { i + 1 }
       let end = metavariable_end(text, start)
       if end > start && !(end < text.length() && is_name_char(text[end])) {
+        check_start(i)
         let name = text.clamped_view(start=i, end~).to_owned()
         let dotted = end + 1 < text.length() &&
           text[end] == '.' &&

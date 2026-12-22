@@ -612,3 +612,14 @@ test "a `;` after a single expression" {
   check("work $X", "let _ = (work x;)\nlet f () = work y;", ["work x", "work y"])
   check("a (); b ()", "let _ = (a (); b ();)", ["a (); b ()"])
 }
+
+///|
+test "metavariables and `...` right after a name or a number" {
+  for
+    pattern in [
+      "open M$X", "open A$X", "f M...", "val f : 'M$X -> unit", "let x = 0...10",
+      "let x = 0$X", "f $X...", "f $X$Y",
+    ] {
+    assert_true(pattern_error(pattern).contains("inside a token"))
+  }
+}
