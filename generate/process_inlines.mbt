@@ -331,7 +331,7 @@ fn process_inlines(
         continue
       }
       let symbol = Symbol::non_terminal(i)
-      if i == 0 || out.steps.iter().any(s => s.symbol == symbol) {
+      if i == 0 || out.steps.any(s => s.symbol == symbol) {
         raise NoReachableProductions(g.pool.resolve(g.variables[i].name))
       }
     }

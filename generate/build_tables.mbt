@@ -236,9 +236,7 @@ fn populate_error_state(
     if !conflict_free_tokens.contains(symbol) &&
       !keywords.contains(symbol) &&
       syntax_grammar.word_token != Some(symbol) &&
-      conflict_free_terminals
-      .iter()
-      .any(other => {
+      conflict_free_terminals.any(other => {
         !coincident_token_index.contains(i, other) &&
         token_conflict_map.does_conflict(i, other)
       }) {
@@ -572,13 +570,12 @@ fn report_state_info(
 fn all_chars_are_alphabetical(cursor : NfaCursor) -> Bool {
   cursor
   .transition_chars()
-  .iter()
   .all(transition => {
     let (chars, is_sep) = transition
     if is_sep {
       true
     } else {
-      chars.ranges().iter().all(range => all_alphabetic_or_underscore(range))
+      chars.ranges().all(range => all_alphabetic_or_underscore(range))
     }
   })
 }

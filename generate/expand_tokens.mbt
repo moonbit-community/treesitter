@@ -154,7 +154,7 @@ fn build_separator(
         lo += 1
         hi -= 1
       }
-    } else if !elements.iter().any(e => pool.subtree_eq(e, id)) {
+    } else if !elements.any(e => pool.subtree_eq(e, id)) {
       elements.push(id)
     }
   }

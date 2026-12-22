@@ -93,12 +93,12 @@ fn build_lex_table(
           continue
         }
         if chars.range_count() > LARGE_CHARACTER_RANGE_COUNT &&
-          !large_character_sets.iter().any(entry => entry.1 == chars) {
+          !large_character_sets.any(entry => entry.1 == chars) {
           large_character_sets.push((None, chars.copy()))
         }
       }
       if characters.range_count() > LARGE_CHARACTER_RANGE_COUNT &&
-        !large_character_sets.iter().any(entry => entry.1 == characters) {
+        !large_character_sets.any(entry => entry.1 == characters) {
         large_character_sets.push((Some(symbol), characters))
       }
     }

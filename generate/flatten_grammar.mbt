@@ -427,9 +427,9 @@ fn flatten_check(
         raise EmptyString(g.pool.resolve(g.variables[i].name))
       }
       if inlined &&
-        out.steps[p.steps_start:p.steps_start + p.steps_len]
-        .iter()
-        .any(s => s.symbol == symbol) {
+        out.steps[p.steps_start:p.steps_start + p.steps_len].any(s => {
+          s.symbol == symbol
+        }) {
         raise RecursiveInline(g.pool.resolve(g.variables[i].name))
       }
     }

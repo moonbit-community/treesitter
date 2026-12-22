@@ -288,13 +288,11 @@ fn EmptyMatches::rule(self : EmptyMatches, index : Int32) -> Bool {
     let since = self.provisional.length()
     self.depth += 1
     let (start, end) = self.productions.var_prods[index]
-    let empty = self.productions.productions[start:end]
-      .iter()
-      .any(p => {
-        self.productions.steps[p.steps_start:p.steps_start + p.steps_len]
-        .iter()
-        .all(step => self.symbol(step.symbol))
+    let empty = self.productions.productions[start:end].any(p => {
+      self.productions.steps[p.steps_start:p.steps_start + p.steps_len].all(step => {
+        self.symbol(step.symbol)
       })
+    })
     self.depth -= 1
     if empty {
       self.empty_rules.set(index, true)

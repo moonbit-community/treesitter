@@ -475,7 +475,7 @@ fn InputGrammar::normalize(self : InputGrammar) -> InputGrammar {
     self.extra_roots.retain(r => !pool.rule_is_referenced(r, name, true))
     self.external_roots.retain(r => !pool.rule_is_referenced(r, name, true))
     self.precedence_orderings.retain(o => {
-      !o.iter().any(e => e is Symbol(s) && s == name)
+      !o.any(e => e is Symbol(s) && s == name)
     })
     // Prune entries but keep the context: an intentionally-empty
     // reserved-word context is a meaningful marker that rule bodies

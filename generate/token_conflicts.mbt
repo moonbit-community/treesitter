@@ -250,10 +250,7 @@ fn TokenConflictMap::prefer_transition(
       return false
     }
     if has_separator_transitions &&
-      !grammar
-      .variable_indices_for_nfa_states(t.states)
-      .iter()
-      .any(i => i == completed_id) {
+      !grammar.variable_indices_for_nfa_states(t.states).contains(completed_id) {
       return false
     }
   }
@@ -321,9 +318,7 @@ fn compute_conflict_status(
     // there is no reason to analyze any of its successors. Just record the fact
     // that the token matches a string that the other token does not match.
     let first_live_variable_index = nfa_state_to_var[state_set[0]]
-    if state_set
-      .iter()
-      .all(s => nfa_state_to_var[s] == first_live_variable_index) {
+    if state_set.all(s => nfa_state_to_var[s] == first_live_variable_index) {
       if first_live_variable_index == i {
         result0 = result0 | MATCHES_DIFFERENT_STRING
       } else {
@@ -346,7 +341,7 @@ fn compute_conflict_status(
       let sep = match within_separator {
         Some(sep) => sep
         None => {
-          let sep = cursor.transition_chars().iter().any(t => t.1)
+          let sep = cursor.transition_chars().any(t => t.1)
           within_separator = Some(sep)
           sep
         }

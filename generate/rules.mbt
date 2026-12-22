@@ -461,9 +461,9 @@ pub fn RulePool::subtree_matches_empty_str(
     Metadata(rule~, ..) | Repeat(rule) | Reserved(rule~, ..) =>
       self.subtree_matches_empty_str(rule)
     Choice(range) =>
-      self.child_slice(range).iter().any(c => self.subtree_matches_empty_str(c))
+      self.child_slice(range).any(c => self.subtree_matches_empty_str(c))
     Seq(range) =>
-      self.child_slice(range).iter().all(c => self.subtree_matches_empty_str(c))
+      self.child_slice(range).all(c => self.subtree_matches_empty_str(c))
     _ => false
   }
 }
@@ -482,7 +482,6 @@ pub fn RulePool::rule_is_referenced(
     Choice(range) | Seq(range) =>
       self
       .child_slice(range)
-      .iter()
       .any(c => self.rule_is_referenced(c, target, false))
     Metadata(rule~, ..) | Reserved(rule~, ..) =>
       self.rule_is_referenced(rule, target, is_external)

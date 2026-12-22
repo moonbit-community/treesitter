@@ -292,9 +292,7 @@ fn Generator::non_terminal_alias_map(
           ids
         }
       }
-      if Generator::insertion_point(alias_ids, id => {
-          rust_str_cmp(id, alias_id)
-        })
+      if Generator::insertion_point(alias_ids, id => rust_str_cmp(id, alias_id))
         is Some(i) {
         alias_ids.insert(i, alias_id)
       }
@@ -359,10 +357,7 @@ fn Generator::field_sequences(
         }
       }
       stable_sort_by(flat_field_map, (a, b) => {
-        rust_str_cmp(
-          self.str_pool.resolve(a.0),
-          self.str_pool.resolve(b.0),
-        )
+        rust_str_cmp(self.str_pool.resolve(a.0), self.str_pool.resolve(b.0))
       })
       let field_map_len = flat_field_map.length()
       field_map_ids.push(

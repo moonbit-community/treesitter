@@ -1669,7 +1669,7 @@ test "test_supertype_and_inline_conflict" {
   // The supertype entry for `_v2` is dropped, since the rule is inlined
   // away and can never appear in a tree. Previously a phantom `_v2`
   // entry with subtypes was emitted.
-  assert_true(node_types.iter().all(n => n.kind != v2_name))
+  assert_true(node_types.all(n => n.kind != v2_name))
   let v1 = find_node(node_types, v1_name).unwrap()
   assert_eq(v1.fields.unwrap()[f1_name].types, [
     { kind: v3_name, named: true, },

@@ -1519,9 +1519,9 @@ fn ParseTableBuilder::handle_conflict(
     // an `is_repetition` flag.
     let conflicting_variable_index = conflicting_items[0].variable_index
     if self.syntax_grammar.variables[conflicting_variable_index].is_auxiliary() &&
-      conflicting_items
-      .iter()
-      .all(item => item.variable_index == conflicting_variable_index) {
+      conflicting_items.all(item => {
+        item.variable_index == conflicting_variable_index
+      }) {
       entry.actions[entry.actions.length() - 1] = Shift(
         state~,
         is_repetition=true,

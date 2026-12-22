@@ -306,7 +306,7 @@ fn wrap_in_binary_tree(
       for i = children.length() - 1; i >= 0; i = i - 1 {
         stack.push(children[i])
       }
-    } else if !elements.iter().any(e => pool.subtree_eq(e, id)) {
+    } else if !elements.any(e => pool.subtree_eq(e, id)) {
       elements.push(id)
     }
   }

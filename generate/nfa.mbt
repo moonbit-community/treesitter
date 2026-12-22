@@ -603,7 +603,7 @@ pub fn NfaCursor::transitions_and_any_sep(
   self : NfaCursor,
 ) -> (Array[NfaTransition], Bool) {
   let raw = self.raw_transitions()
-  let any_sep = raw.iter().any(t => t.1)
+  let any_sep = raw.any(t => t.1)
   (group_transitions(raw), any_sep)
 }
 
