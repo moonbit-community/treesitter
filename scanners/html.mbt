@@ -104,7 +104,7 @@ fn HtmlScanner::serialize(
 ///|
 fn HtmlScanner::deserialize(self : HtmlScanner, buffer : BytesView) -> Unit {
   self.tags.clear()
-  if buffer.length() > 0 {
+  if !buffer.is_empty() {
     let mut size = 0
     let serialized_tag_count = buffer[size].to_int() |
       (buffer[size + 1].to_int() << 8)
@@ -112,27 +112,24 @@ fn HtmlScanner::deserialize(self : HtmlScanner, buffer : BytesView) -> Unit {
     let tag_count = buffer[size].to_int() | (buffer[size + 1].to_int() << 8)
     size += 2
     if tag_count > 0 {
-      let mut iter = 0
-      while iter < serialized_tag_count {
+      for _ in 0..<serialized_tag_count {
         // `(TagType)buffer[size++]` reads a signed `char`.
         let type_ = to_c_char(buffer[size].to_int())
         size += 1
         if type_ == HTML_CUSTOM {
           let name_length = buffer[size].to_int()
           size += 1
-          let name = Array::makei(name_length, i => buffer[size + i])
+          let name = buffer[size:size + name_length].to_array()
           size += name_length
           self.tags.push({ type_, custom_tag_name: name, })
         } else {
           self.tags.push({ type_, custom_tag_name: [], })
         }
-        iter += 1
       }
       // add zero tags if we didn't read enough, this is because the
       // buffer had no more room but we held more tags.
-      while iter < tag_count {
+      for _ in serialized_tag_count..<tag_count {
         self.tags.push(html_tag_new())
-        iter += 1
       }
     }
   }
@@ -183,11 +180,9 @@ fn HtmlScanner::scan_raw_text(
   self : HtmlScanner,
   lexer : @runtime.Lexer,
 ) -> Bool {
-  if self.tags.length() == 0 {
-    return false
-  }
+  guard self.tags.last() is Some(tag) else { return false }
   lexer.mark_end()
-  let end_delimiter = if self.tags[self.tags.length() - 1].type_ == HTML_SCRIPT {
+  let end_delimiter = if tag.type_ == HTML_SCRIPT {
     "</SCRIPT"
   } else {
     "</STYLE"
@@ -220,11 +215,7 @@ fn HtmlScanner::scan_implicit_end_tag(
   self : HtmlScanner,
   lexer : @runtime.Lexer,
 ) -> Bool {
-  let parent = if self.tags.length() == 0 {
-    None
-  } else {
-    Some(self.tags[self.tags.length() - 1])
-  }
+  let parent = self.tags.last()
   let mut is_closing_tag = false
   if lexer.lookahead == '/' {
     is_closing_tag = true
@@ -235,13 +226,13 @@ fn HtmlScanner::scan_implicit_end_tag(
     return true
   }
   let tag_name = html_scan_tag_name(lexer)
-  if tag_name.length() == 0 && !lexer.eof() {
+  if tag_name.is_empty() && !lexer.eof() {
     return false
   }
   let next_tag = html_tag_for_name(tag_name)
   if is_closing_tag {
     // The tag correctly closes the topmost element on the stack
-    if self.tags.length() > 0 && self.tags[self.tags.length() - 1].eq(next_tag) {
+    if parent is Some(parent) && parent.eq(next_tag) {
       return false
     }
 
@@ -298,11 +289,11 @@ fn HtmlScanner::scan_end_tag_name(
   lexer : @runtime.Lexer,
 ) -> Bool {
   let tag_name = html_scan_tag_name(lexer)
-  if tag_name.length() == 0 {
+  if tag_name.is_empty() {
     return false
   }
   let tag = html_tag_for_name(tag_name)
-  if self.tags.length() > 0 && self.tags[self.tags.length() - 1].eq(tag) {
+  if self.tags.last() is Some(top) && top.eq(tag) {
     self.pop_tag()
     lexer.result_symbol = HTML_END_TAG_NAME
   } else {
