@@ -11,9 +11,26 @@ pub(all) struct TreeCursorEntry {
 }
 
 ///|
+/// What a cursor remembers about a stack entry, so that visiting the nodes
+/// below a long chain of hidden nodes does not climb the chain for each. None of
+/// it changes while a cursor is on a tree: `Tree::edit` only moves and resizes
+/// nodes, and the parser only modifies nodes that no tree owns yet.
+#valtype
+priv struct TreeCursorNote {
+  /// Whether the entry is visible, on its own or by an alias.
+  visible : Bool
+  /// The index of the closest entry, from this one upwards, that is visible,
+  /// extra, a supertype or has a field of its own. The entries before it say
+  /// nothing about the nodes below them.
+  anchor : Int32
+}
+
+///|
 pub struct TreeCursor {
   priv mut tree : Tree?
   priv mut stack : Array[TreeCursorEntry]
+  /// Parallel to `stack`.
+  priv mut notes : Array[TreeCursorNote]
   priv mut root_alias_symbol : Int32
 }
 
@@ -27,14 +44,14 @@ pub(all) enum TreeCursorStep {
 
 ///|
 /// Iterates over the children of a node. `next` and `previous` only record
-/// the child they visit, so that children which are skipped over are not
-/// allocated; `entry` builds the stack entry of the one that is wanted.
+/// the child they visit, so that no stack entry is built for the children that
+/// are passed over; `entry` builds that of a child that may be wanted.
 priv struct CursorChildIterator {
   /// Empty when there is nothing to iterate over.
   children : Array[Subtree]
   /// The address of the parent, for `SubtreeSlot::owner`.
   owner : Int32
-  language : @language.Language
+  tree : Tree?
   mut position : Length
   mut child_index : Int32
   mut structural_child_index : Int32
@@ -55,22 +72,25 @@ fn TreeCursor::language(self : TreeCursor) -> @language.Language {
 
 ///|
 fn TreeCursor::is_entry_visible(self : TreeCursor, index : Int32) -> Bool {
-  let entry = self.stack[index]
-  let subtree = entry.subtree.get()
-  if index == 0 || subtree.visible() {
-    true
-  } else if !subtree.extra() {
-    let parent_entry = self.stack[index - 1]
-    self
-    .language()
-    .alias_at(
-      parent_entry.subtree.get().ptr().production_id,
-      entry.structural_child_index,
-    ) !=
-    0
-  } else {
-    false
+  self.notes[index].visible
+}
+
+///|
+/// The field that `production_id` gives to its child at
+/// `structural_child_index`, or -1 if it gives none.
+fn own_field_id(
+  language : @language.Language,
+  production_id : Int32,
+  structural_child_index : Int32,
+) -> Int32 {
+  let (field_map, field_map_end) = language.field_map(production_id)
+  for m in field_map..<field_map_end {
+    let map = language.field_map_entries[m]
+    if !map.inherited && map.child_index == structural_child_index {
+      return map.field_id
+    }
   }
+  -1
 }
 
 ///|
@@ -101,17 +121,20 @@ fn TreeCursor::iterate_children_from(
   structural_child_index : Int32,
   descendant_index : UInt32,
 ) -> CursorChildIterator {
-  let language = self.language()
   let subtree = parent.subtree.get()
   let (children, owner, alias_sequence) = match subtree.heap {
-    Some(data) =>
-      (data.children, data.address, language.alias_sequence(data.production_id))
-    None => (empty_children, 0, None)
+    Some(data) if !data.children.is_empty() =>
+      (
+        data.children,
+        data.address,
+        self.language().alias_sequence(data.production_id),
+      )
+    _ => (empty_children, 0, None)
   }
   {
     children,
     owner,
-    language,
+    tree: self.tree,
     position,
     child_index,
     structural_child_index,
@@ -141,7 +164,9 @@ fn CursorChildIterator::next(self : CursorChildIterator) -> Bool {
   let mut visible = child.visible()
   if !child.extra() {
     if self.alias_sequence is Some(offset) &&
-      self.language.alias_sequence_value(offset + self.structural_child_index) !=
+      self.tree.unwrap().language.alias_sequence_value(
+        offset + self.structural_child_index,
+      ) !=
       0 {
       visible = true
     }
@@ -220,7 +245,9 @@ fn CursorChildIterator::previous(self : CursorChildIterator) -> Bool {
   self.position = length_backtrack(self.position, child.padding())
   self.child_index -= 1
   if !child.extra() && self.alias_sequence is Some(offset) {
-    if self.language.alias_sequence_value(offset + self.structural_child_index) !=
+    if self.tree.unwrap().language.alias_sequence_value(
+        offset + self.structural_child_index,
+      ) !=
       0 {
       visible = true
     }
@@ -250,7 +277,7 @@ fn CursorChildIterator::previous_entry(
 ///|
 /// `ts_tree_cursor_new`.
 pub fn TreeCursor::new(node : Node) -> TreeCursor {
-  let cursor = { tree: None, stack: [], root_alias_symbol: 0, }
+  let cursor = { tree: None, stack: [], notes: [], root_alias_symbol: 0, }
   cursor.init(node)
   cursor
 }
@@ -275,6 +302,39 @@ fn TreeCursor::init(self : TreeCursor, node : Node) -> Unit {
       descendant_index: 0,
     },
   ]
+  self.notes = [{ visible: true, anchor: 0, }]
+}
+
+///|
+/// Push an entry, given whether it is visible, on its own or by an alias.
+fn TreeCursor::push(
+  self : TreeCursor,
+  entry : TreeCursorEntry,
+  visible : Bool,
+) -> Unit {
+  let index = self.stack.length()
+  let mut anchor = index
+  let subtree = entry.subtree.get()
+  if !visible && !subtree.extra() {
+    let language = self.language()
+    if !language.symbol_metadata_of(subtree.symbol()).supertype &&
+      own_field_id(
+        language,
+        self.stack[index - 1].subtree.get().ptr().production_id,
+        entry.structural_child_index,
+      ) <
+      0 {
+      anchor = self.notes[index - 1].anchor
+    }
+  }
+  self.stack.push(entry)
+  self.notes.push({ visible, anchor, })
+}
+
+///|
+fn TreeCursor::truncate(self : TreeCursor, size : Int32) -> Unit {
+  self.stack.truncate(size)
+  self.notes.truncate(size)
 }
 
 ///|
@@ -284,11 +344,11 @@ pub fn TreeCursor::goto_first_child_internal(
   let iterator = self.iterate_children()
   while iterator.next() {
     if iterator.visible {
-      self.stack.push(iterator.next_entry())
+      self.push(iterator.next_entry(), iterator.visible)
       return StepVisible
     }
     if iterator.child.visible_child_count() > 0 {
-      self.stack.push(iterator.next_entry())
+      self.push(iterator.next_entry(), iterator.visible)
       return StepHidden
     }
   }
@@ -324,7 +384,7 @@ pub fn TreeCursor::goto_last_child_internal(
     }
   }
   if last_entry is Some(entry) {
-    self.stack.push(entry)
+    self.push(entry, last_step == StepVisible)
     return last_step
   }
   StepNone
@@ -363,11 +423,11 @@ fn TreeCursor::goto_first_child_for_byte_and_point(
       let visible_child_count = subtree.visible_child_count()
       if at_goal {
         if visible {
-          self.stack.push(iterator.next_entry())
+          self.push(iterator.next_entry(), iterator.visible)
           return visible_child_index.to_int64()
         }
         if visible_child_count > 0 {
-          self.stack.push(iterator.next_entry())
+          self.push(iterator.next_entry(), iterator.visible)
           did_descend = true
           break
         }
@@ -378,7 +438,7 @@ fn TreeCursor::goto_first_child_for_byte_and_point(
       }
     }
   }
-  self.stack.truncate(initial_size)
+  self.truncate(initial_size)
   -1
 }
 
@@ -432,14 +492,13 @@ fn TreeCursor::goto_sibling_internal(
       } else {
         continue
       }
-      stack.truncate(size)
-      stack.push(
-        if forward {
-          iterator.next_entry()
-        } else {
-          iterator.previous_entry()
-        },
-      )
+      self.truncate(size)
+      let entry = if forward {
+        iterator.next_entry()
+      } else {
+        iterator.previous_entry()
+      }
+      self.push(entry, iterator.visible)
       return step
     }
   }
@@ -515,11 +574,14 @@ pub fn TreeCursor::goto_previous_sibling(self : TreeCursor) -> Bool {
 ///|
 /// `ts_tree_cursor_goto_parent`.
 pub fn TreeCursor::goto_parent(self : TreeCursor) -> Bool {
-  for i = self.stack.length() - 2; i >= 0; i = i - 1 {
+  let mut i = self.stack.length() - 2
+  while i >= 0 {
+    i = self.notes[i].anchor
     if self.is_entry_visible(i) {
-      self.stack.truncate(i + 1)
+      self.truncate(i + 1)
       return true
     }
+    i -= 1
   }
   false
 }
@@ -543,7 +605,7 @@ pub fn TreeCursor::goto_descendant(
     } else if self.stack.length() <= 1 {
       return
     } else {
-      ignore(self.stack.pop())
+      self.truncate(i)
     }
   }
   // Descend to the goal node.
@@ -556,7 +618,7 @@ pub fn TreeCursor::goto_descendant(
     }
     while iterator.next() {
       if iterator.descendant_index > goal_descendant_index {
-        self.stack.push(iterator.next_entry())
+        self.push(iterator.next_entry(), iterator.visible)
         if iterator.visible &&
           iterator.child_descendant_index == goal_descendant_index {
           return
@@ -604,6 +666,7 @@ pub fn TreeCursor::current_subtree(self : TreeCursor) -> Subtree {
 }
 
 ///|
+/// The cursor's own stack, which callers must not modify.
 pub fn TreeCursor::entries(self : TreeCursor) -> Array[TreeCursorEntry] {
   self.stack
 }
@@ -765,6 +828,11 @@ pub fn TreeCursor::current_status(
       }
     }
     i -= 1
+    // Once later siblings are settled, only supertypes and fields matter.
+    if has_later_named_siblings &&
+      (field_id == 0 || can_have_later_siblings_with_this_field) {
+      i = self.notes[i].anchor
+    }
   }
   {
     field_id,
@@ -790,7 +858,9 @@ pub fn TreeCursor::current_depth(self : TreeCursor) -> UInt32 {
 ///|
 /// `ts_tree_cursor_parent_node`.
 pub fn TreeCursor::parent_node(self : TreeCursor) -> Node {
-  for i = self.stack.length() - 2; i >= 0; i = i - 1 {
+  let mut i = self.stack.length() - 2
+  while i >= 0 {
+    i = self.notes[i].anchor
     let entry = self.stack[i]
     let mut is_visible = true
     let mut alias_symbol = 0
@@ -812,6 +882,7 @@ pub fn TreeCursor::parent_node(self : TreeCursor) -> Node {
         alias_symbol,
       )
     }
+    i -= 1
   }
   Node::new(None, None, length_zero(), 0)
 }
@@ -821,27 +892,26 @@ pub fn TreeCursor::parent_node(self : TreeCursor) -> Node {
 pub fn TreeCursor::current_field_id(self : TreeCursor) -> Int32 {
   let language = self.language()
   // Walk up the tree, visiting the current node and its invisible ancestors.
-  let mut i = self.stack.length() - 1
+  let last = self.stack.length() - 1
+  let mut i = last
   while i > 0 {
     let entry = self.stack[i]
-    let parent_entry = self.stack[i - 1]
     // Stop walking up when another visible node is found.
-    if i != self.stack.length() - 1 && self.is_entry_visible(i) {
+    if i != last && self.is_entry_visible(i) {
       break
     }
     if entry.subtree.get().extra() {
       break
     }
-    let (field_map, field_map_end) = language.field_map(
-      parent_entry.subtree.get().ptr().production_id,
+    let field_id = own_field_id(
+      language,
+      self.stack[i - 1].subtree.get().ptr().production_id,
+      entry.structural_child_index,
     )
-    for m in field_map..<field_map_end {
-      let map = language.field_map_entries[m]
-      if !map.inherited && map.child_index == entry.structural_child_index {
-        return map.field_id
-      }
+    if field_id >= 0 {
+      return field_id
     }
-    i -= 1
+    i = self.notes[i - 1].anchor
   }
   0
 }
@@ -864,6 +934,7 @@ pub fn TreeCursor::copy(self : TreeCursor) -> TreeCursor {
   {
     tree: self.tree,
     stack: self.stack.copy(),
+    notes: self.notes.copy(),
     root_alias_symbol: self.root_alias_symbol,
   }
 }
@@ -874,6 +945,7 @@ pub fn TreeCursor::reset_to(self : TreeCursor, src : TreeCursor) -> Unit {
   self.tree = src.tree
   self.root_alias_symbol = src.root_alias_symbol
   self.stack = src.stack.copy()
+  self.notes = src.notes.copy()
 }
 
 ///|
