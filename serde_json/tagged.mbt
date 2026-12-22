@@ -187,7 +187,7 @@ pub fn Value::deserialize_internally_tagged(
     Array(values) => {
       guard values.get(0) is Some(first) else { raise missing_field(tag) }
       let variant = first.deserialize_variant(variants)
-      (variant, Seq(values[1:].iter().map(Value::to_content).collect()))
+      (variant, Seq(values[1:].map(Value::to_content)))
     }
     _ => raise invalid_type(self.unexpected(), expecting)
   }

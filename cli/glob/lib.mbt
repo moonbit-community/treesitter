@@ -853,16 +853,7 @@ async fn fill_todo(
 /// `Ord for OsStr` on Unix: byte-wise comparison of the UTF-8 encodings,
 /// which orders like a comparison of the Unicode scalar values.
 fn compare_os_str(a : String, b : String) -> Int32 {
-  let a : Array[Char] = a.iter().collect()
-  let b : Array[Char] = b.iter().collect()
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let c = a[i].compare(b[i])
-    if c != 0 {
-      return c
-    }
-  }
-  a.length().compare(b.length())
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|
