@@ -227,7 +227,7 @@ test "capture equality creates both text iterators before reading them" {
   let provider = @treesitter.TextCallback::new(_ => {
     calls.val += 1
     let mut done = false
-    Iter::new(() => {
+    Iter(() => {
       if done {
         None
       } else {

@@ -593,13 +593,15 @@ fn get_aliases_by_symbol(
   for symbol, alias in default_aliases {
     aliases_by_symbol[symbol] = {
       let aliases = @sorted_set.SortedSet([])
-      aliases.add(Some(alias))
+      aliases.insert(Some(alias))
       aliases
     }
   }
   for extra_symbol in syntax_grammar.extra_symbols {
     if !default_aliases.contains(extra_symbol) {
-      aliases_by_symbol.get_or_init(extra_symbol, () => SortedSet([])).add(None)
+      aliases_by_symbol
+      .get_or_init(extra_symbol, () => SortedSet([]))
+      .insert(None)
     }
   }
   for i in 0..<syntax_grammar.variables.length() {
@@ -613,7 +615,7 @@ fn get_aliases_by_symbol(
         for step in syntax_grammar.production(prod_id).steps {
           aliases_by_symbol
           .get_or_init(step.symbol, () => SortedSet([]))
-          .add(
+          .insert(
             match step.alias {
               Some(alias) => Some(alias)
               None => default_aliases.get(step.symbol)
@@ -625,7 +627,7 @@ fn get_aliases_by_symbol(
   }
   aliases_by_symbol[Symbol::non_terminal(0)] = {
     let aliases = @sorted_set.SortedSet([])
-    aliases.add(None)
+    aliases.insert(None)
     aliases
   }
   aliases_by_symbol

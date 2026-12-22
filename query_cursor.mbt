@@ -506,7 +506,7 @@ pub fn[T : TextProvider] QueryMatches::next(
 pub fn[T : TextProvider] QueryMatches::iter(
   self : QueryMatches[T],
 ) -> Iter[QueryMatch] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|
@@ -566,7 +566,7 @@ pub fn[T : TextProvider] QueryCaptures::next(
 pub fn[T : TextProvider] QueryCaptures::iter(
   self : QueryCaptures[T],
 ) -> Iter[(QueryMatch, Int32)] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|

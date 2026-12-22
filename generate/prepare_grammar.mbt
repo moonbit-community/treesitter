@@ -48,7 +48,7 @@ pub(all) suberror ValidatePrecedenceError {
   UndeclaredPrecedenceError(precedence~ : String, rule~ : String)
   ConflictingPrecedenceOrderingError(
     precedence_1~ : String,
-    precedence_2~ : String
+    precedence_2~ : String,
   )
 }
 
@@ -158,7 +158,7 @@ fn get_cycle(
     return None
   }
   path.push(current)
-  visited.add(current)
+  visited.insert(current)
   if transitions.get(current) is Some(next_symbols) {
     for next in next_symbols {
       if get_cycle(next, transitions, visited, path) is Some(cycle) {
@@ -402,7 +402,7 @@ fn validate_precedences(
   for list in grammar.precedence_orderings {
     for p in list {
       if p is Name(sid) {
-        precedence_names.add(sid)
+        precedence_names.insert(sid)
       }
     }
   }

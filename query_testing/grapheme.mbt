@@ -154,7 +154,7 @@ pub fn grapheme_ends(bs : BytesView) -> Array[Int32] {
 /// it is consumed (`grapheme_indices()` is lazy).
 fn grapheme_ends_iter(bs : BytesView) -> Iter[Int32] {
   let mut index = 0
-  Iter::new(() => {
+  Iter(() => {
     let size = decode_grapheme_size(bs[index:])
     if size == 0 {
       None

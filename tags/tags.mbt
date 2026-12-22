@@ -570,7 +570,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
 ///|
 /// Iterate the remaining tags.
 pub fn TagsIter::iter(self : TagsIter) -> Iter[Result[Tag, TagsError]] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|

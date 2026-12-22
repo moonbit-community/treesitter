@@ -454,7 +454,7 @@ fn InputGrammar::normalize(self : InputGrammar) -> InputGrammar {
       if visited.contains(name) {
         continue
       }
-      visited.add(name)
+      visited.insert(name)
       if by_name.get(name) is Some(root) {
         self.pool.collect_referenced_ids(root, false, stack)
       }

@@ -52,7 +52,7 @@ pub fn LossyUtf8::next(self : LossyUtf8) -> String? {
 ///|
 /// Iterate the remaining chunks.
 pub fn LossyUtf8::iter(self : LossyUtf8) -> Iter[String] {
-  Iter::new(() => self.next())
+  Iter(() => self.next())
 }
 
 ///|

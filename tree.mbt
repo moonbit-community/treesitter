@@ -101,7 +101,7 @@ pub impl DotGraphOutput for StringBuilder with fn write_dot_graph(self, bytes) {
 ///|
 /// Appends the bytes as they are.
 pub impl DotGraphOutput for Buffer with fn write_dot_graph(self, bytes) {
-  self.write_bytes(bytes)
+  self.write_bytesview(bytes)
 }
 
 ///|

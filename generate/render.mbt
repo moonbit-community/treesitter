@@ -388,7 +388,7 @@ fn Generator::assign_symbol_id(
       id = base + suffix_number.to_string()
     }
   }
-  used_identifiers.add(id)
+  used_identifiers.insert(id)
   self.symbol_ids[symbol] = id
 }
 
