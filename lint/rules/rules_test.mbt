@@ -462,3 +462,52 @@ test "forms of annotations" {
     ("e", 4),
   ])
 }
+
+///|
+test "negations and conditions count as operators" {
+  let bomb = StringBuilder()
+  bomb.write_string("pattern-either:\n  - &a0\n    patterns:\n")
+  bomb.write_string("      - pattern: x\n")
+  for _ in 0..<200 {
+    bomb.write_string("      - pattern-not: y\n")
+  }
+  for i in 1..<13 {
+    bomb.write_string(
+      "  - &a\{i}\n    pattern-either: [*a\{i - 1}, *a\{i - 1}]\n",
+    )
+  }
+  assert_true(errors(one_rule(bomb.to_string())).contains("too many patterns"))
+}
+
+///|
+test "the line of an error in a literal block" {
+  let text = errors(one_rule("pattern: |\n\n  let x = 1\n  let (("))
+  assert_true(text.has_prefix("9:7 [r] invalid pattern"))
+}
+
+///|
+test "a fix does not depend on longer names" {
+  let (_, findings) = run(
+    (
+      #|patterns:
+      #|  - pattern-inside: f $X $XY ...
+      #|  - pattern: target
+      #|fix: $XY
+    ),
+    "let _ = f (1 + ) 42 target",
+  )
+  assert_eq(findings.length(), 1)
+  assert_eq(findings[0].fix, Some("42"))
+}
+
+///|
+test "annotations are at the start of comments" {
+  let source = @lint.Source::new(
+    @utf8.encode(
+      "(* ruleid: a *)\nlet x = fold ~ok:bad \"ruleid: b\"\nlet y = 1\n",
+    ),
+  )
+  @debug.assert_eq(@lint.annotations(source).map(a => (a.rule_id, a.line)), [
+    ("a", 2),
+  ])
+}

@@ -213,7 +213,10 @@ fn SyntaxTree::normalize(
     let mut content = None
     // Go down through the nodes that only wrap another one.
     while true {
-      content = if node.error || node.missing || !node.named {
+      content = if node.error ||
+        node.missing ||
+        !node.named ||
+        node.children.iter().any(i => raw[i].missing) {
         None
       } else {
         (language.string_content)(node.kind, bytes[node.start:node.end])

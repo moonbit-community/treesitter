@@ -542,7 +542,7 @@ fn Pattern::matches(
           )
         }
       }
-      Window(patterns) => {
+      Window(patterns, whole_file~) => {
         // Ellipses at the ends reach as far as they can.
         let leading = patterns[0] is Ellipsis
         let trailing = patterns.last() is Some(Ellipsis)
@@ -562,6 +562,15 @@ fn Pattern::matches(
             tree.nodes[i].named || tree.nodes[i].error
           })
           matcher.windows(core, children, leading, trailing, first_only, record)
+        }
+        // The tree of a file with one item is that item alone.
+        if whole_file &&
+          shortest <= 1 &&
+          tree.nodes.get(0) is Some(node) &&
+          node.named &&
+          !node.error &&
+          !language.wrappers.contains(node.kind) {
+          matcher.windows(core, [0], leading, trailing, first_only, record)
         }
       }
     }
@@ -590,8 +599,8 @@ fn Matcher::windows(
   for i in (children.length() - 1)>..0 {
     ends[i] = if nodes[children[i + 1]].error { i } else { ends[i + 1] }
   }
+  let recorded : Map[(Int32, Int32), Unit] = Map([])
   for first in 0..<children.length() {
-    let recorded : Map[Int32, Unit] = Map([])
     fn from(i : Int32, j : Int32) -> Bool raise BudgetExceeded {
       self.budget.step()
       if i == patterns.length() {
@@ -600,14 +609,14 @@ fn Matcher::windows(
           return false
         }
         let end = if trailing { ends[j - 1] } else { j - 1 }
+        let start = if leading { starts[first] } else { first }
         if first_only {
           // One match for each range, not for each start.
-          if recorded.contains(end) {
+          if recorded.contains((start, end)) {
             return trailing
           }
-          recorded[end] = ()
+          recorded[(start, end)] = ()
         }
-        let start = if leading { starts[first] } else { first }
         ignore(
           record(
             nodes[children[start]].outer_start,

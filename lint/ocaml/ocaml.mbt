@@ -246,13 +246,35 @@ fn string_end(text : String, start : Int32) -> (Int32, Bool) {
 ///|
 fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
   let mut i = start + 1
+  let mut id_start = i
+  // An extension: `{%name|...|}`, `{%%name id|...|id}`.
+  if i < text.length() && text[i] == '%' {
+    while i < text.length() && text[i] == '%' {
+      i += 1
+    }
+    while i < text.length() &&
+          text[i]
+          is ('a'..<='z'
+          | 'A'..<='Z'
+          | '0'..<='9'
+          | '_'
+          | '.'
+          | '\''
+          | 0x80..<=0xFFFF) {
+      i += 1
+    }
+    while i < text.length() && text[i] is (' ' | '\t' | '\r' | '\n') {
+      i += 1
+    }
+    id_start = i
+  }
   while i < text.length() && text[i] is ('a'..<='z' | '_' | 0x80..<=0xFFFF) {
     i += 1
   }
   if i >= text.length() || text[i] != '|' {
     return None
   }
-  let id = text.clamped_view(start=start + 1, end=i)
+  let id = text.clamped_view(start=id_start, end=i)
   let close = "|\{id}}"
   guard text.clamped_view(start=i + 1).find(close) is Some(length) else {
     return None
@@ -268,7 +290,8 @@ fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
 }
 
 ///|
-/// Comments nest, and strings and characters in them count as such.
+/// Comments nest, and strings and characters in them count as such. The quote
+/// in an identifier like `x'` does not start a character.
 fn comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
@@ -283,7 +306,8 @@ fn comment_end(text : String, start : Int32) -> Int32 {
       if depth == 0 {
         return i
       }
-    } else if text[i] is ('"' | '\'' | '{') &&
+    } else if text[i]
+      is ('"' | '\'' | '{' | 'a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_') &&
       literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) {
       i = end
     } else {

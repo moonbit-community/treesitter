@@ -413,20 +413,22 @@ pub fn Rule::check(
 
     let fix = match self.fix {
       // Parentheses are kept: `$X` may end up next to another operator.
-      Some(fix) if is_intact(range.start, range.end) &&
-        range.bindings
-        .iter()
-        .all(entry => {
-          !fix.contains(entry.0) ||
-          is_intact(entry.1.outer_start, entry.1.outer_end)
-        }) =>
-        Some(
-          interpolate(fix, name => {
-            range.bindings
-            .get(name)
-            .map(b => source.text(b.outer_start, b.outer_end))
-          }),
-        )
+      Some(fix) if is_intact(range.start, range.end) => {
+        let mut intact = true
+        let text = interpolate(fix, name => {
+          range.bindings
+          .get(name)
+          .map(b => {
+            intact = intact && is_intact(b.outer_start, b.outer_end)
+            source.text(b.outer_start, b.outer_end)
+          })
+        })
+        if intact {
+          Some(text)
+        } else {
+          None
+        }
+      }
       _ => None
     }
     findings.push({

@@ -24,6 +24,10 @@ pub(all) struct Annotation {
 }
 
 ///|
+/// What an annotation follows, whatever the language, as in Semgrep.
+let comment_starts : Array[String] = ["(*", "//", "#", "<!--"]
+
+///|
 /// The annotations in a line.
 fn line_annotations(line : String) -> Array[(AnnotationKind, String)] {
   let result = []
@@ -38,8 +42,9 @@ fn line_annotations(line : String) -> Array[(AnnotationKind, String)] {
     while line.clamped_view(start=from).find(entry.0) is Some(found) {
       let at = from + found
       from = at + entry.0.length()
-      // `ruleid:` is also the end of `todoruleid:`.
-      if at > 0 && is_word(line[at - 1]) {
+      // Only at the start of a comment: `~ok:x` is code.
+      let before = line.clamped_view(end=at).trim_end(chars=" \t")
+      if !comment_starts.iter().any(start => before.has_suffix(start)) {
         continue
       }
       for id in line.clamped_view(start=from).split(",") {

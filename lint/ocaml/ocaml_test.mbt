@@ -341,3 +341,76 @@ test "long numbers" {
   check("f 9", "let _ = f 9, f \{number}, f \{number}.0", ["f 9"])
   check("f 1.5", "let _ = f 1.5, f 1_.5, f 1.50", ["f 1.5", "f 1_.5"])
 }
+
+///|
+test "labelled arguments without a colon" {
+  check("f ~x:$X", "let y = f ~x", ["f ~x"])
+  check("f ?x:$X", "let y = f ?x", ["f ?x"])
+  check("f ~x:1", "let y = f ~x", [])
+}
+
+///|
+test "a file with one item" {
+  check("...\nopen Unsafe", "open Unsafe", ["open Unsafe"])
+  check("open Unsafe;;\n...", "(* c *) open Unsafe", ["open Unsafe"])
+  check("open Unsafe;;\n...", "open Safe", [])
+  check("open Unsafe\nopen $M", "open Unsafe", [])
+  check("open Unsafe;;\n...", "", [])
+}
+
+///|
+test "one match for each range" {
+  let tree = parse("let _ = a (); a ()")
+  let pattern = @lint.Pattern::compile(@ocaml.ocaml, "...; a (); ...")
+  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  assert_eq(@lint.check_file(tree, [rule]).findings.length(), 1)
+}
+
+///|
+test "quotes in comments and extensions" {
+  check("(* x' '\"' *)\nf $X", "let _ = f 42", ["f 42"])
+  check("f {%re|(*|} $X", "let _ = f {%re|(*|} 1", ["f {%re|(*|} 1"])
+  check(
+    "f {%a.b id|\"|} $1|id} \"...\"",
+    "let _ = f {%a.b id|\"|} $1|id} \"s\"",
+    ["f {%a.b id|\"|} $1|id} \"s\""],
+  )
+}
+
+///|
+test "only the metavariables that have to be are capitalized" {
+  check(
+    "match $E with | $C ($X) -> $F $Y",
+    "let _ = match opt with | Some x -> f (x, 1)",
+    ["match opt with | Some x -> f (x, 1)"],
+  )
+  check(
+    "match $E with | $C ($X) -> r.$FIELD",
+    "let _ = match opt with | Some x -> r.a",
+    ["match opt with | Some x -> r.a"],
+  )
+  check(
+    "match $E with | $C ($X) -> 1 | $D ($Y) -> 2",
+    "let _ = match e with | A x -> 1 | B y -> 2",
+    ["match e with | A x -> 1 | B y -> 2"],
+  )
+}
+
+///|
+test "an unclosed string is not a string" {
+  check("\"$S\"", "let s = \"hello\\\"", [])
+}
+
+///|
+test "where a pattern is invalid" {
+  fn offset(pattern : String) -> Int32 {
+    try @lint.Pattern::compile(@ocaml.ocaml, pattern) catch {
+      PatternError(offset~, ..) => offset
+    } noraise {
+      _ => -1
+    }
+  }
+
+  assert_eq(offset("\"=~/abcdef/\" + )"), 13)
+  assert_eq(offset("open $M )"), 8)
+}

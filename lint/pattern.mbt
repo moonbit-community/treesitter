@@ -19,6 +19,11 @@ let max_pattern_nodes = 1000
 let max_ambiguous_metavariables = 4
 
 ///|
+/// With more metavariables than this, either none or all of them are
+/// capitalized; every one doubles the number of trees to try.
+let max_capital_choices = 5
+
+///|
 /// The prefix of the names standing for metavariables.
 let placeholder_prefix = "zzlint_"
 
@@ -83,7 +88,7 @@ priv struct LabeledPattern {
 priv enum PatternRoot {
   One(PatternNode)
   /// Consecutive children of a sequence.
-  Window(Array[PatternNode])
+  Window(Array[PatternNode], whole_file~ : Bool)
 }
 
 ///|
@@ -111,7 +116,8 @@ priv enum Placeholder {
 priv enum Piece {
   Copied(String)
   Placeholder(index~ : Int32, readings~ : Readings)
-  Text(index~ : Int32)
+  /// A string literal of this length.
+  Text(index~ : Int32, length~ : Int32)
 }
 
 ///|
@@ -277,7 +283,9 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
           .to_owned()
         if simple && string_pattern(content, i) is Some(node) {
           copy(i)
-          pieces.push(Text(index=placeholder("\"" + content, Str(node))))
+          pieces.push(
+            Text(index=placeholder("\"" + content, Str(node)), length=end - i),
+          )
           copied = end
         }
         previous_word = ""
@@ -381,23 +389,24 @@ fn is_operator(c : UInt16) -> Bool {
 
 ///|
 /// The text to parse for a pattern: bit `n` of `upper` makes the `n`th
-/// ambiguous metavariable a module, and `all_upper` capitalizes the others.
+/// ambiguous metavariable a module, and those in `capitals` are capitalized.
 fn Lexed::render(
   self : Lexed,
   ambiguous : Array[Int32],
   upper : Int32,
-  all_upper : Bool,
+  capitals : Array[Int32],
 ) -> String {
   let text = StringBuilder()
   for piece in self.pieces {
     match piece {
       Copied(s) => text.write_string(s)
-      Text(index~) => text.write_string("\"\{placeholder_prefix}\{index}_\"")
+      Text(index~, ..) =>
+        text.write_string("\"\{placeholder_prefix}\{index}_\"")
       Placeholder(index~, readings~) => {
         let is_name = self.placeholders[index] is Name(_)
         let capital = is_name &&
           (
-            (all_upper && readings == Lower) ||
+            (readings == Lower && capitals.contains(index)) ||
             readings == Upper ||
             (
               readings == Either &&
@@ -613,7 +622,9 @@ fn parse_reading(
           offset=0,
         )
       }
-      Some(Window(root.children))
+      Some(
+        Window(root.children, whole_file=language.wrappers.contains(root.kind)),
+      )
     }
     root => Some(One(root))
   }
@@ -622,7 +633,7 @@ fn parse_reading(
 ///|
 /// The offset in the pattern of the first thing the parser rejects.
 fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
-  let text = self.render([], 0, false)
+  let text = self.render([], 0, [])
   guard SyntaxTree::parse(
       language,
       (language.pattern_grammar)(),
@@ -637,19 +648,15 @@ fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
   for piece in self.pieces {
     let (rendered, original) = match piece {
       Copied(s) => (s.length(), s.length())
-      Text(index~) => {
-        let original = match self.placeholders[index] {
-          Str(StringMetavariable(name)) => name.length() + 2
-          _ => 5
-        }
-        ("\"\{placeholder_prefix}\{index}_\"".length(), original)
-      }
-      Placeholder(index~, ..) => {
+      Text(index~, length~) =>
+        ("\"\{placeholder_prefix}\{index}_\"".length(), length)
+      Placeholder(index~, readings~) => {
         let original = match self.placeholders[index] {
           Name(name) | EllipsisName(name) => name.length()
           _ => 3
         }
-        ("\{placeholder_prefix}\{index}_".length(), original)
+        let capital = if readings == Upper { 1 } else { 0 }
+        ("\{placeholder_prefix}\{index}_".length() + capital, original)
       }
     }
     if remaining < rendered {
@@ -667,6 +674,38 @@ fn ends_with_word(text : String, word : String) -> Bool {
   let before = text.length() - word.length()
   word.is_empty() ||
   (text.has_suffix(word) && (before == 0 || !is_word(text[before - 1])))
+}
+
+///|
+/// The sets of metavariables to capitalize when a pattern is not valid
+/// otherwise, small ones first: `$C ($X) -> $F $X` needs only `$C`.
+fn Lexed::capital_choices(self : Lexed) -> Array[Array[Int32]] {
+  let lower = []
+  for piece in self.pieces {
+    if piece is Placeholder(index~, readings=Lower) &&
+      self.placeholders[index] is Name(_) &&
+      !lower.contains(index) {
+      lower.push(index)
+    }
+  }
+  if lower.is_empty() {
+    return []
+  }
+  if lower.length() > max_capital_choices {
+    return [lower]
+  }
+  let choices = []
+  for bits in 1..<(1 << lower.length()) {
+    let choice = []
+    for i, index in lower {
+      if ((bits >> i) & 1) == 1 {
+        choice.push(index)
+      }
+    }
+    choices.push(choice)
+  }
+  choices.sort_by((a, b) => a.length().compare(b.length()))
+  choices
 }
 
 ///|
@@ -706,7 +745,7 @@ pub fn Pattern::compile(
     }
     let seen = []
     for upper in 0..<(1 << ambiguous.length()) {
-      let reading = lexed.render(ambiguous, upper, false)
+      let reading = lexed.render(ambiguous, upper, [])
       if !seen.contains(reading) {
         seen.push(reading)
         if parse_reading(language, lexed, reading, context.select) is Some(root) {
@@ -716,10 +755,16 @@ pub fn Pattern::compile(
     }
     if roots.is_empty() {
       // `$C (x)` in a position where only a capitalized name is possible.
-      for upper in 0..<(1 << ambiguous.length()) {
-        let reading = lexed.render(ambiguous, upper, true)
-        if parse_reading(language, lexed, reading, context.select) is Some(root) {
-          roots.push(root)
+      for capitals in lexed.capital_choices() {
+        for upper in 0..<(1 << ambiguous.length()) {
+          let reading = lexed.render(ambiguous, upper, capitals)
+          if parse_reading(language, lexed, reading, context.select)
+            is Some(root) {
+            roots.push(root)
+          }
+        }
+        if !roots.is_empty() {
+          break
         }
       }
     }
@@ -746,7 +791,7 @@ pub fn Pattern::compile(
     let texts = []
     match root {
       One(node) => node.required_texts(texts)
-      Window(nodes) =>
+      Window(nodes, ..) =>
         for node in nodes {
           node.required_texts(texts)
         }
@@ -765,6 +810,20 @@ fn PatternNode::required_texts(
   guard self is Tree(tree) else { return }
   if tree.text is Some(text) && !texts.contains(text) {
     texts.push(text)
+  }
+  if tree.arguments is Some(arguments) {
+    // Without the `:` of labelled arguments: `~x` matches `~x:$X`.
+    tree.children[0].required_texts(texts)
+    for argument in arguments.positional {
+      argument.required_texts(texts)
+    }
+    for argument in arguments.labeled {
+      argument.label.required_texts(texts)
+      if argument.value is Some(value) {
+        value.required_texts(texts)
+      }
+    }
+    return
   }
   for child in tree.children {
     child.required_texts(texts)
