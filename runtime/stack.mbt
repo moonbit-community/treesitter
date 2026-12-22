@@ -1134,26 +1134,9 @@ pub fn Stack::print_dot_graph(
 ///|
 /// `%2X` formatting of a (signed) `char`.
 fn hex2(byte : Byte) -> String {
-  let value = byte.to_int()
   // `data[j]` is a `char`, sign-extended when passed to printf.
-  let value = if value >= 128 { value - 256 } else { value }
-  let unsigned = value.reinterpret_as_uint()
-  let digits = "0123456789ABCDEF"
-  let buf = StringBuilder()
-  let mut started = false
-  for shift = 28; shift >= 0; shift = shift - 4 {
-    let d = ((unsigned >> shift) & 0xF).reinterpret_as_int()
-    if d != 0 || started || shift == 0 {
-      started = true
-      buf.write_char(digits.get_char(d).unwrap())
-    }
-  }
-  let s = buf.to_string()
-  if s.length() < 2 {
-    " " + s
-  } else {
-    s
-  }
+  let value = if byte >= 128 { byte.to_int() - 256 } else { byte.to_int() }
+  value.reinterpret_as_uint().to_string(radix=16).to_upper().pad_start(2, ' ')
 }
 
 ///|

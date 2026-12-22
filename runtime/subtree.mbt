@@ -666,7 +666,7 @@ pub fn Subtree::is_eof(self : Subtree) -> Bool {
 ///|
 /// `ts_external_scanner_state_eq`.
 pub fn external_scanner_state_eq(state : Bytes, buffer : BytesView) -> Bool {
-  state.length() == buffer.length() && state[:] == buffer
+  buffer.equal_to_bytes(state)
 }
 
 // SubtreeArray
@@ -842,15 +842,12 @@ pub fn Subtree::new_error(
 /// `ts_subtree_clone`.
 pub fn Subtree::clone(self : Subtree) -> Subtree {
   let d = self.ptr()
-  let result : SubtreeHeapData = { ..d, address: fresh_address(), }
-  result.children = d.children.copy()
-  if !d.children.is_empty() {
-    for child in result.children {
-      child.retain()
-    }
+  let children = if d.children.is_empty() {
+    empty_children
+  } else {
+    subtree_array_copy(d.children)
   }
-  result.ref_count = 1
-  Subtree::from_heap(result)
+  Subtree::from_heap({ ..d, ref_count: 1, children, address: fresh_address(), })
 }
 
 ///|
@@ -1168,22 +1165,18 @@ pub fn Subtree::compare_to(left : Subtree, right : Subtree) -> Int32 {
   while stack.length() > 0 {
     let right = stack.unsafe_pop()
     let left = stack.unsafe_pop()
-    let mut result = 0
-    if left.symbol() < right.symbol() {
-      result = -1
-    } else if right.symbol() < left.symbol() {
-      result = 1
-    } else if left.child_count() < right.child_count() {
-      result = -1
-    } else if right.child_count() < left.child_count() {
-      result = 1
+    let result = match left.symbol().compare(right.symbol()) {
+      0 => left.child_count().compare(right.child_count())
+      cmp => cmp
     }
     if result != 0 {
       return result
     }
-    for i = left.child_count(); i > 0; i = i - 1 {
-      stack.push(left.children()[i - 1])
-      stack.push(right.children()[i - 1])
+    let left_children = left.children()
+    let right_children = right.children()
+    for i = left_children.length() - 1; i >= 0; i = i - 1 {
+      stack.push(left_children[i])
+      stack.push(right_children[i])
     }
   }
   0
