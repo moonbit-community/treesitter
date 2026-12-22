@@ -566,3 +566,31 @@ test "a file that is one sequence" {
     [(0, 10), (6, 10)],
   )
 }
+
+///|
+test "every `$_` is on its own" {
+  check("($_.a, $_.b)", "let _ = (M.a, r.b), (r.a, M.b)", [
+    "M.a, r.b", "r.a, M.b",
+  ])
+  check("type $_ = $_ of $_", "type t = A of int", ["type t = A of int"])
+  check("f $_.a $_.b $_.c $_.d $_.e", "let _ = f r.a r.b r.c r.d r.e", [
+    "f r.a r.b r.c r.d r.e",
+  ])
+}
+
+///|
+test "indented `...` on a line of its own" {
+  assert_true(
+    pattern_error(
+      "module $M = struct\n  let $X = $E1\n  ...\n  let $Y = $E2\nend",
+    ).contains("write `;;`"),
+  )
+  check(
+    "module $M = struct\n  let $X = $E1\n  ;;\n  ...\n  let $Y = $E2\nend",
+    "module A = struct let a = 1 let b = 2 let c = 3 end",
+    ["module A = struct let a = 1 let b = 2 let c = 3 end"],
+  )
+  check("let $X =\n  f\n    1\n    ...\n    3", "let x = f 1 2 3", [
+    "let x = f 1 2 3",
+  ])
+}

@@ -117,7 +117,7 @@ priv enum Placeholder {
   Name(String)
   EllipsisName(String)
   Dots
-  /// `...` alone on an unindented line.
+  /// `...` alone on a line.
   LineDots
   Str(PatternNode)
 }
@@ -252,7 +252,13 @@ fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
 
 ///|
 /// Find the metavariables and ellipses of a pattern.
-fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
+///
+/// Every `$_` is another placeholder, unless `share_wildcards`.
+fn lex_pattern(
+  language : Language,
+  text : String,
+  share_wildcards : Bool,
+) -> Lexed raise PatternError {
   let pieces : Array[Piece] = []
   let placeholders : Array[Placeholder] = []
   let indices : Map[String, Int32] = Map([])
@@ -320,7 +326,8 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
         )
       }
       copy(i)
-      let index = if (i == 0 || text[i - 1] == '\n') &&
+      let index = if text.clamped_view(end=i).trim_end(chars=" \t")
+        is ([.., '\n'] | []) &&
         text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
         is (['\n', ..] | []) {
         placeholder("...\n", LineDots)
@@ -356,7 +363,11 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
         pieces.push(
           Placeholder(
             index=placeholder(
-              name,
+              if name == "$_" && !share_wildcards {
+                "$_\{i}"
+              } else {
+                name
+              },
               if ellipsis {
                 EllipsisName(name)
               } else {
@@ -482,6 +493,13 @@ fn Lexed::placeholder_of(
 }
 
 ///|
+/// How far the line of an offset is indented.
+fn indentation(tree : SyntaxTree, offset : Int32) -> Int32 {
+  let line = tree.source.line(tree.source.position(offset).line)
+  line.length() - line.trim_start(chars=" \t").length()
+}
+
+///|
 /// Turn the tree of a pattern into the form the matcher uses.
 fn build_pattern(
   language : Language,
@@ -530,10 +548,12 @@ fn build_pattern(
     for i in 1..<children.length() {
       if children[i] is Ellipsis &&
         lexed.placeholders.search_by(p => p is LineDots) is Some(at) &&
-        nodes[i].text == Some("\{placeholder_prefix}\{at}_") {
-        // A new line does not end an expression.
+        nodes[i].text == Some("\{placeholder_prefix}\{at}_") &&
+        indentation(tree, nodes[i].start) <= indentation(tree, node.start) {
+        // Not indented like an argument, but a new line does not end an
+        // expression.
         raise PatternError(
-          message="`...` on a line of its own continues the expression before it; write `;;` before it, or put it on the same line if it stands for arguments",
+          message="`...` on a line of its own continues the expression before it; write `;;` before it, or indent it if it stands for arguments",
           offset=0,
         )
       }
@@ -730,18 +750,31 @@ fn Lexed::capital_choices(self : Lexed) -> Array[Array[Int32]] {
 }
 
 ///|
+/// The metavariables that can be a module or a value.
+fn Lexed::ambiguous(self : Lexed) -> Array[Int32] {
+  let ambiguous = []
+  for piece in self.pieces {
+    if piece is Placeholder(index~, readings=Either) &&
+      !ambiguous.contains(index) {
+      ambiguous.push(index)
+    }
+  }
+  ambiguous
+}
+
+///|
 /// Compile a pattern.
 pub fn Pattern::compile(
   language : Language,
   text : String,
 ) -> Pattern raise PatternError {
-  let lexed = lex_pattern(language, text)
-  let ambiguous = []
-  for piece in lexed.pieces {
-    if piece is Placeholder(index~, readings=Either) &&
-      !ambiguous.contains(index) {
-      ambiguous.push(index)
-    }
+  let mut share_wildcards = false
+  let mut lexed = lex_pattern(language, text, share_wildcards)
+  let mut ambiguous = lexed.ambiguous()
+  if ambiguous.length() > max_ambiguous_metavariables {
+    share_wildcards = true
+    lexed = lex_pattern(language, text, share_wildcards)
+    ambiguous = lexed.ambiguous()
   }
   if ambiguous.length() > max_ambiguous_metavariables {
     raise PatternError(
@@ -762,7 +795,11 @@ pub fn Pattern::compile(
     let lexed = if context.prefix == "" && context.suffix == "" {
       lexed
     } else {
-      lex_pattern(language, context.prefix + text + context.suffix)
+      lex_pattern(
+        language,
+        context.prefix + text + context.suffix,
+        share_wildcards,
+      )
     }
     let seen = []
     for upper in 0..<(1 << ambiguous.length()) {
