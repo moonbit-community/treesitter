@@ -17,7 +17,6 @@ async fn main {
   let mut skipped = 0
   for name in @fs.readdir(dir, sort=true) {
     guard name.strip_suffix(".expected.json") is Some(base) else { continue }
-    let base = base.to_owned()
     let input_path = "\{dir}/\{base}.input.json"
     if !@fs.exists(input_path) {
       // The grammar could not be prepared upstream; nothing to compare.
@@ -29,8 +28,9 @@ async fn main {
     let actual = dump_results(
       load_prepared_inputs(@fs.read_file(input_path).text()),
     )
-    let ok = expected.stringify() == actual.stringify()
-    if ok {
+    let expected_str = expected.stringify()
+    let actual_str = actual.stringify()
+    if expected_str == actual_str {
       matched += 1
     } else {
       println("MISMATCH \{base}")
@@ -43,8 +43,8 @@ async fn main {
           println("  differs: \{key}")
         }
       }
-      println("  expected: \{expected.stringify().clamped_view(end=600)}")
-      println("  actual:   \{actual.stringify().clamped_view(end=600)}")
+      println("  expected: \{expected_str.clamped_view(end=600)}")
+      println("  actual:   \{actual_str.clamped_view(end=600)}")
     }
     if ref_dir is Some(ref_dir) {
       let ref_path = "\{ref_dir}/\{base}/src/node-types.json"
