@@ -1,1 +1,7 @@
-members = [ ".", "../../..", "../../../grammars/python", "../../../grammars/javascript", "../../../grammars/ocaml" ]
+members = [
+  ".",
+  "../../..",
+  "../../../grammars/python",
+  "../../../grammars/javascript",
+  "../../../grammars/ocaml",
+]
