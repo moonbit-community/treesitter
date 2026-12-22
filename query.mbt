@@ -354,19 +354,14 @@ pub fn Query::new_raw(
 /// `\r` before it, and yield no final empty line.
 fn rust_lines(source : BytesView) -> Array[BytesView] {
   let lines = []
-  let mut start = 0
-  let len = source.length()
-  while start < len {
-    let mut end = start
-    while end < len && source[end] != b'\n' {
-      end += 1
-    }
-    let mut line_end = end
-    if end < len && line_end > start && source[line_end - 1] == b'\r' {
-      line_end -= 1
-    }
-    lines.push(source[start:line_end])
-    start = end + 1
+  let mut rest = source
+  while rest.find(b"\n") is Some(end) {
+    let line = rest[:end]
+    lines.push(line.strip_suffix(b"\r").unwrap_or(line))
+    rest = rest[end + 1:]
+  }
+  if !rest.is_empty() {
+    lines.push(rest)
   }
   lines
 }

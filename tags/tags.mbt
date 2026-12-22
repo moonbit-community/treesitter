@@ -242,8 +242,8 @@ pub fn TagsConfiguration::new(
 /// `str::trim_start_matches`: strip every leading repetition of `prefix`.
 fn trim_start_matches(s : String, prefix : String) -> String {
   let mut rest = s[:]
-  while rest.has_prefix(prefix) {
-    rest = rest[prefix.length():]
+  while rest.strip_prefix(prefix) is Some(stripped) {
+    rest = stripped
   }
   rest.to_owned()
 }
