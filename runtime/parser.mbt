@@ -65,6 +65,8 @@ pub struct Parser {
   priv mut lex_program : CompiledLexProgram?
   priv mut keyword_lex_program : CompiledLexProgram?
   priv advance_out : AdvanceOut
+  /// See `Parser::lookup`.
+  priv lookup_cache : FixedArray[UInt64]
 }
 
 ///|
@@ -88,6 +90,64 @@ priv enum ErrorComparison {
 ///|
 fn Parser::lang(self : Parser) -> @language.Language {
   self.language.unwrap()
+}
+
+///|
+/// A power of two.
+let lookup_cache_size : Int32 = 4096
+
+///|
+/// Never equal to a cached entry: its symbol, 65535, is `ts_builtin_sym_error`,
+/// which is not looked up.
+let lookup_cache_empty : UInt64 = 0xFFFF_FFFF_FFFF_FFFFUL
+
+///|
+/// `Language::lookup` for the parser's language. In "small" parse states that
+/// is a linear search, so the results are kept in a direct-mapped cache, whose
+/// entries are `state << 48 | symbol << 32 | value`.
+fn Parser::lookup(
+  self : Parser,
+  language : @language.Language,
+  state : Int32,
+  symbol : Int32,
+) -> Int32 {
+  if state < language.large_state_count ||
+    (state | symbol).reinterpret_as_uint() > 0xFFFF {
+    return language.lookup(state, symbol)
+  }
+  let key = (state.reinterpret_as_uint() << 16) | symbol.reinterpret_as_uint()
+  let index = (state * 31 + symbol) & (lookup_cache_size - 1)
+  let cached = self.lookup_cache[index]
+  if (cached >> 32).to_uint() == key {
+    return cached.to_int()
+  }
+  let value = language.lookup(state, symbol)
+  self.lookup_cache[index] = (key.to_uint64() << 32) |
+    value.reinterpret_as_uint().to_uint64()
+  value
+}
+
+///|
+/// `Language::table_entry` with a cached lookup.
+fn Parser::table_entry(
+  self : Parser,
+  language : @language.Language,
+  state : Int32,
+  symbol : Int32,
+) -> @language.TableEntry {
+  if symbol == @language.ts_builtin_sym_error ||
+    symbol == @language.ts_builtin_sym_error_repeat {
+    return { actions_start: 0, action_count: 0, is_reusable: false, }
+  }
+  let action_index = self.lookup(language, state, symbol)
+  guard language.parse_actions[action_index] is Entry(count~, reusable~) else {
+    abort("parse action index does not point at an entry header")
+  }
+  {
+    actions_start: action_index + 1,
+    action_count: count,
+    is_reusable: reusable,
+  }
 }
 
 ///|
@@ -637,7 +697,7 @@ fn Parser::get_cached_token(
   if !cache.token.is_null() &&
     cache.byte_index == position &&
     cache.last_external_token.external_scanner_state_eq(last_external_token) {
-    let table_entry = self.lang().table_entry(state, cache.token.symbol())
+    let table_entry = self.table_entry(self.lang(), state, cache.token.symbol())
     out.table_entry = table_entry
     if self.can_reuse_first_leaf(state, cache.token, table_entry) {
       cache.token.retain()
@@ -769,7 +829,7 @@ fn Parser::reuse_node(
       continue
     }
     let leaf_symbol = result.leaf_symbol()
-    let entry = self.lang().table_entry(state, leaf_symbol)
+    let entry = self.table_entry(self.lang(), state, leaf_symbol)
     out.table_entry = entry
     if !self.can_reuse_first_leaf(state, result, entry) {
       if self.logging() {
@@ -997,7 +1057,14 @@ fn Parser::reduce(
       }
     }
     let state = self.stack.state(slice_version)
-    let next_state = language.next_state(state, symbol)
+    // A reduced symbol is a non-terminal, whose table value is the next state.
+    let next_state = if symbol >= language.token_count &&
+      symbol < language.symbol_count &&
+      state < language.state_count {
+      self.lookup(language, state, symbol)
+    } else {
+      language.next_state(state, symbol)
+    }
     let p = parent.ptr()
     if end_of_non_terminal_extra && next_state == state {
       p.extra = true
@@ -1611,12 +1678,14 @@ fn Parser::advance(
       }
       if !lookahead.is_null() {
         self.set_cached_token(position, last_external_token, lookahead)
-        table_entry = language.table_entry(state, lookahead.symbol())
+        table_entry = self.table_entry(language, state, lookahead.symbol())
       } else {
         // When parsing a non-terminal extra, a null lookahead indicates the
         // end of the rule. The reduction is stored in the EOF table entry.
         // After the reduction, the lexer needs to be run again.
-        table_entry = language.table_entry(state, @language.ts_builtin_sym_end)
+        table_entry = self.table_entry(
+          language, state, @language.ts_builtin_sym_end,
+        )
       }
     }
     // If a progress callback was provided, then check every time a fixed
@@ -1719,7 +1788,7 @@ fn Parser::advance(
       if lookahead.is_null() {
         needs_lex = true
       } else {
-        table_entry = language.table_entry(state, lookahead.leaf_symbol())
+        table_entry = self.table_entry(language, state, lookahead.leaf_symbol())
       }
       continue
     }
@@ -1738,7 +1807,11 @@ fn Parser::advance(
     if lookahead.is_keyword() &&
       lookahead.symbol() != language.keyword_capture_token &&
       !language.is_reserved_word(state, lookahead.symbol()) {
-      table_entry = language.table_entry(state, language.keyword_capture_token)
+      table_entry = self.table_entry(
+        language,
+        state,
+        language.keyword_capture_token,
+      )
       if table_entry.action_count > 0 {
         if self.logging() {
           self.log(
@@ -1983,6 +2056,7 @@ pub fn Parser::new() -> Parser {
       state: 0,
       table_entry: { actions_start: 0, action_count: 0, is_reusable: false, },
     },
+    lookup_cache: FixedArray::make(lookup_cache_size, lookup_cache_empty),
   }
   self.set_cached_token(0, Subtree::null(), Subtree::null())
   self
@@ -2015,6 +2089,7 @@ pub fn Parser::set_language(
     }
   }
   self.language = language
+  self.lookup_cache.fill(lookup_cache_empty)
   self.scanner_factory = scanner
   match language {
     Some(language) => {
