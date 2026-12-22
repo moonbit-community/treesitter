@@ -592,9 +592,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
           }
           if child_step.depth == step.depth + 1 &&
             child_step.symbol != wildcard_symbol {
-            let is_valid_subtype = subtypes
-              .iter()
-              .any(s => s == child_step.symbol)
+            let is_valid_subtype = subtypes.contains(child_step.symbol)
             if !is_valid_subtype {
               for step_offset in self.step_offsets {
                 if step_offset.step_index >= j {

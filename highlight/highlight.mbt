@@ -321,7 +321,7 @@ pub fn HighlightConfiguration::new(
   let mut has_combined_queries = false
   for pattern_index in 0..<locals_pattern_index {
     let settings = query.property_settings(pattern_index)
-    if settings.iter().any(s => s.key == "injection.combined") {
+    if settings.any(s => s.key == "injection.combined") {
       has_combined_queries = true
       query.disable_pattern(pattern_index)
     } else {
@@ -339,7 +339,6 @@ pub fn HighlightConfiguration::new(
   let non_local_variable_patterns = Array::makei(query.pattern_count(), i => {
     query
     .property_predicates(i)
-    .iter()
     .any(pair => {
       let (prop, positive) = pair
       !positive && prop.key == "local"

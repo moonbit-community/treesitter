@@ -432,7 +432,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
             for i = self.scopes.length() - 1; i >= 0; i = i - 1 {
               let scope = self.scopes[i]
               if scope.range.0 <= name_range.0 && scope.range.1 >= name_range.1 {
-                if scope.local_defs.iter().any(d => d.name == name) {
+                if scope.local_defs.any(d => d.name == name) {
                   is_local = true
                   break
                 }

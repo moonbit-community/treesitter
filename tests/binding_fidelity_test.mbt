@@ -188,9 +188,9 @@ test "scanner log messages are C strings delivered only when valid UTF-8" {
     }),
   )
   ignore(parser.parse(b"x"))
-  assert_false(lex_messages.iter().any(m => m.has_prefix("aaaa")))
+  assert_false(lex_messages.any(m => m.has_prefix("aaaa")))
   assert_true(lex_messages.contains("ab"))
-  assert_false(lex_messages.iter().any(m => m.has_prefix("ab\u{0}")))
+  assert_false(lex_messages.any(m => m.has_prefix("ab\u{0}")))
   // A message that is cut between characters is still delivered.
   assert_true(lex_messages.contains("b".repeat(1023)))
 }

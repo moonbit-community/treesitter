@@ -297,9 +297,9 @@ pub fn parse_position_comments(
     let mut assertion = assertion
     for ;; {
       let row = assertion.position.row
-      let on_assertion_line = assertion_ranges[i:]
-        .iter()
-        .any(range => range.0.row == row)
+      let on_assertion_line = assertion_ranges[i:].any(range => {
+        range.0.row == row
+      })
       let on_empty_line = lines[row].length() <= assertion.position.column
       if on_assertion_line || on_empty_line {
         if row > 0 {

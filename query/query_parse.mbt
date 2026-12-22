@@ -531,7 +531,7 @@ fn Query::parse_pattern(
         if self.language.abi_version >=
           @language.language_version_with_reserved_words {
           let subtypes = self.language.subtypes(step.supertype_symbol)
-          let subtype_is_valid = subtypes.iter().any(s => s == step.symbol)
+          let subtype_is_valid = subtypes.contains(step.symbol)
           // This subtype is not valid for the given supertype.
           if !subtype_is_valid {
             stream.reset(node_name - 1) // reset to the start of the node

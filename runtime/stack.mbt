@@ -1071,7 +1071,7 @@ pub fn Stack::print_dot_graph(
     while i < self.iterators.length() {
       let iterator = self.iterators[i].copy()
       let node = iterator.node
-      if visited_nodes.iter().any(n => physical_equal(n, node)) {
+      if visited_nodes.any(n => physical_equal(n, node)) {
         i += 1
         continue
       }
