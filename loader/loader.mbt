@@ -351,16 +351,7 @@ pub async fn Loader::languages_at_path(
 /// Rust's `str::cmp`: lexicographic by UTF-8 bytes, which is the order of
 /// code points (MoonBit's `String::compare` orders by length first).
 fn rust_str_cmp(a : String, b : String) -> Int32 {
-  let a = a.iter()
-  let b = b.iter()
-  for ;; {
-    match (a.next(), b.next()) {
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-      (Some(_), None) => return 1
-      (None, Some(_)) => return -1
-      (None, None) => return 0
-    }
-  }
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|

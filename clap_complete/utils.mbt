@@ -111,16 +111,7 @@ fn value_parser_possible_values(
 /// Rust's `str::cmp`: lexicographic by UTF-8 bytes (equivalently, by code
 /// point). MoonBit's `String::compare` orders by length first.
 fn str_cmp(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  for ;; {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-    }
-  }
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|

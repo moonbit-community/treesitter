@@ -251,21 +251,7 @@ fn compare_keys(a : (Int32, String), b : (Int32, String)) -> Int32 {
 /// of the code point sequences (UTF-16 code units would sort U+10000 before
 /// U+E000).
 fn String::compare_bytes(self : String, other : String) -> Int32 {
-  let a = self.iter()
-  let b = other.iter()
-  for ;; {
-    match (a.next(), b.next()) {
-      (Some(x), Some(y)) => {
-        let c = x.to_int().compare(y.to_int())
-        if c != 0 {
-          return c
-        }
-      }
-      (Some(_), None) => return 1
-      (None, Some(_)) => return -1
-      (None, None) => return 0
-    }
-  }
+  self.to_array().lexical_compare(other.to_array())
 }
 
 ///|

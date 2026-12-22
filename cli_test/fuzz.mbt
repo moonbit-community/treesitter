@@ -399,11 +399,7 @@ fn unwrap_failed(e : Error, location : String) -> Unit {
 ///|
 /// `format!("{s:<width$}")`.
 pub fn pad_right(s : String, width : Int32) -> String {
-  if s.length() >= width {
-    s
-  } else {
-    s + " ".repeat(width - s.length())
-  }
+  s.pad_end(width, ' ')
 }
 
 ///|
