@@ -157,7 +157,6 @@ pub fn Symbol::non_terminal_index(self : Symbol) -> Int32? {
 
 ///|
 /// A set of terminal, external and end tokens.
-#derive(Eq, Hash, Compare)
 pub struct TokenSet {
   priv terminal_bits : BitVec
   priv external_bits : BitVec
@@ -353,6 +352,39 @@ pub fn TokenSet::insert_all(self : TokenSet, other : TokenSet) -> Bool {
     result = true
   }
   result
+}
+
+///|
+pub impl Eq for TokenSet with fn equal(self, other) {
+  self.terminal_bits == other.terminal_bits &&
+  self.external_bits == other.external_bits &&
+  self.eof == other.eof &&
+  self.end_of_nonterminal_extra == other.end_of_nonterminal_extra
+}
+
+///|
+pub impl Hash for TokenSet with fn hash_combine(self, hasher) {
+  Hash::hash_combine(self.terminal_bits, hasher)
+  Hash::hash_combine(self.external_bits, hasher)
+  hasher.combine_bool(self.eof)
+  hasher.combine_bool(self.end_of_nonterminal_extra)
+}
+
+///|
+pub impl Compare for TokenSet with fn compare(self, other) {
+  let c = Compare::compare(self.terminal_bits, other.terminal_bits)
+  if c != 0 {
+    return c
+  }
+  let c = Compare::compare(self.external_bits, other.external_bits)
+  if c != 0 {
+    return c
+  }
+  let c = self.eof.compare(other.eof)
+  if c != 0 {
+    return c
+  }
+  self.end_of_nonterminal_extra.compare(other.end_of_nonterminal_extra)
 }
 
 ///|

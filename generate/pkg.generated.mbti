@@ -901,7 +901,6 @@ pub(all) struct Tables {
   large_character_sets : Array[(Symbol?, CharacterSet)]
 }
 
-#derive(Compare, Eq, Hash)
 pub struct TokenSet {
   // private fields
 }
@@ -920,6 +919,9 @@ pub fn TokenSet::new() -> Self
 pub fn TokenSet::remove(Self, Symbol) -> Bool
 pub fn TokenSet::terminal_bits_words(Self) -> Array[UInt64]
 pub fn TokenSet::terminals(Self) -> Array[Int32]
+pub impl Compare for TokenSet
+pub impl Eq for TokenSet
+pub impl Hash for TokenSet
 pub impl @debug.Debug for TokenSet
 
 #derive(Eq, @debug.Debug)
