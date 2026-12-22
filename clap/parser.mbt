@@ -218,16 +218,9 @@ pub fn Command::try_get_matches_from(
 /// `Path::file_name` on Unix: the last component, unless it is `..` or there
 /// is none (`.` components after the first are skipped by `Components`).
 fn path_file_name(path : String) -> String? {
-  let mut last : String? = None
-  for component in path.split("/") {
-    if component.is_empty() || component == "." {
-      continue
-    }
-    last = Some(component.to_owned())
-  }
-  match last {
-    Some("..") => None
-    l => l
+  match path.split("/").filter(c => !c.is_empty() && c != ".").last() {
+    None | Some("..") => None
+    Some(name) => Some(name.to_owned())
   }
 }
 
@@ -296,28 +289,18 @@ fn is_escape(arg : String) -> Bool {
 ///|
 /// `ParsedArg::to_long`.
 fn to_long(arg : String) -> (String, String?)? {
-  if arg.has_prefix("--") && arg.length() > 2 {
-    let rest = arg.unsafe_substring(start=2, end=arg.length())
-    match rest.find("=") {
-      Some(i) =>
-        Some(
-          (
-            rest.unsafe_substring(start=0, end=i),
-            Some(rest.unsafe_substring(start=i + 1, end=rest.length())),
-          ),
-        )
-      None => Some((rest, None))
-    }
-  } else {
-    None
+  guard arg is [.. "--", .. rest] && !rest.is_empty() else { return None }
+  match rest.split_once("=") {
+    Some((name, val)) => Some((name.to_owned(), Some(val.to_owned())))
+    None => Some((rest.to_owned(), None))
   }
 }
 
 ///|
 /// `ParsedArg::to_short`: the flag characters after `-`.
 fn to_short(arg : String) -> Array[Char]? {
-  if arg.has_prefix("-") && !arg.has_prefix("--") && arg.length() > 1 {
-    Some(arg.unsafe_substring(start=1, end=arg.length()).iter().collect())
+  if arg is [.. "-", .. rest] && !rest.is_empty() && !rest.has_prefix("-") {
+    Some(rest.to_array())
   } else {
     None
   }
@@ -377,7 +360,6 @@ fn Parser::parse(
   let mut subcmd_name : String? = None
   let mut parse_state = ParseState::ValuesDone
   let mut pos_counter = 1
-  let mut valid_arg_found = false
   let mut trailing_values = false
   let positional_count = self.cmd.get_positionals().length()
   let mut cursor = start
@@ -390,7 +372,7 @@ fn Parser::parse(
     }
     if !trailing_values {
       if !(parse_state is (Opt(_) | Pos)) {
-        if self.possible_subcommand(arg_os, valid_arg_found) is Some(sc_name) {
+        if self.possible_subcommand(arg_os) is Some(sc_name) {
           subcmd_name = Some(sc_name)
           break
         }
@@ -402,15 +384,13 @@ fn Parser::parse(
         if arg_is_invalid && long_value is Some(value) {
           self.mark_if_replaced(value)
         }
-        match self.parse_long_arg(long_arg, long_value, pos_counter) {
+        match self.parse_long_arg(long_arg, long_value) {
           NoArg => ()
           ValuesDone => {
-            valid_arg_found = true
             parse_state = ValuesDone
             continue
           }
           Opt(id) => {
-            valid_arg_found = true
             parse_state = Opt(id)
             continue
           }
@@ -446,12 +426,10 @@ fn Parser::parse(
         match self.parse_short_arg(short_arg, arg_is_invalid) {
           NoArg => ()
           ValuesDone => {
-            valid_arg_found = true
             parse_state = ValuesDone
             continue
           }
           Opt(id) => {
-            valid_arg_found = true
             parse_state = Opt(id)
             continue
           }
@@ -465,8 +443,7 @@ fn Parser::parse(
             self.resolve_pending() catch {
               _ => ()
             }
-            let suggested_trailing_arg = !trailing_values &&
-              !self.cmd.get_positionals().is_empty()
+            let suggested_trailing_arg = !self.cmd.get_positionals().is_empty()
             raise error_unknown_argument(
               arg,
               None,
@@ -496,15 +473,11 @@ fn Parser::parse(
       .get_positionals()
       .any(a => a.is_multiple() && positional_count != a.index.unwrap_or(0))
     if low_index_mults {
-      let skip_current = match args.get(cursor) {
-        Some(n) =>
-          match self.find_position(pos_counter) {
-            Some(arg) =>
-              self.is_new_arg(n, arg) ||
-              self.possible_subcommand(n, valid_arg_found) is Some(_)
-            None => true
-          }
-        None => true
+      let skip_current = if args.get(cursor) is Some(n) &&
+        self.find_position(pos_counter) is Some(arg) {
+        self.is_new_arg(n, arg) || self.possible_subcommand(n) is Some(_)
+      } else {
+        true
       }
       if skip_current {
         pos_counter += 1
@@ -524,13 +497,12 @@ fn Parser::parse(
         } else {
           parse_state = Pos
         }
-        valid_arg_found = true
       }
       None => {
         self.resolve_pending() catch {
           _ => ()
         }
-        raise self.match_arg_error(arg_os, valid_arg_found, trailing_values)
+        raise self.match_arg_error(arg_os, trailing_values)
       }
     }
   }
@@ -553,13 +525,10 @@ fn Parser::parse(
 fn Parser::match_arg_error(
   self : Parser,
   arg_os : String,
-  valid_arg_found : Bool,
   trailing_values : Bool,
 ) -> ClapError {
-  if trailing_values {
-    if self.possible_subcommand(arg_os, valid_arg_found) is Some(_) {
-      return error_unnecessary_double_dash(arg_os, self.usage())
-    }
+  if trailing_values && self.possible_subcommand(arg_os) is Some(_) {
+    return error_unnecessary_double_dash(arg_os, self.usage())
   }
   let has_positionals = !self.cmd.get_positionals().is_empty()
   let suggested_trailing_arg = !trailing_values &&
@@ -587,15 +556,8 @@ fn Parser::match_arg_error(
 }
 
 ///|
-fn Parser::possible_subcommand(
-  self : Parser,
-  arg : String,
-  _valid_arg_found : Bool,
-) -> String? {
-  match self.cmd.find_subcommand(arg) {
-    Some(sc) => Some(sc.name)
-    None => None
-  }
+fn Parser::possible_subcommand(self : Parser, arg : String) -> String? {
+  self.cmd.find_subcommand(arg).map(sc => sc.name)
 }
 
 ///|
@@ -613,7 +575,6 @@ fn Parser::parse_long_arg(
   self : Parser,
   long_arg : String,
   long_value : String?,
-  _pos_counter : Int32,
 ) -> ParseResult raise ClapError {
   match self.find_long(long_arg) {
     Some(arg) =>
@@ -648,22 +609,17 @@ fn Parser::parse_short_arg(
   arg_is_invalid : Bool,
 ) -> ParseResult raise ClapError {
   let mut ret = ParseResult::NoArg
-  let mut i = 0
-  while i < short_arg.length() {
-    let c = short_arg[i]
-    i += 1
+  for i, c in short_arg {
     match self.find_short(c) {
       Some(arg) => {
         if !arg.is_takes_value_set() {
           ret = self.react(Some(Short), CommandLine, arg, [])
           continue
         }
-        let rest = String::from_array(short_arg[i:])
-        let val = if rest.is_empty() { None } else { Some(rest) }
-        let (val, has_eq) = match val {
-          Some(v) if v.has_prefix("=") =>
-            (Some(v.unsafe_substring(start=1, end=v.length())), true)
-          v => (v, false)
+        let (val, has_eq) = match short_arg[i + 1:] {
+          [] => (None, false)
+          ['=', .. rest] => (Some(String::from_array(rest)), true)
+          rest => (Some(String::from_array(rest)), false)
         }
         if arg_is_invalid && val is Some(value) {
           self.mark_if_replaced(value)
@@ -1106,23 +1062,12 @@ fn Parser::did_you_mean_error(
       best.map(b => b.1)
     }
   }
-  if did_you_mean is Some((name, _)) {
-    if self.find_long(name) is Some(a) {
-      self.start_custom_arg(a, CommandLine)
-    }
+  if did_you_mean is Some((name, _)) && self.find_long(name) is Some(a) {
+    self.start_custom_arg(a, CommandLine)
   }
   let did_you_mean = did_you_mean.map(d => ("--" + d.0, d.1))
   let required = self.cmd.required_graph()
-  let used = []
-  for id, m in self.matcher.args {
-    if m.source.is_explicit() &&
-      (match self.cmd.find(id) {
-        Some(a) => !a.hide
-        None => false
-      }) {
-      used.push(id)
-    }
-  }
+  let used = self.visible_explicit_ids()
   let suggested_trailing_arg = did_you_mean is None &&
     !trailing_values &&
     !self.cmd.get_positionals().is_empty()
@@ -1141,6 +1086,17 @@ fn Parser::explicit_ids(self : Parser) -> Array[String] {
   let ids = []
   for id, m in self.matcher.args {
     if m.source.is_explicit() {
+      ids.push(id)
+    }
+  }
+  ids
+}
+
+///|
+fn Parser::visible_explicit_ids(self : Parser) -> Array[String] {
+  let ids = []
+  for id, m in self.matcher.args {
+    if m.source.is_explicit() && self.cmd.find(id) is Some(a) && !a.hide {
       ids.push(id)
     }
   }
@@ -1257,24 +1213,16 @@ fn Parser::validate_conflicts(
     let former_arg = self.cmd.find(arg_id).unwrap()
     // `build_conflict_err_usage`.
     let used_filtered = self
-      .explicit_ids()
-      .filter(n => {
-        (match self.cmd.find(n) {
-          Some(a) => !a.hide
-          None => false
-        }) &&
-        !unrolled.contains(n)
-      })
+      .visible_explicit_ids()
+      .filter(n => !unrolled.contains(n))
     let req = []
     for key in used_filtered {
-      match self.cmd.find(key) {
-        Some(a) =>
-          for r in a.requires {
-            if !used_filtered.contains(r) && !unrolled.contains(r) {
-              req.push(r)
-            }
+      if self.cmd.find(key) is Some(a) {
+        for r in a.requires {
+          if !used_filtered.contains(r) && !unrolled.contains(r) {
+            req.push(r)
           }
-        None => ()
+        }
       }
     }
     req.append(used_filtered)
@@ -1344,14 +1292,7 @@ fn Parser::validate_required(
       Some(self.matcher),
       true,
     )
-    let used = self
-      .explicit_ids()
-      .filter(n => {
-        match self.cmd.find(n) {
-          Some(a) => !a.hide
-          None => false
-        }
-      })
+    let used = self.visible_explicit_ids()
     used.append(missing_required)
     raise error_missing_required_argument(
       req_args,

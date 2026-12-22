@@ -877,14 +877,10 @@ pub fn Arg::stylize_arg_suffix(self : Arg, required? : Bool) -> String {
 fn Arg::render_arg_val(self : Arg, required : Bool) -> String {
   let rendered = StringBuilder()
   let num_vals = self.num_vals.unwrap_or(ValueRange::single())
-  let mut val_names = if self.val_names.is_empty() {
-    [self.id]
-  } else {
-    self.val_names.copy()
-  }
-  if val_names.length() == 1 {
-    let min = if num_vals.min > 1 { num_vals.min } else { 1 }
-    val_names = Array::make(min, val_names[0])
+  let val_names = match self.val_names {
+    [] => Array::make(num_vals.min.max(1), self.id)
+    [name] if num_vals.min > 1 => Array::make(num_vals.min, name)
+    names => names
   }
   let min_vals = num_vals.min
   for n, val_name in val_names {
@@ -904,10 +900,8 @@ fn Arg::render_arg_val(self : Arg, required : Bool) -> String {
       rendered.write_string("<\{val_name}>")
     }
   }
-  let mut extra_values = val_names.length() < num_vals.max
-  if self.is_positional() && self.get_action() is Append {
-    extra_values = true
-  }
+  let extra_values = val_names.length() < num_vals.max ||
+    (self.is_positional() && self.get_action() is Append)
   if extra_values {
     rendered.write_string("...")
   }

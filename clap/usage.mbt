@@ -24,14 +24,14 @@ fn Usage::create_usage_with_title(self : Usage, used : Array[String]) -> String 
   let styled = StringBuilder()
   styled.write_string("Usage: ")
   self.write_usage_no_title(styled, used)
-  trim_end(styled.to_string())
+  styled.to_string().trim_end(chars=" \t\n\r").to_owned()
 }
 
 ///|
 fn Usage::create_usage_no_title(self : Usage, used : Array[String]) -> String {
   let styled = StringBuilder()
   self.write_usage_no_title(styled, used)
-  trim_end(styled.to_string())
+  styled.to_string().trim_end(chars=" \t\n\r").to_owned()
 }
 
 ///|
@@ -111,9 +111,7 @@ fn Usage::needs_options_tag(self : Usage) -> Bool {
     if f.hide || f.required {
       continue
     }
-    if self.cmd
-      .groups_for_arg(f.id)
-      .any(g => self.cmd.groups.any(grp => grp.id == g && grp.required)) {
+    if self.cmd.groups.any(grp => grp.required && grp.args.contains(f.id)) {
       continue
     }
     return true
@@ -126,6 +124,24 @@ fn Usage::required_list(self : Usage) -> Array[String] {
   match self.required {
     Some(r) => r
     None => self.cmd.required_graph()
+  }
+}
+
+///|
+fn Usage::unroll_reqs(self : Usage, incls : Array[String]) -> Array[String] {
+  let unrolled = []
+  for a in self.required_list() {
+    unrolled.append(self.cmd.unroll_arg_requires(a))
+    unrolled.push(a)
+  }
+  unrolled.append(incls)
+  unrolled
+}
+
+///|
+fn ensure_len(arr : Array[String?], len : Int32) -> Unit {
+  if arr.length() < len {
+    arr.resize(len, None)
   }
 }
 
@@ -144,16 +160,10 @@ fn Usage::write_args(
   incls : Array[String],
   force_optional : Bool,
 ) -> Unit {
-  let unrolled_reqs = []
-  for a in self.required_list() {
-    for aa in self.cmd.unroll_arg_requires(a) {
-      unrolled_reqs.push(aa)
-    }
-    unrolled_reqs.push(a)
-  }
+  let reqs = self.unroll_reqs(incls)
   let required_groups_members = []
   let required_groups = []
-  for req in [..unrolled_reqs, ..incls] {
+  for req in reqs {
     if self.cmd.find_group(req) is Some(_) {
       let group_members = self.cmd.unroll_args_in_group(req)
       insert_unique(required_groups, self.cmd.format_group(req))
@@ -164,16 +174,14 @@ fn Usage::write_args(
   }
   let required_opts = []
   let required_positionals : Array[String?] = []
-  for req in [..unrolled_reqs, ..incls] {
+  for req in reqs {
     guard self.cmd.find(req) is Some(arg) else { continue }
     if required_groups_members.contains(arg.id) {
       continue
     }
     let stylized = arg.stylized(required=!force_optional)
     if arg.index is Some(index) {
-      while required_positionals.length() < index + 1 {
-        required_positionals.push(None)
-      }
+      ensure_len(required_positionals, index + 1)
       required_positionals[index] = Some(stylized)
     } else {
       insert_unique(required_opts, stylized)
@@ -184,9 +192,7 @@ fn Usage::write_args(
       continue
     }
     let index = pos.index.unwrap()
-    while required_positionals.length() < index + 1 {
-      required_positionals.push(None)
-    }
+    ensure_len(required_positionals, index + 1)
     if required_positionals[index] is Some(s) {
       if pos.last {
         required_positionals[index] = Some("-- \{s}")
@@ -226,22 +232,11 @@ fn Usage::get_required_usage_from(
   matcher : ArgMatches?,
   incl_last : Bool,
 ) -> Array[String] {
-  let unrolled_reqs = []
-  for a in self.required_list() {
-    for aa in self.cmd.unroll_arg_requires(a) {
-      unrolled_reqs.push(aa)
-    }
-    unrolled_reqs.push(a)
-  }
-  let is_present = (id : String) => {
-    match matcher {
-      Some(m) => m.check_explicit(id)
-      None => false
-    }
-  }
+  let reqs = self.unroll_reqs(incls)
+  let is_present = (id : String) => matcher is Some(m) && m.check_explicit(id)
   let required_groups_members = []
   let required_groups = []
-  for req in [..unrolled_reqs, ..incls] {
+  for req in reqs {
     if self.cmd.find_group(req) is Some(_) {
       let group_members = self.cmd.unroll_args_in_group(req)
       if group_members.any(is_present) {
@@ -255,20 +250,15 @@ fn Usage::get_required_usage_from(
   }
   let required_opts = []
   let required_positionals : Array[String?] = []
-  for req in [..unrolled_reqs, ..incls] {
+  for req in reqs {
     guard self.cmd.find(req) is Some(arg) else { continue }
-    if required_groups_members.contains(arg.id) {
-      continue
-    }
-    if is_present(req) {
+    if required_groups_members.contains(arg.id) || is_present(req) {
       continue
     }
     let stylized = arg.stylized(required=true)
     if arg.index is Some(index) {
       if !arg.last || incl_last {
-        while required_positionals.length() < index + 1 {
-          required_positionals.push(None)
-        }
+        ensure_len(required_positionals, index + 1)
         required_positionals[index] = Some(stylized)
       }
     } else {
@@ -284,14 +274,4 @@ fn Usage::get_required_usage_from(
     }
   }
   ret_val
-}
-
-///|
-/// `StyledStr::trim_end`.
-fn trim_end(s : String) -> String {
-  let mut end = s.length()
-  while end > 0 && s[end - 1] is (' ' | '\t' | '\n' | '\r') {
-    end -= 1
-  }
-  s.unsafe_substring(start=0, end~)
 }

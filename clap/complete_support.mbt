@@ -106,9 +106,9 @@ fn Command::get_global_arg_conflicts_with(
   self : Command,
   arg : Arg,
 ) -> Array[Arg] {
-  let candidates = [..self.args]
+  let candidates = self.args.copy()
   for sc in self.get_subcommands_containing(arg) {
-    candidates.push_iter(sc.args.iter())
+    candidates.append(sc.args)
   }
   arg.conflicts.map(id => {
     for a in candidates {
@@ -130,9 +130,9 @@ fn Command::get_subcommands_containing(
 ) -> Array[Command] {
   let result = []
   for sc in self.subcommands {
-    if sc.args.any(a => a.id == arg.id) {
+    if sc.find(arg.id) is Some(_) {
       result.push(sc)
-      result.push_iter(sc.get_subcommands_containing(arg).iter())
+      result.append(sc.get_subcommands_containing(arg))
     }
   }
   result
