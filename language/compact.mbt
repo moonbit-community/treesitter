@@ -415,7 +415,7 @@ pub fn Language::to_compact(self : Language) -> Bytes raise CompactError {
 pub fn Language::to_compact_base64(
   self : Language,
 ) -> String raise CompactError {
-  base64_encode(self.to_compact())
+  @base64.encode(self.to_compact())
 }
 
 // ---------------------------------------------------------------------------
@@ -814,10 +814,7 @@ fn read_raw(data : FixedArray[Byte]) -> Language raise CompactError {
 ///|
 /// Decode a language serialized by `Language::to_compact`.
 pub fn Language::from_compact(data : BytesView) -> Language raise CompactError {
-  let header = CompactReader::{
-    data: FixedArray::from_iter(data.iter()),
-    pos: 0,
-  }
+  let header = CompactReader::{ data: data.to_fixedarray(), pos: 0, }
   read_container(header)
 }
 

@@ -155,88 +155,9 @@ fn lz_decompress(
 }
 
 ///|
-let base64_alphabet : String = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-///|
-fn base64_encode(data : Bytes) -> String {
-  let n = data.length()
-  let sb = StringBuilder(capacity=(n + 2) / 3 * 4)
-  let mut i = 0
-  while i + 3 <= n {
-    let v = (data[i].to_int() << 16) |
-      (data[i + 1].to_int() << 8) |
-      data[i + 2].to_int()
-    sb.write_char(base64_alphabet[(v >> 18) & 63].unsafe_to_char())
-    sb.write_char(base64_alphabet[(v >> 12) & 63].unsafe_to_char())
-    sb.write_char(base64_alphabet[(v >> 6) & 63].unsafe_to_char())
-    sb.write_char(base64_alphabet[v & 63].unsafe_to_char())
-    i += 3
-  }
-  let rest = n - i
-  if rest > 0 {
-    let v = (data[i].to_int() << 16) |
-      (if rest == 2 { data[i + 1].to_int() << 8 } else { 0 })
-    sb.write_char(base64_alphabet[(v >> 18) & 63].unsafe_to_char())
-    sb.write_char(base64_alphabet[(v >> 12) & 63].unsafe_to_char())
-    if rest == 2 {
-      sb.write_char(base64_alphabet[(v >> 6) & 63].unsafe_to_char())
-    } else {
-      sb.write_char('=')
-    }
-    sb.write_char('=')
-  }
-  sb.to_string()
-}
-
-///|
-fn base64_digit(c : UInt16) -> Int32 {
-  match c {
-    'A'..<='Z' => c.to_int() - 'A'.to_int()
-    'a'..<='z' => c.to_int() - 'a'.to_int() + 26
-    '0'..<='9' => c.to_int() - '0'.to_int() + 52
-    '+' => 62
-    '/' => 63
-    ' ' | '\n' | '\r' | '\t' => -1
-    '=' => -2
-    _ => -3
-  }
-}
-
-///|
 fn base64_decode(text : StringView) -> FixedArray[Byte] raise CompactError {
-  let out = @buffer.Buffer(capacity=text.length() / 4 * 3)
-  let mut acc = 0
-  let mut count = 0
-  let mut padding = 0
-  for i in 0..<text.length() {
-    let d = base64_digit(text[i])
-    if d == -1 {
-      continue
-    }
-    if d == -3 || (d >= 0 && padding > 0) {
-      raise CompactError("invalid base64 text")
-    }
-    if d == -2 {
-      padding += 1
-      acc = acc << 6
-    } else {
-      acc = (acc << 6) | d
-    }
-    count += 1
-    if count == 4 {
-      out.write_byte((acc >> 16).to_byte())
-      if padding < 2 {
-        out.write_byte((acc >> 8).to_byte())
-      }
-      if padding < 1 {
-        out.write_byte(acc.to_byte())
-      }
-      acc = 0
-      count = 0
-    }
+  let bytes = @base64.decode(text, ignore_whitespace=true) catch {
+    _ => raise CompactError("invalid base64 text")
   }
-  if count != 0 || padding > 2 {
-    raise CompactError("truncated base64 text")
-  }
-  FixedArray::from_iter(out.to_bytes().iter())
+  bytes.to_fixedarray()
 }

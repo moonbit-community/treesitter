@@ -328,7 +328,10 @@ pub fn parse_position_comments(
   // Upstream uses `sort_unstable_by_key`; ties (several assertions at one
   // position) are kept in order here, which is what Rust's unstable sort does
   // for slices of up to 20 elements (insertion sort).
-  stable_sort_by_position(result)
+  // Assertions at equal positions keep their order.
+  result
+  .mut_view()
+  .stable_sort_by((a, b) => Compare::compare(a.position, b.position))
   result
 }
 
@@ -382,20 +385,5 @@ fn has_utf8_text(node : @treesitter.Node, source : Bytes) -> Bool {
     _ => false
   } noraise {
     _ => true
-  }
-}
-
-///|
-/// Sort assertions by position, keeping assertions at equal positions in
-/// order (insertion sort).
-fn stable_sort_by_position(assertions : Array[Assertion]) -> Unit {
-  for i in 1..<assertions.length() {
-    let item = assertions[i]
-    let mut j = i
-    while j > 0 && assertions[j - 1].position > item.position {
-      assertions[j] = assertions[j - 1]
-      j -= 1
-    }
-    assertions[j] = item
   }
 }
