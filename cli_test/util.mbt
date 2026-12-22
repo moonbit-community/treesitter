@@ -18,43 +18,6 @@ fn warn(message : String) -> Unit {
 const WS = re"[\t-\r \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]*"
 
 ///|
-/// Whether a UTF-16 code unit is a Unicode `White_Space` character (they are
-/// all in the BMP, so surrogates never are).
-fn is_ws_unit(unit : UInt16) -> Bool {
-  let code = unit.to_int()
-  if code >= 0xD800 && code <= 0xDFFF {
-    return false
-  }
-  Int32::unsafe_to_char(code).is_whitespace()
-}
-
-///|
-/// `str::trim_start` (Unicode whitespace).
-fn trim_ws_start(s : StringView) -> StringView {
-  let mut start = 0
-  while start < s.length() && is_ws_unit(s[start]) {
-    start += 1
-  }
-  s[start:]
-}
-
-///|
-/// `str::trim_end` (Unicode whitespace).
-fn trim_ws_end(s : StringView) -> StringView {
-  let mut end = s.length()
-  while end > 0 && is_ws_unit(s[end - 1]) {
-    end -= 1
-  }
-  s[:end]
-}
-
-///|
-/// `str::trim` (Unicode whitespace).
-fn trim_ws(s : StringView) -> StringView {
-  trim_ws_end(trim_ws_start(s))
-}
-
-///|
 /// `str::lines`: split at `\n`, dropping a `\r` before it; a trailing empty
 /// line is not yielded.
 fn rust_lines(s : StringView) -> Array[StringView] {
@@ -96,8 +59,9 @@ fn split_inclusive_newline(s : StringView) -> Array[StringView] {
 fn split_whitespace(s : StringView) -> Array[StringView] {
   let result = []
   let mut start = -1
-  for i in 0..<s.length() {
-    if is_ws_unit(s[i]) {
+  let mut i = 0
+  for c in s {
+    if c.is_whitespace() {
       if start >= 0 {
         result.push(s[start:i])
         start = -1
@@ -105,6 +69,7 @@ fn split_whitespace(s : StringView) -> Array[StringView] {
     } else if start < 0 {
       start = i
     }
+    i += c.utf16_len()
   }
   if start >= 0 {
     result.push(s[start:])
@@ -113,31 +78,19 @@ fn split_whitespace(s : StringView) -> Array[StringView] {
 }
 
 ///|
-/// `s.split(c).next().unwrap()`: the part of `s` before the first `c`.
-fn split_first(s : StringView, c : Char) -> StringView {
-  for i in 0..<s.length() {
-    if s[i].to_int() == c.to_int() {
-      return s[:i]
-    }
-  }
-  s
+/// `s.split(sep).next().unwrap()`: the part of `s` before the first `sep`.
+fn split_first(s : StringView, sep : StringView) -> StringView {
+  s.before(sep).unwrap_or(s)
 }
 
 ///|
 /// `s.strip_prefix(prefix).and_then(|s| s.strip_suffix(suffix))`.
 fn strip_wrapped(
   s : StringView,
-  prefix : String,
-  suffix : String,
+  prefix : StringView,
+  suffix : StringView,
 ) -> StringView? {
-  if !s.has_prefix(prefix) {
-    return None
-  }
-  let rest = s[prefix.length():]
-  if !rest.has_suffix(suffix) {
-    return None
-  }
-  Some(rest[:rest.length() - suffix.length()])
+  s.strip_prefix(prefix).bind(rest => rest.strip_suffix(suffix))
 }
 
 ///|
@@ -163,22 +116,14 @@ fn utf8_len(s : StringView) -> Int32 {
 /// Compare two strings in UTF-8 byte order (= code point order), the order of
 /// `OsStr` on Unix.
 fn compare_bytes(a : String, b : String) -> Int32 {
-  let a = a.iter().to_array()
-  let b = b.iter().to_array()
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    if a[i] != b[i] {
-      return a[i].to_int() - b[i].to_int()
-    }
-  }
-  a.length() - b.length()
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|
 /// `Path::file_name`.
 fn file_name_of(path : String) -> String {
-  match path.rev_find("/") {
-    Some(i) => path[i + 1:].to_owned()
+  match path.rev_after("/") {
+    Some(name) => name.to_owned()
     None => path
   }
 }
@@ -186,10 +131,10 @@ fn file_name_of(path : String) -> String {
 ///|
 /// `Path::file_stem`.
 fn file_stem(path : String) -> String {
-  let name = file_name_of(path)
+  let name = path.rev_after("/").unwrap_or(path[:])
   match name.rev_find(".") {
     Some(i) if i > 0 => name[:i].to_owned()
-    _ => name
+    _ => name.to_owned()
   }
 }
 

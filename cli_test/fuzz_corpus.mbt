@@ -159,17 +159,8 @@ pub fn set_included_ranges(
 /// the windows are always two bytes wide, so a delimiter of another length
 /// never matches.
 fn find_window(input : BytesView, from : Int32, needle : Bytes) -> Int32? {
-  if needle.length() != 2 {
-    return None
-  }
-  let mut i = from
-  while i + 2 <= input.length() {
-    if input[i] == needle[0] && input[i + 1] == needle[1] {
-      return Some(i)
-    }
-    i += 1
-  }
-  None
+  guard needle.length() == 2 else { return None }
+  input[from:].find(needle[:]).map(i => from + i)
 }
 
 ///|
