@@ -1195,32 +1195,27 @@ pub fn Look::as_repr(self : Look) -> UInt32 {
 /// corresponding `Look` value if the representation is valid. Otherwise
 /// `None` is returned.
 pub fn Look::from_repr(repr : UInt32) -> Look? {
-  let all : Array[Look] = [
-    Start,
-    End,
-    StartLF,
-    EndLF,
-    StartCRLF,
-    EndCRLF,
-    WordAscii,
-    WordAsciiNegate,
-    WordUnicode,
-    WordUnicodeNegate,
-    WordStartAscii,
-    WordEndAscii,
-    WordStartUnicode,
-    WordEndUnicode,
-    WordStartHalfAscii,
-    WordEndHalfAscii,
-    WordStartHalfUnicode,
-    WordEndHalfUnicode,
-  ]
-  for look in all {
-    if look.as_repr() == repr {
-      return Some(look)
-    }
+  match repr {
+    0b00_0000_0000_0000_0001 => Some(Start)
+    0b00_0000_0000_0000_0010 => Some(End)
+    0b00_0000_0000_0000_0100 => Some(StartLF)
+    0b00_0000_0000_0000_1000 => Some(EndLF)
+    0b00_0000_0000_0001_0000 => Some(StartCRLF)
+    0b00_0000_0000_0010_0000 => Some(EndCRLF)
+    0b00_0000_0000_0100_0000 => Some(WordAscii)
+    0b00_0000_0000_1000_0000 => Some(WordAsciiNegate)
+    0b00_0000_0001_0000_0000 => Some(WordUnicode)
+    0b00_0000_0010_0000_0000 => Some(WordUnicodeNegate)
+    0b00_0000_0100_0000_0000 => Some(WordStartAscii)
+    0b00_0000_1000_0000_0000 => Some(WordEndAscii)
+    0b00_0001_0000_0000_0000 => Some(WordStartUnicode)
+    0b00_0010_0000_0000_0000 => Some(WordEndUnicode)
+    0b00_0100_0000_0000_0000 => Some(WordStartHalfAscii)
+    0b00_1000_0000_0000_0000 => Some(WordEndHalfAscii)
+    0b01_0000_0000_0000_0000 => Some(WordStartHalfUnicode)
+    0b10_0000_0000_0000_0000 => Some(WordEndHalfUnicode)
+    _ => None
   }
-  None
 }
 
 ///|
@@ -1801,27 +1796,19 @@ fn Properties::concat(concat : Array[Hir]) -> Properties {
   // Handle the prefix properties, which only requires visiting
   // child exprs until one matches more than the empty string.
   for x in concat {
-    look_set_prefix = look_set_prefix.union(x.properties().look_set_prefix())
-    look_set_prefix_any = look_set_prefix_any.union(
-      x.properties().look_set_prefix_any(),
-    )
-    if (match x.properties().maximum_len() {
-        Some(x) => x > 0
-        None => true
-      }) {
+    let p = x.properties()
+    look_set_prefix = look_set_prefix.union(p.look_set_prefix())
+    look_set_prefix_any = look_set_prefix_any.union(p.look_set_prefix_any())
+    if p.maximum_len() != Some(0) {
       break
     }
   }
   // Same thing for the suffix properties, but in reverse.
-  for x in concat.rev_iter() {
-    look_set_suffix = look_set_suffix.union(x.properties().look_set_suffix())
-    look_set_suffix_any = look_set_suffix_any.union(
-      x.properties().look_set_suffix_any(),
-    )
-    if (match x.properties().maximum_len() {
-        Some(x) => x > 0
-        None => true
-      }) {
+  for i in concat.length()>..0 {
+    let p = concat[i].properties()
+    look_set_suffix = look_set_suffix.union(p.look_set_suffix())
+    look_set_suffix_any = look_set_suffix_any.union(p.look_set_suffix_any())
+    if p.maximum_len() != Some(0) {
       break
     }
   }
@@ -1980,16 +1967,9 @@ fn class_bytes(hirs : Array[Hir]) -> Class? {
 fn singleton_chars(hirs : Array[Hir]) -> Array[Int32]? {
   let singletons = []
   for hir in hirs {
-    let literal = match hir.kind() {
-      Literal(Literal(bytes)) => bytes
-      _ => return None
-    }
-    let ch = match utf8_decode(literal[:]) {
-      None => return None
-      Some(Err(_)) => return None
-      Some(Ok(ch)) => ch
-    }
-    if literal.length() != len_utf8(ch) {
+    guard hir.kind() is Literal(Literal(bytes)) &&
+      utf8_decode(bytes[:]) is Some(Ok(ch)) &&
+      bytes.length() == len_utf8(ch) else {
       return None
     }
     singletons.push(ch)
@@ -2004,14 +1984,10 @@ fn singleton_chars(hirs : Array[Hir]) -> Array[Int32]? {
 fn singleton_bytes(hirs : Array[Hir]) -> Array[Byte]? {
   let singletons = []
   for hir in hirs {
-    let literal = match hir.kind() {
-      Literal(Literal(bytes)) => bytes
-      _ => return None
-    }
-    if literal.length() != 1 {
+    guard hir.kind() is Literal(Literal(bytes)) && bytes.length() == 1 else {
       return None
     }
-    singletons.push(literal[0])
+    singletons.push(bytes[0])
   }
   Some(singletons)
 }
