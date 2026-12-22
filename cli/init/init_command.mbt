@@ -186,9 +186,7 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
   match choice {
     "name" =>
       opts.name = input("Parser name", validate=input => {
-        if input.all(c => {
-            c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'
-          }) {
+        if input =~ re"^[a-z0-9_]*$" {
           None
         } else {
           Some(
@@ -201,9 +199,7 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
         "CamelCase name",
         default=to_upper_camel_case(opts.name),
         validate=input => {
-          if input.all(c => {
-              c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_'
-            }) {
+          if input =~ re"^[A-Za-z0-9_]*$" {
             None
           } else {
             Some("The name must contain only letters, digits, and underscores")

@@ -13,6 +13,11 @@ fn warn(message : String) -> Unit {
 }
 
 ///|
+/// `\s*` in Rust's regex syntax: Unicode `White_Space` characters
+/// (`[[:space:]]` is ASCII only).
+const WS = re"[\t-\r \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]*"
+
+///|
 /// Whether a UTF-16 code unit is a Unicode `White_Space` character (they are
 /// all in the BMP, so surrogates never are).
 fn is_ws_unit(unit : UInt16) -> Bool {

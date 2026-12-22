@@ -286,22 +286,10 @@ pub async fn parse_tests(path : String) -> TestEntry {
 pub fn strip_sexp_fields(sexp : String) -> String {
   let result = StringBuilder()
   let mut remaining = sexp[:]
-  while remaining.find(": (") is Some(pos) {
-    // Walk backwards from the `:` to find the field name and preceding space.
-    if remaining[:pos].rev_find(" ") is Some(space_pos) {
-      let word = remaining[space_pos + 1:pos]
-      if !word.is_empty() &&
-        word.all(b => b.is_ascii_alphabetic() || b.is_ascii_digit() || b == '_') {
-        // Emit everything up to and including the space, then `(`
-        result.write_view(remaining[:space_pos + 1])
-        result.write_char('(')
-        remaining = remaining[pos + 3:]
-        continue
-      }
-    }
-    // Not a field pattern — emit through `: (` and keep going
-    result.write_view(remaining[:pos + 3])
-    remaining = remaining[pos + 3:]
+  while remaining =~ (re" [0-9A-Za-z_]+: \(", before~, after~) {
+    result.write_view(before)
+    result.write_string(" (")
+    remaining = after
   }
   result.write_view(remaining)
   result.to_string()
@@ -313,71 +301,27 @@ pub fn strip_sexp_fields(sexp : String) -> String {
 /// Matches the pattern: `\s* [ \s* digits \s* , \s* digits \s* ] \s*`
 pub fn strip_points(sexp : String) -> String {
   let result = StringBuilder()
-  let mut skip_until = 0
-  for i = 0; i < sexp.length(); i = i + 1 {
-    if i < skip_until {
-      continue
-    }
-    if try_match_point(sexp[i:]) is Some(point_len) {
-      skip_until = i + point_len
-    } else {
-      result.write_char(Int32::unsafe_to_char(sexp[i].to_int()))
-    }
+  let mut remaining = sexp[:]
+  while remaining =~ (
+          WS +
+          re"\[" +
+          WS +
+          re"[0-9]+" +
+          WS +
+          re"," +
+          WS +
+          re"[0-9]+" +
+          WS +
+          re"\]" +
+          WS,
+          before~,
+          after~,
+        ) {
+    result.write_view(before)
+    remaining = after
   }
+  result.write_view(remaining)
   result.to_string()
-}
-
-///|
-/// Try to match `\s*[\s*\d+\s*,\s*\d+\s*]\s*` from the start of `text`.
-/// Returns the length of the match, or `None` if no match.
-fn try_match_point(text : StringView) -> Int32? {
-  let mut j = count_whitespace(text)
-  guard expect_char(text[j:], '[') is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_digits(text[j:]) is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_char(text[j:], ',') is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_digits(text[j:]) is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_char(text[j:], ']') is Some(n) else { return None }
-  j += n
-  Some(j + count_whitespace(text[j:]))
-}
-
-///|
-fn count_whitespace(text : StringView) -> Int32 {
-  let mut i = 0
-  while i < text.length() && is_ws_unit(text[i]) {
-    i += 1
-  }
-  i
-}
-
-///|
-fn expect_char(text : StringView, expected : Char) -> Int32? {
-  if text.length() > 0 && text[0].to_int() == expected.to_int() {
-    Some(1)
-  } else {
-    None
-  }
-}
-
-///|
-fn expect_digits(text : StringView) -> Int32? {
-  let mut i = 0
-  while i < text.length() && text[i] >= '0' && text[i] <= '9' {
-    i += 1
-  }
-  if i == 0 {
-    None
-  } else {
-    Some(i)
-  }
 }
 
 ///|

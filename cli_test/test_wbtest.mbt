@@ -597,3 +597,17 @@ test "parse_test_with_markers" {
     ]),
   )
 }
+
+///|
+test "strip_points and strip_sexp_fields" {
+  inspect(
+    strip_points("(a [0, 0] - [1, 20]\n  (b [ 3 ,4 ]) [x, 1])"),
+    content="(a-(b) [x, 1])",
+  )
+  // Characters outside the BMP before a point are kept whole.
+  inspect(strip_points("(😀 [0, 1])"), content="(😀)")
+  inspect(
+    strip_sexp_fields("(a b_1: (c) x-y: (d) : (e f: \"g\"))"),
+    content="(a (c) x-y: (d) : (e f: \"g\"))",
+  )
+}

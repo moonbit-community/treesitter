@@ -192,15 +192,7 @@ fn lexical_cmp(a : StringView, b : StringView) -> Int32 {
 
 ///|
 fn is_numeric_identifier(s : StringView) -> Bool {
-  if s.is_empty() {
-    return false
-  }
-  for c in s {
-    if !c.is_ascii_digit() {
-      return false
-    }
-  }
-  true
+  s =~ re"^[0-9]+$"
 }
 
 ///|
@@ -501,73 +493,24 @@ async fn Version::update_cmakelists_txt(
 }
 
 ///|
+/// `\s+` in Rust's regex syntax: the Unicode `White_Space` characters
+/// (`[[:space:]]` is ASCII only).
+const WHITESPACE = re"[\t-\r \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]+"
+
+///|
 /// `Regex::new(r#"(\s*VERSION\s+)"[0-9]+\.[0-9]+\.[0-9]+""#).replace(content,
 /// format!(r#"$1"{}""#, version))`: replace the leftmost-first match.
 fn replace_cmake_version(content : String, version : String) -> String {
-  let chars : Array[Char] = content.iter().collect()
-  let n = chars.length()
-  fn is_space(c : Char) -> Bool {
-    c.is_whitespace()
+  // The leading `\s*` only extends group 1, which is kept, so it is left out.
+  guard content =~ (
+    ((re"VERSION" + WHITESPACE) as key) +
+    re"\"[0-9]+\.[0-9]+\.[0-9]+\"",
+    before~,
+    after~,
+  ) else {
+    return content
   }
-
-  fn digits(i : Int32) -> Int32? {
-    let mut j = i
-    while j < n && chars[j] >= '0' && chars[j] <= '9' {
-      j += 1
-    }
-    if j > i {
-      Some(j)
-    } else {
-      None
-    }
-  }
-
-  // The end of group 1 and the end of the match, for a match whose leading
-  // `\s*` ends at `i`.
-  fn match_after_spaces(i : Int32) -> (Int32, Int32)? {
-    let mut i = i
-    let keyword = "VERSION"
-    for k in 0..<keyword.length() {
-      if i + k >= n || chars[i + k].to_int() != keyword[k].to_int() {
-        return None
-      }
-    }
-    i += keyword.length()
-    let ws_start = i
-    while i < n && is_space(chars[i]) {
-      i += 1
-    }
-    if i == ws_start {
-      return None
-    }
-    let group_end = i
-    guard i < n && chars[i] == '"' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '.' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '.' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '"' else { return None }
-    Some((group_end, i + 1))
-  }
-
-  // Leftmost-first: a match starting anywhere in a run of whitespace (or at
-  // the character after it) depends only on what follows the run, so each
-  // run is scanned once and the search stays linear.
-  let mut start = 0
-  while start <= n {
-    let mut i = start
-    while i < n && is_space(chars[i]) {
-      i += 1
-    }
-    if match_after_spaces(i) is Some((group_end, end)) {
-      return String::from_array(chars[:group_end]) +
-        "\"\{version}\"" +
-        String::from_array(chars[end:])
-    }
-    start = i + 1
-  }
-  content
+  "\{before}\{key}\"\{version}\"\{after}"
 }
 
 ///|
