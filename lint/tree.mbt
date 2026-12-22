@@ -1,0 +1,415 @@
+// The normalized syntax tree patterns are matched against. It is an array of
+// nodes in preorder, so that walking a subtree, comparing two of them and
+// testing for containment need no recursion: the depth of the source never
+// matters.
+
+///|
+priv struct SyntaxNode {
+  /// The kind, after `Language::kind_classes`. Tokens have their text.
+  kind : String
+  /// The kind of the outermost node this one was reduced from, which tells
+  /// `open_in` used as an expression from `open_in` being defined.
+  outer_kind : String
+  /// Only known where `Language::optional_children` may name it.
+  field : String
+  /// The canonical text of a leaf.
+  text : String?
+  named : Bool
+  /// An `ERROR` or missing node: matches nothing.
+  error : Bool
+  /// Has such a node as a child.
+  broken : Bool
+  start : Int32
+  end : Int32
+  /// The range with the parentheses around the node.
+  outer_start : Int32
+  outer_end : Int32
+  /// The content of a string literal.
+  content : (Int32, Int32)?
+  children : Array[Int32]
+  /// The last node of the subtree.
+  mut last : Int32
+  mut hash : Int32
+}
+
+///|
+/// The syntax tree of a file or pattern, in the form patterns are matched on.
+pub struct SyntaxTree {
+  source : Source
+  priv nodes : Array[SyntaxNode]
+  priv by_outer_kind : Map[String, Array[Int32]]
+  priv texts : Map[String, Unit]
+  /// The byte ranges that could not be parsed.
+  errors : Array[(Int32, Int32)]
+}
+
+///|
+/// A node of the tree-sitter tree.
+priv struct RawNode {
+  kind : String
+  field : String
+  named : Bool
+  extra : Bool
+  error : Bool
+  missing : Bool
+  start : Int32
+  end : Int32
+  children : Array[Int32]
+}
+
+///|
+/// Copy a tree-sitter tree, without recursion.
+fn raw_nodes(language : Language, tree : @treesitter.Tree) -> Array[RawNode] {
+  let raw : Array[RawNode] = []
+  let ancestors : Array[Int32] = []
+  let cursor = tree.walk()
+  while true {
+    let node = cursor.node()
+    let index = raw.length()
+    let kind = node.kind()
+    // Asking for the field takes time in proportion to the number of hidden
+    // ancestors, which is large in long lists: do it only where it matters.
+    let mut field = ""
+    if ancestors.last() is Some(parent) {
+      raw[parent].children.push(index)
+      if language.optional_children.contains(raw[parent].kind) {
+        field = cursor.field_name().unwrap_or("")
+      }
+    }
+    raw.push({
+      kind: language.renamed_kinds.get_or_default(kind, kind),
+      field,
+      named: node.is_named(),
+      extra: node.is_extra(),
+      error: node.is_error(),
+      missing: node.is_missing(),
+      start: node.start_byte(),
+      end: node.end_byte(),
+      children: [],
+    })
+    if cursor.goto_first_child() {
+      ancestors.push(index)
+      continue
+    }
+    while !cursor.goto_next_sibling() {
+      if !cursor.goto_parent() {
+        return raw
+      }
+      ignore(ancestors.pop())
+    }
+  }
+  raw
+}
+
+///|
+/// The part of `start..end` that is not white space.
+fn trimmed_range(bytes : Bytes, start : Int32, end : Int32) -> (Int32, Int32)? {
+  fn is_space(byte : Byte) {
+    byte is (b' ' | b'\t' | b'\r' | b'\n' | b'\x0c')
+  }
+
+  let mut start = start
+  let mut end = end
+  while start < end && is_space(bytes[start]) {
+    start += 1
+  }
+  while end > start && is_space(bytes[end - 1]) {
+    end -= 1
+  }
+  if start < end {
+    Some((start, end))
+  } else {
+    None
+  }
+}
+
+///|
+/// Something still to be added to the normalized tree.
+priv struct Pending {
+  /// The index of the raw node, or -1 for text no raw node covers.
+  raw : Int32
+  parent : Int32
+  start : Int32
+  end : Int32
+}
+
+///|
+/// Parse `bytes` and normalize its tree. `None` when the parser gives up.
+pub fn SyntaxTree::parse(
+  language : Language,
+  grammar : @treesitter.Language,
+  bytes : Bytes,
+) -> SyntaxTree? {
+  let parser = @treesitter.Parser::new()
+  parser.set_language(grammar) catch {
+    _ => return None
+  }
+  guard parser.parse(bytes) is Some(tree) else { return None }
+  Some(
+    SyntaxTree::normalize(
+      language,
+      raw_nodes(language, tree),
+      Source::new(bytes),
+    ),
+  )
+}
+
+///|
+fn SyntaxTree::normalize(
+  language : Language,
+  raw : Array[RawNode],
+  source : Source,
+) -> SyntaxTree {
+  let bytes = source.bytes
+  let nodes : Array[SyntaxNode] = []
+  let errors = []
+  for node in raw {
+    if node.error || node.missing {
+      // Nested error nodes add nothing to the outermost one.
+      if !(errors.last() is Some((_, end)) &&
+        node.end <= end &&
+        node.start < end) {
+        errors.push((node.start, node.end))
+      }
+    }
+  }
+  fn is_separator(node : RawNode) {
+    !node.named && !node.missing && language.separators.contains(node.kind)
+  }
+
+  let pending : Array[Pending] = [
+    { raw: 0, parent: -1, start: 0, end: bytes.length(), },
+  ]
+  while pending.pop() is Some(item) {
+    let index = nodes.length()
+    if item.parent >= 0 {
+      nodes[item.parent].children.push(index)
+    }
+    if item.raw < 0 {
+      nodes.push({
+        kind: "#text",
+        outer_kind: "#text",
+        field: "",
+        text: Some(source.text(item.start, item.end)),
+        named: false,
+        error: false,
+        broken: false,
+        start: item.start,
+        end: item.end,
+        outer_start: item.start,
+        outer_end: item.end,
+        content: None,
+        children: [],
+        last: index,
+        hash: 0,
+      })
+      continue
+    }
+    let mut node = raw[item.raw]
+    let field = node.field
+    let mut outer_kind = ""
+    let mut outer_range = None
+    let mut children = []
+    let mut content = None
+    // Go down through the nodes that only wrap another one.
+    while true {
+      content = if node.error || node.missing || !node.named {
+        None
+      } else {
+        (language.string_content)(node.kind, bytes[node.start:node.end])
+      }
+      if content is Some(_) || language.atoms.contains(node.kind) {
+        children = []
+        break
+      }
+      children = node.children.filter(i => {
+        !raw[i].extra && !is_separator(raw[i])
+      })
+      if node.error || node.missing {
+        break
+      }
+      let only = if children.length() == 1 {
+        Some(raw[children[0]])
+      } else {
+        None
+      }
+      if only is Some(child) &&
+        child.named &&
+        !child.error &&
+        !child.missing &&
+        language.wrappers.contains(node.kind) {
+        node = child
+        continue
+      }
+      if language.parentheses.contains(node.kind) && children.length() == 3 {
+        let first = raw[children[0]]
+        let inner = raw[children[1]]
+        let last = raw[children[2]]
+        if !first.named &&
+          !last.named &&
+          !last.missing &&
+          inner.named &&
+          !inner.error {
+          if outer_range is None {
+            outer_range = Some((node.start, node.end))
+          }
+          outer_kind = ""
+          node = inner
+          continue
+        }
+      }
+      if only is Some(child) &&
+        child.named &&
+        !child.error &&
+        !child.missing &&
+        child.start == node.start &&
+        child.end == node.end {
+        if outer_kind == "" {
+          outer_kind = node.kind
+        }
+        node = child
+        continue
+      }
+      break
+    }
+    if outer_kind == "" {
+      outer_kind = node.kind
+    }
+    let failed = node.error || node.missing
+    // Comments and directives after the code are not part of it.
+    let mut end = node.end
+    for i in node.children.length()>..0 {
+      let child = raw[node.children[i]]
+      if !child.extra {
+        end = if child.end < end { child.end } else { end }
+        break
+      }
+    }
+    let leaf = children.is_empty() ||
+      (
+        node.named &&
+        !failed &&
+        children.length() == 1 &&
+        children.iter().all(i => !raw[i].named && !raw[i].missing)
+      )
+    let text = if failed {
+      None
+    } else if content is Some((start, end)) {
+      Some(source.text(node.start + start, node.start + end))
+    } else if !node.named {
+      Some(node.kind)
+    } else if leaf {
+      let text = if children.is_empty() {
+        source.text(node.start, node.end)
+      } else {
+        // Tokens only: the space and comments between them do not count.
+        children.map(i => raw[i].kind).join(" ")
+      }
+      Some((language.canonical_text)(node.kind, text))
+    } else {
+      None
+    }
+    let (outer_start, outer_end) = outer_range.unwrap_or((node.start, end))
+    nodes.push({
+      kind: language.kind_classes.get_or_default(node.kind, node.kind),
+      outer_kind,
+      field,
+      text,
+      named: node.named,
+      error: failed,
+      broken: children.iter().any(i => raw[i].error || raw[i].missing),
+      start: node.start,
+      end,
+      outer_start,
+      outer_end,
+      content: content.map(c => (node.start + c.0, node.start + c.1)),
+      children: [],
+      last: index,
+      hash: 0,
+    })
+    if leaf && !failed {
+      continue
+    }
+    // The children in order, with the text that none of them covers.
+    let next : Array[Pending] = []
+    let mut position = node.start
+    for i in node.children {
+      let child = raw[i]
+      if !failed &&
+        child.start > position &&
+        trimmed_range(bytes, position, child.start) is Some((start, end)) {
+        next.push({ raw: -1, parent: index, start, end, })
+      }
+      if child.end > position {
+        position = child.end
+      }
+      if !child.extra && !is_separator(child) {
+        next.push({ raw: i, parent: index, start: 0, end: 0, })
+      }
+    }
+    if !failed &&
+      node.end > position &&
+      trimmed_range(bytes, position, node.end) is Some((start, end)) {
+      next.push({ raw: -1, parent: index, start, end, })
+    }
+    // The stack gives back the last one first.
+    for i in next.length()>..0 {
+      pending.push(next[i])
+    }
+  }
+  let by_outer_kind : Map[String, Array[Int32]] = Map([])
+  let texts : Map[String, Unit] = Map([])
+  for i, node in nodes {
+    match by_outer_kind.get(node.outer_kind) {
+      Some(indices) => indices.push(i)
+      None => by_outer_kind[node.outer_kind] = [i]
+    }
+    if node.text is Some(text) {
+      texts[text] = ()
+    }
+  }
+  for i in nodes.length()>..0 {
+    let node = nodes[i]
+    let mut hash = node.kind.hash() * 31 + node.text.hash()
+    for child in node.children {
+      hash = hash * 1000003 + nodes[child].hash
+    }
+    node.hash = hash
+    if node.children.last() is Some(child) {
+      node.last = nodes[child].last
+    }
+  }
+  { source, nodes, by_outer_kind, texts, errors, }
+}
+
+///|
+/// Whether two subtrees are the same code, ignoring layout, comments and
+/// parentheses. `step` is called for every node compared.
+fn[E : Error] SyntaxTree::same_code(
+  self : SyntaxTree,
+  a : Int32,
+  b : Int32,
+  step : () -> Unit raise E,
+) -> Bool raise E {
+  if a == b {
+    return true
+  }
+  let nodes = self.nodes
+  if nodes[a].hash != nodes[b].hash || nodes[a].last - a != nodes[b].last - b {
+    return false
+  }
+  for i in 0..<=(nodes[a].last - a) {
+    step()
+    let x = nodes[a + i]
+    let y = nodes[b + i]
+    // In preorder, the kinds and numbers of children determine the tree.
+    if x.error ||
+      y.error ||
+      x.kind != y.kind ||
+      x.text != y.text ||
+      x.children.length() != y.children.length() {
+      return false
+    }
+  }
+  true
+}

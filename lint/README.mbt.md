@@ -1,0 +1,200 @@
+# treesitter-lint
+
+A linter that finds code by its syntax, with rules in the format of
+[Semgrep](https://semgrep.dev). It runs on the MoonBit port of
+[Tree-sitter](https://github.com/moonbit-community/treesitter). OCaml (`.ml`
+and `.mli`) is the only language so far.
+
+It is syntactic only: there is no type checking, no typed metavariables, no
+name resolution, no taint tracking and no constant propagation.
+
+## Command line
+
+```sh
+moon build --target native --release lint/cmd/treesitter-lint
+```
+
+```sh
+treesitter-lint scan --config rules/ src/          # rule files, or directories of them
+treesitter-lint scan -l ocaml -e 'List.length $X = 0' src/
+treesitter-lint scan --config rules/ --json src/
+treesitter-lint scan --config rules/ --autofix src/
+treesitter-lint test rules/                        # rules against annotated files
+```
+
+| Status | `scan` | `test` |
+| --- | --- | --- |
+| 0 | no findings | every rule passed, or has no test |
+| 1 | findings | a rule failed |
+| 2 | the result is incomplete: bad command line, invalid rule, unreadable file, or a rule that took too many steps | invalid rule or unreadable file |
+
+A file with syntax errors is checked except around the errors, with a warning;
+`--strict` turns this into status 2. In directories, only files of known
+languages are checked, and hidden directories, `_build`, `_opam` and
+`node_modules` are left out. Files over `--max-target-bytes` (1,000,000) are
+skipped and listed.
+
+`--autofix` applies fixes that do not overlap; run it again for nested ones.
+Code next to a syntax error is never rewritten.
+
+The JSON has the layout of Semgrep's: `results` (with `check_id`, `path`,
+`start`, `end` and `extra`), `errors` and `paths`, plus `skipped_rules`, the
+ids of rules for other languages. Code longer than 2,000 bytes is cut in
+`extra.lines` and `abstract_content`; the offsets are always complete. Lines
+and columns count from 1, columns in Unicode code points; `offset` is in bytes.
+
+## Rules
+
+```yaml
+rules:
+  - id: append-singleton
+    message: Use `::` instead of `@` with one element
+    severity: INFO
+    languages: [ocaml]
+    pattern: "[$X] @ $L"
+    fix: "$X :: $L"
+```
+
+`id`, `message`, `severity`, `languages` and one of `pattern`, `patterns` and
+`pattern-either` are required; `fix`, `metadata` and `mode: search` are
+optional.
+
+| Operator | Meaning |
+| --- | --- |
+| `pattern` | code that matches the pattern |
+| `pattern-either` | one of several operators |
+| `patterns` | all of several operators, with equal metavariables; the smaller range is kept |
+| `pattern-inside` | under `patterns` or `pattern-either`: the code is inside a match |
+| `pattern-not` | under `patterns`: removes code that also matches this |
+| `pattern-not-inside` | under `patterns`: removes code inside a match |
+| `metavariable-regex` | under `patterns`: the code of a metavariable matches, from its start |
+
+Any other key is an error with its line and column, and so are invalid
+patterns and regular expressions: a rule is never run without one of its
+conditions. The other rules of the file still run. Rules for other languages
+only are not looked into. In particular `pattern-regex`,
+`pattern-not-regex`, `focus-metavariable`, `metavariable-pattern`,
+`metavariable-comparison`, `metavariable-type`, `options`, `paths`,
+`fix-regex` and `mode: taint` are not supported.
+
+A ` nosemgrep` (or ` nosem`) comment on the line where the code starts, or alone
+on the line before, suppresses findings. `nosemgrep: id-1, id-2` does so for
+these rules only.
+
+## Patterns
+
+A pattern is code. Layout, comments and parentheses do not matter, and
+
+| Pattern | Matches |
+| --- | --- |
+| `$X` | an expression, pattern, type, name, ...; the same code everywhere in the rule |
+| `$_` | the same, without having to be equal |
+| `$X.f` | the field of a record, or a member of the module `$X` |
+| `...` | any number of arguments, elements, statements, ... |
+| `$...ARGS` | the same, recorded |
+| `"..."` | any string |
+| `"=~/regex/"` | a string whose content matches, anywhere in it; flags `i` and `m` |
+| `"$X"` | a string, recording its content |
+
+### Arguments
+
+| Pattern | Matches | Does not match |
+| --- | --- | --- |
+| `f $X` | `f a`, `f ?opt a` | `f a b`, `f ~l:1 a`, `f` |
+| `f ... $X` | `f a`, `f a b`, `f ~l:1 a` | |
+| `f ~l:$V $X` | `f ~l:1 a`, `f a ~l:1` | `f a` |
+
+The positional arguments have to be as many as in the pattern: neither partial
+application nor extra arguments match, unless the pattern has `...`. Labelled
+arguments match by name in any order. One that is missing from the pattern
+prevents a match, but an optional one (`?opt`) does not. `$X` never stands for a
+labelled argument. `a |> f` and `f @@ a` are not `f a`. `C $X` does not match
+`C (a, b)`, which has two arguments.
+
+### What a pattern can leave out
+
+- `if a then b` matches with an `else` too.
+- The cases of `match`, `try` and `function` match in any order, and there can
+  be more of them.
+- `let x = e` matches `let rec`, and with a type annotation or attributes.
+- Numbers are compared by value (`0x10` is `16`), but not across types (`16L`).
+- `a; b` matches anywhere in a longer sequence.
+- `let $X = $E in`, `if $C`, `try $E` and `| $P -> $E` are accepted although
+  they are not complete.
+
+### Limits
+
+Matching `...` can take many steps. A rule that takes more than `--max-steps`
+(20,000,000) on a file is abandoned there and reported as an error. A
+pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
+
+## Differences from Semgrep
+
+- `open M`, module aliases and `M.(...)` are not resolved: `open Printf` hides
+  `sprintf` from the pattern `Printf.sprintf`.
+- Names being defined do not match: the pattern `open_in` does not match
+  `let open_in = ...`.
+- Constants and constructors also match in patterns of the code (`| [] ->`).
+- `let x = e in x` is found where Semgrep does not see it. As in
+  Semgrep, `rec` is ignored, so this includes `let rec f ... in f`.
+- After a nested `let ... in`, what follows belongs to its body: `a; ...; b` does
+  not match across it.
+- Function parameters match as they are written: `~x` is not `~(x : int)`.
+- Code in optional parameter defaults, `else begin ... end` and some other
+  places is searched, where Semgrep 1.136 misses it.
+- Columns are in code points, and a rule over its budget gives status 2.
+
+## Testing rules
+
+`treesitter-lint test` checks each `rules.yaml` against the `rules.ml` or
+`rules.mli` next to it. `ruleid: some-rule` in a comment says that the rule reports the next
+line, and `ok: some-rule` that it does not; what is reported without annotation is
+a failure. `todoruleid` and `todook` mark known mistakes of a rule, which do
+not count.
+
+`sh tools/lint/semgrep_rules.sh` runs the OCaml rules of
+[semgrep-rules](https://github.com/semgrep/semgrep-rules) against their own
+tests. Their licence does not allow a copy in this repository, so the
+script fetches them.
+
+## Library
+
+```mbt check
+///|
+test {
+  let file = @rules.load(
+    (
+      #|rules:
+      #|  - id: empty-list
+      #|    message: Compare `$L` with `[]`
+      #|    severity: WARNING
+      #|    languages: [ocaml]
+      #|    pattern: List.length $L = 0
+      #|    fix: $L = []
+    ),
+    [@ocaml.ocaml],
+  )
+  assert_true(file.errors.is_empty())
+  guard @ocaml.ocaml.grammar_for_path("a.ml") is Some(grammar) else {
+    fail("no grammar")
+  }
+  let code = b"let empty l = List.length l = 0\n"
+  guard @lint.SyntaxTree::parse(@ocaml.ocaml, grammar, code) is Some(tree) else {
+    fail("not parsed")
+  }
+  let report = @lint.check_file(tree, file.rules)
+  inspect(report.findings[0].message, content="Compare `l` with `[]`")
+  let (fixed, _) = @lint.apply_fixes(tree.source, report.findings)
+  assert_eq(fixed, b"let empty l = l = []\n")
+}
+```
+
+The packages are `treesitter-lint` (the engine, which knows no language),
+`treesitter-lint/ocaml`, `treesitter-lint/rules` (the YAML files) and
+`treesitter-lint/cli`. Only the last one needs the native backend. A language is
+a value of `@lint.Language`: its grammars, and which nodes are calls, sequences,
+strings and so on.
+
+## License
+
+MIT

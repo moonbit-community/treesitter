@@ -1,0 +1,754 @@
+// Compiling the text of a pattern. Metavariables and ellipses are replaced by
+// identifiers, the result is parsed with the grammar of the language, and the
+// identifiers are recognized again in the tree.
+
+///|
+/// Why a pattern is invalid. The offset is in UTF-16 units of its text.
+pub(all) suberror PatternError {
+  PatternError(message~ : String, offset~ : Int32)
+}
+
+///|
+/// The most nodes a pattern can have. The matcher recurses on patterns (and
+/// only on them), so this also bounds its stack.
+let max_pattern_nodes = 1000
+
+///|
+/// The most metavariables of one pattern that can be read both as a module and
+/// as a value; every one doubles the number of trees to try.
+let max_ambiguous_metavariables = 4
+
+///|
+/// The prefix of the names standing for metavariables.
+let placeholder_prefix = "zzlint_"
+
+///|
+priv enum PatternNode {
+  /// `$X`: one node. `$_` is not recorded.
+  Metavariable(String)
+  /// `'$X`: one node of this kind, here a type variable.
+  KindMetavariable(String, String)
+  /// `$...X`: any number of siblings.
+  EllipsisMetavariable(String)
+  /// `...`: any number of siblings.
+  Ellipsis
+  /// `"..."`: any string literal.
+  AnyString
+  /// `"=~/regex/"`: a string literal whose content matches.
+  StringRegex(@regex.Regex)
+  /// `"$X"`: a string literal, recording its content.
+  StringMetavariable(String)
+  Tree(PatternTree)
+}
+
+///|
+fn PatternNode::is_ellipsis(self : PatternNode) -> Bool {
+  self is (Ellipsis | EllipsisMetavariable(_))
+}
+
+///|
+priv struct PatternTree {
+  kind : String
+  outer_kind : String
+  text : String?
+  children : Array[PatternNode]
+  /// The optional children this pattern does not have, to be ignored in code.
+  ignored : Array[String]
+  /// `...` stands for one node at least.
+  nonempty_ellipsis : Bool
+  /// The children that match in any order.
+  unordered : Array[PatternNode]
+  unordered_kind : String?
+  arguments : PatternArguments?
+  is_constructor : Bool
+}
+
+///|
+/// The arguments of a call, when labelled ones are matched by name.
+priv struct PatternArguments {
+  positional : Array[PatternNode]
+  labeled : Array[LabeledPattern]
+  has_ellipsis : Bool
+}
+
+///|
+priv struct LabeledPattern {
+  label : PatternNode
+  value : PatternNode?
+}
+
+///|
+priv enum PatternRoot {
+  One(PatternNode)
+  /// Consecutive children of a sequence.
+  Window(Array[PatternNode])
+}
+
+///|
+/// A compiled pattern.
+pub struct Pattern {
+  text : String
+  /// The named metavariables it can bind, with their `$`.
+  metavariables : Array[String]
+  /// Usually one; more when a metavariable has several readings.
+  priv roots : Array[PatternRoot]
+  /// For each root, texts without which a file cannot match.
+  priv required : Array[Array[String]]
+}
+
+///|
+priv enum Placeholder {
+  Name(String)
+  EllipsisName(String)
+  Dots
+  Str(PatternNode)
+}
+
+///|
+/// A piece of pattern text: either copied or replaced by a placeholder.
+priv enum Piece {
+  Copied(String)
+  Placeholder(index~ : Int32, readings~ : Readings)
+  Text(index~ : Int32)
+}
+
+///|
+#derive(Eq)
+priv enum Readings {
+  Lower
+  Upper
+  /// Followed by `.` and a name: a module or a value.
+  Either
+}
+
+///|
+priv struct Lexed {
+  pieces : Array[Piece]
+  placeholders : Array[Placeholder]
+}
+
+///|
+fn is_upper(c : UInt16) -> Bool {
+  c is ('A'..<='Z' | '_')
+}
+
+///|
+fn is_word(c : UInt16) -> Bool {
+  c is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_')
+}
+
+///|
+/// The end of the metavariable name (`[A-Z_][A-Z_0-9]*`) starting at `start`;
+/// `start` itself when there is none.
+fn metavariable_end(text : String, start : Int32) -> Int32 {
+  if start >= text.length() || !is_upper(text[start]) {
+    return start
+  }
+  let mut end = start + 1
+  while end < text.length() &&
+        (is_upper(text[end]) || text[end] is ('0'..<='9')) {
+    end += 1
+  }
+  end
+}
+
+///|
+/// The matcher for the content of a string literal in a pattern, if it is one
+/// of the special ones.
+fn string_pattern(
+  content : String,
+  offset : Int32,
+) -> PatternNode? raise PatternError {
+  if content == "..." {
+    return Some(AnyString)
+  }
+  if content is ['$', ..] && metavariable_end(content, 1) == content.length() {
+    return Some(StringMetavariable(content))
+  }
+  if content.has_prefix("=~/") && content[3:].rev_find("/") is Some(slash) {
+    let flags = content[3 + slash + 1:].to_owned()
+    let source = content[3:3 + slash].to_owned()
+    let prefix = match flags {
+      "" => ""
+      "i" => "(?i)"
+      "m" => "(?m)"
+      _ =>
+        raise PatternError(
+          message="unsupported flags `\{flags}` of the regular expression: only `i` and `m` are known",
+          offset~,
+        )
+    }
+    let regex = compile_regex(prefix + source) catch {
+      InvalidRegex(message) => raise PatternError(message~, offset~)
+    }
+    return Some(StringRegex(regex))
+  }
+  None
+}
+
+///|
+priv suberror InvalidRegex {
+  InvalidRegex(String)
+}
+
+///|
+/// Compile a regular expression of a rule. `\/`, which PCRE accepts, is `/`.
+fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
+  let text = StringBuilder()
+  let mut escaped = false
+  for c in source {
+    if escaped {
+      if c != '/' {
+        text.write_char('\\')
+      }
+      text.write_char(c)
+      escaped = false
+    } else if c == '\\' {
+      escaped = true
+    } else {
+      text.write_char(c)
+    }
+  }
+  if escaped {
+    text.write_char('\\')
+  }
+  @regex.Regex::new(text.to_string()) catch {
+    Syntax(message) =>
+      raise InvalidRegex(
+        "invalid or unsupported regular expression `\{source}`: \{message}",
+      )
+    CompiledTooBig(_) =>
+      raise InvalidRegex("the regular expression `\{source}` is too large")
+  }
+}
+
+///|
+/// Find the metavariables and ellipses of a pattern.
+fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
+  let pieces : Array[Piece] = []
+  let placeholders : Array[Placeholder] = []
+  let indices : Map[String, Int32] = Map([])
+  let mut copied = 0
+  let mut previous_word = ""
+  let mut i = 0
+  fn copy(end : Int32) {
+    if end > copied {
+      pieces.push(Copied(text.clamped_view(start=copied, end~).to_owned()))
+    }
+  }
+
+  fn placeholder(key : String, value : Placeholder) -> Int32 {
+    match indices.get(key) {
+      Some(index) => index
+      None => {
+        let index = placeholders.length()
+        placeholders.push(value)
+        indices[key] = index
+        index
+      }
+    }
+  }
+
+  if text.contains(placeholder_prefix) {
+    raise PatternError(
+      message="names containing `\{placeholder_prefix}` are reserved",
+      offset=0,
+    )
+  }
+  while i < text.length() {
+    match (language.literal_at)(text, i) {
+      Some(Opaque(end)) =>
+        if end > i {
+          let word = text.clamped_view(start=i, end~).to_owned()
+          if is_word(text[i]) {
+            previous_word = word
+          }
+          i = end
+          continue
+        }
+      Some(StringLiteral(end~, content_start~, content_end~, simple~)) => {
+        let content = text
+          .clamped_view(start=content_start, end=content_end)
+          .to_owned()
+        if simple && string_pattern(content, i) is Some(node) {
+          copy(i)
+          pieces.push(Text(index=placeholder("\"" + content, Str(node))))
+          copied = end
+        }
+        previous_word = ""
+        i = end
+        continue
+      }
+      None => ()
+    }
+    let c = text[i]
+    if c == '.' && text.clamped_view(start=i, end=i + 3) == "..." {
+      if i > 0 && text[i - 1] == '<' {
+        raise PatternError(
+          message="the deep expression operator `<... ...>` is not supported",
+          offset=i - 1,
+        )
+      }
+      copy(i)
+      pieces.push(Placeholder(index=placeholder("...", Dots), readings=Lower))
+      i += 3
+      copied = i
+      previous_word = ""
+      continue
+    }
+    if c == '$' && i + 1 < text.length() {
+      let ellipsis = text.clamped_view(start=i + 1, end=i + 4) == "..."
+      let start = if ellipsis { i + 4 } else { i + 1 }
+      let end = metavariable_end(text, start)
+      if end > start && !(end < text.length() && is_word(text[end])) {
+        let name = text.clamped_view(start=i, end~).to_owned()
+        let dotted = end + 1 < text.length() &&
+          text[end] == '.' &&
+          (is_word(text[end + 1]) || text[end + 1] == '$')
+        let readings = if ellipsis {
+          Lower
+        } else if (name.has_suffix("_") && name.length() > 2) ||
+          language.capitalized_after.contains(previous_word) {
+          Upper
+        } else if dotted {
+          Either
+        } else {
+          Lower
+        }
+        copy(i)
+        pieces.push(
+          Placeholder(
+            index=placeholder(
+              name,
+              if ellipsis {
+                EllipsisName(name)
+              } else {
+                Name(name)
+              },
+            ),
+            readings~,
+          ),
+        )
+        i = end
+        copied = i
+        previous_word = ""
+        continue
+      }
+      if ellipsis ||
+        (is_word(text[i + 1]) && !(i > 0 && is_operator(text[i - 1]))) {
+        raise PatternError(
+          message="invalid metavariable: the name must match [A-Z_][A-Z_0-9]*",
+          offset=i,
+        )
+      }
+    }
+    if !(c is (' ' | '\t' | '\r' | '\n')) {
+      previous_word = ""
+    }
+    i += 1
+  }
+  copy(text.length())
+  { pieces, placeholders, }
+}
+
+///|
+fn is_operator(c : UInt16) -> Bool {
+  c
+  is ('$'
+  | '&'
+  | '*'
+  | '+'
+  | '-'
+  | '/'
+  | '='
+  | '>'
+  | '@'
+  | '^'
+  | '|'
+  | '%'
+  | '<'
+  | '!'
+  | '~'
+  | '?'
+  | ':'
+  | '.')
+}
+
+///|
+/// The text to parse for a pattern: bit `n` of `upper` makes the `n`th
+/// ambiguous metavariable a module, and `all_upper` capitalizes everything.
+fn Lexed::render(
+  self : Lexed,
+  ambiguous : Array[Int32],
+  upper : Int32,
+  all_upper : Bool,
+) -> String {
+  let text = StringBuilder()
+  for piece in self.pieces {
+    match piece {
+      Copied(s) => text.write_string(s)
+      Text(index~) => text.write_string("\"\{placeholder_prefix}\{index}_\"")
+      Placeholder(index~, readings~) => {
+        let is_name = self.placeholders[index] is Name(_)
+        let capital = is_name &&
+          (
+            all_upper ||
+            readings == Upper ||
+            (
+              readings == Either &&
+              ambiguous.search(index) is Some(bit) &&
+              ((upper >> bit) & 1) == 1
+            )
+          )
+        // A capitalized name still contains the lower-case prefix.
+        if capital {
+          text.write_string("M")
+        }
+        text.write_string("\{placeholder_prefix}\{index}_")
+      }
+    }
+  }
+  text.to_string()
+}
+
+///|
+/// What a leaf of the parsed pattern stands for, if it contains a placeholder.
+fn Lexed::placeholder_of(
+  self : Lexed,
+  text : String,
+  kind : String,
+) -> PatternNode? raise PatternError {
+  if !text.contains(placeholder_prefix) {
+    return None
+  }
+  for index, placeholder in self.placeholders {
+    let name = "\{placeholder_prefix}\{index}_"
+    if text == "'" + name && placeholder is Name(name) {
+      return Some(KindMetavariable(name, kind))
+    }
+    if text == name || text == "M" + name {
+      return Some(
+        match placeholder {
+          Name(name) => Metavariable(name)
+          EllipsisName(name) => EllipsisMetavariable(name)
+          Dots => Ellipsis
+          Str(node) => node
+        },
+      )
+    }
+  }
+  raise PatternError(
+    message="a metavariable or `...` is used inside a token",
+    offset=0,
+  )
+}
+
+///|
+/// Turn the tree of a pattern into the form the matcher uses.
+fn build_pattern(
+  language : Language,
+  lexed : Lexed,
+  tree : SyntaxTree,
+  index : Int32,
+) -> PatternNode raise PatternError {
+  let node = tree.nodes[index]
+  if node.text is Some(text) &&
+    lexed.placeholder_of(text, node.kind) is Some(special) {
+    // `(...)` is one parenthesized expression.
+    if special is Ellipsis && node.outer_start < node.start {
+      return Metavariable("$_")
+    }
+    return special
+  }
+  let children = node.children.map(i => build_pattern(language, lexed, tree, i))
+  let nodes = node.children.map(i => tree.nodes[i])
+  let ignored = language.optional_children
+    .get_or_default(node.kind, [])
+    .filter(name => {
+      !nodes.iter().any(child => child.kind == name || child.field == name)
+    })
+  let unordered_kind = language.unordered_children.get(node.kind)
+  let unordered = []
+  let ordered = []
+  for i, child in children {
+    if Some(nodes[i].kind) == unordered_kind {
+      unordered.push(child)
+    } else {
+      ordered.push(child)
+    }
+  }
+  let calls = language.calls
+  let mut arguments = None
+  if node.kind == calls.call && !children.is_empty() {
+    if children[0] is Ellipsis {
+      raise PatternError(
+        message="`...` is applied like a function here; separate it from what follows, for example with `;`",
+        offset=0,
+      )
+    }
+    let labeled = []
+    let positional = []
+    for i in 1..<children.length() {
+      if nodes[i].kind == calls.labeled_argument &&
+        children[i] is Tree(argument) &&
+        nodes[i].children.search_by(j => {
+          tree.nodes[j].kind_is(language, calls.label)
+        })
+        is Some(at) {
+        labeled.push({
+          label: argument.children[at],
+          value: if at + 1 < argument.children.length() {
+            argument.children.last()
+          } else {
+            None
+          },
+        })
+      } else {
+        positional.push(children[i])
+      }
+    }
+    // `$...ARGS` records everything it stands for, in order.
+    if !positional.iter().any(p => p is EllipsisMetavariable(_)) {
+      arguments = Some({
+        positional,
+        labeled,
+        has_ellipsis: positional.iter().any(p => p is Ellipsis),
+      })
+    }
+  }
+  Tree({
+    kind: node.kind,
+    outer_kind: node.outer_kind,
+    text: node.text,
+    children: ordered,
+    ignored,
+    nonempty_ellipsis: language.nonempty_ellipsis.contains(node.kind),
+    unordered,
+    unordered_kind,
+    arguments,
+    is_constructor: node.kind == calls.call &&
+    nodes.get(0) is Some(callee) &&
+    calls.constructors.contains(callee.outer_kind),
+  })
+}
+
+///|
+/// Whether the node was written as `kind`.
+fn SyntaxNode::kind_is(
+  self : SyntaxNode,
+  language : Language,
+  kind : String,
+) -> Bool {
+  self.kind == language.kind_classes.get_or_default(kind, kind)
+}
+
+///|
+/// Parse one reading of a pattern. `None` when it is not valid code.
+fn parse_reading(
+  language : Language,
+  lexed : Lexed,
+  text : String,
+  select : String?,
+) -> PatternRoot? raise PatternError {
+  guard SyntaxTree::parse(
+      language,
+      (language.pattern_grammar)(),
+      @utf8.encode(text),
+    )
+    is Some(tree) else {
+    return None
+  }
+  if !tree.errors.is_empty() || tree.nodes.is_empty() {
+    return None
+  }
+  if tree.nodes.length() > max_pattern_nodes {
+    raise PatternError(
+      message="the pattern is too large (more than \{max_pattern_nodes} nodes)",
+      offset=0,
+    )
+  }
+  let index = match select {
+    None => 0
+    Some(kind) =>
+      match tree.nodes.search_by(node => node.kind == kind) {
+        Some(index) => index
+        None => return None
+      }
+  }
+  let node = tree.nodes[index]
+  if node.children.is_empty() && node.text.unwrap_or("").is_empty() {
+    raise PatternError(message="the pattern is empty", offset=0)
+  }
+  match build_pattern(language, lexed, tree, index) {
+    Ellipsis | EllipsisMetavariable(_) =>
+      raise PatternError(
+        message="a pattern cannot be just an ellipsis",
+        offset=0,
+      )
+    Tree(root) if language.sequences.contains(root.kind) &&
+      node.children.iter().all(i => tree.nodes[i].named) => {
+      if root.children
+        .iter()
+        .all(child => child is (Ellipsis | EllipsisMetavariable(_))) {
+        raise PatternError(
+          message="a pattern cannot be just an ellipsis",
+          offset=0,
+        )
+      }
+      Some(Window(root.children))
+    }
+    root => Some(One(root))
+  }
+}
+
+///|
+/// The offset in the pattern of the first thing the parser rejects.
+fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
+  let text = self.render([], 0, false)
+  guard SyntaxTree::parse(
+      language,
+      (language.pattern_grammar)(),
+      @utf8.encode(text),
+    )
+    is Some(tree) else {
+    return 0
+  }
+  guard tree.errors.get(0) is Some((byte, _)) else { return 0 }
+  let mut remaining = tree.source.text(0, byte).length()
+  let mut offset = 0
+  for piece in self.pieces {
+    let (rendered, original) = match piece {
+      Copied(s) => (s.length(), s.length())
+      Text(index~) => {
+        let original = match self.placeholders[index] {
+          Str(StringMetavariable(name)) => name.length() + 2
+          _ => 5
+        }
+        ("\"\{placeholder_prefix}\{index}_\"".length(), original)
+      }
+      Placeholder(index~, ..) => {
+        let original = match self.placeholders[index] {
+          Name(name) | EllipsisName(name) => name.length()
+          _ => 3
+        }
+        ("\{placeholder_prefix}\{index}_".length(), original)
+      }
+    }
+    if remaining < rendered {
+      return offset + (if remaining < original { remaining } else { original })
+    }
+    remaining -= rendered
+    offset += original
+  }
+  offset
+}
+
+///|
+fn ends_with_word(text : String, word : String) -> Bool {
+  let text = text.trim_end()
+  let before = text.length() - word.length()
+  word.is_empty() ||
+  (text.has_suffix(word) && (before == 0 || !is_word(text[before - 1])))
+}
+
+///|
+/// Compile a pattern.
+pub fn Pattern::compile(
+  language : Language,
+  text : String,
+) -> Pattern raise PatternError {
+  let lexed = lex_pattern(language, text)
+  let ambiguous = []
+  for piece in lexed.pieces {
+    if piece is Placeholder(index~, readings=Either) &&
+      !ambiguous.contains(index) {
+      ambiguous.push(index)
+    }
+  }
+  if ambiguous.length() > max_ambiguous_metavariables {
+    raise PatternError(
+      message="more than \{max_ambiguous_metavariables} metavariables followed by `.` in one pattern",
+      offset=0,
+    )
+  }
+  let roots = []
+  let contexts = [
+    { after: "", prefix: "", suffix: "", select: None, },
+    ..language.contexts,
+  ]
+  for context in contexts {
+    if !ends_with_word(text, context.after) {
+      continue
+    }
+    let lexed = if context.prefix == "" && context.suffix == "" {
+      lexed
+    } else {
+      lex_pattern(language, context.prefix + text + context.suffix)
+    }
+    let seen = []
+    for upper in 0..<(1 << ambiguous.length()) {
+      let reading = lexed.render(ambiguous, upper, false)
+      if !seen.contains(reading) {
+        seen.push(reading)
+        if parse_reading(language, lexed, reading, context.select) is Some(root) {
+          roots.push(root)
+        }
+      }
+    }
+    if roots.is_empty() {
+      // `$C (x)` in a position where only a capitalized name is possible.
+      let reading = lexed.render(ambiguous, 0, true)
+      if parse_reading(language, lexed, reading, context.select) is Some(root) {
+        roots.push(root)
+      }
+    }
+    if !roots.is_empty() {
+      break
+    }
+  }
+  if roots.is_empty() {
+    raise PatternError(
+      message="the pattern is not valid \{language.name} code",
+      offset=lexed.error_offset(language),
+    )
+  }
+  let metavariables = []
+  for placeholder in lexed.placeholders {
+    if placeholder
+      is (Name(name) | EllipsisName(name) | Str(StringMetavariable(name))) &&
+      name != "$_" &&
+      !metavariables.contains(name) {
+      metavariables.push(name)
+    }
+  }
+  let required = roots.map(root => {
+    let texts = []
+    match root {
+      One(node) => node.required_texts(texts)
+      Window(nodes) =>
+        for node in nodes {
+          node.required_texts(texts)
+        }
+    }
+    texts
+  })
+  { text, metavariables, roots, required, }
+}
+
+///|
+/// Collect the texts of the leaves that code must have to match.
+fn PatternNode::required_texts(
+  self : PatternNode,
+  texts : Array[String],
+) -> Unit {
+  guard self is Tree(tree) else { return }
+  if tree.text is Some(text) && !texts.contains(text) {
+    texts.push(text)
+  }
+  for child in tree.children {
+    child.required_texts(texts)
+  }
+  for child in tree.unordered {
+    child.required_texts(texts)
+  }
+}

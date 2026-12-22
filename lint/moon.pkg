@@ -1,0 +1,11 @@
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/regex",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/treesitter-lint/ocaml",
+  "moonbit-community/treesitter-lint/rules",
+} for "test"

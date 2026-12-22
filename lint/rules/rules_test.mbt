@@ -1,0 +1,380 @@
+///|
+fn load(text : String) -> @rules.RuleFile {
+  @rules.load(text, [@ocaml.ocaml])
+}
+
+///|
+/// A rule file with one rule; `body` has its lines but the usual ones.
+fn one_rule(body : String) -> String {
+  let lines = body.split("\n").map(line => "    \{line}\n").join("")
+  "rules:\n  - id: r\n    message: found $X\n    severity: WARNING\n    languages: [ocaml]\n\{lines}"
+}
+
+///|
+/// What the rule with these lines finds in `code`.
+fn run(
+  body : String,
+  code : String,
+) -> (@lint.Source, Array[@lint.Finding]) raise {
+  let file = load(one_rule(body))
+  @debug.assert_eq(file.errors, [])
+  let grammar = @ocaml.ocaml.grammar_for_path("a.ml").unwrap()
+  let tree = @lint.SyntaxTree::parse(@ocaml.ocaml, grammar, @utf8.encode(code)).unwrap()
+  let report = @lint.check_file(tree, file.rules)
+  assert_eq(report.abandoned.length(), 0)
+  (tree.source, report.findings)
+}
+
+///|
+#callsite(autofill(loc))
+fn check(
+  body : String,
+  code : String,
+  expected : Array[String],
+  loc~ : SourceLoc,
+) -> Unit raise {
+  let (source, findings) = run(body, code)
+  @debug.assert_eq(
+    findings.map(f => source.text(f.start, f.end)),
+    expected,
+    loc~,
+  )
+}
+
+///|
+/// The errors of a rule file, one per line.
+fn errors(text : String) -> String {
+  load(text).errors
+  .map(e => {
+    let id = e.rule_id.unwrap_or("-")
+    "\{e.location.line}:\{e.location.column} [\{id}] \{e.message}"
+  })
+  .join("\n")
+}
+
+///|
+test "pattern-either" {
+  check(
+    (
+      #|pattern-either:
+      #|  - pattern: f $X
+      #|  - pattern: |
+      #|      g $X
+    ),
+    "let _ = f 1; g 2; h 3",
+    ["f 1", "g 2"],
+  )
+}
+
+///|
+test "pattern-not removes the same range, pattern-not-inside what is inside" {
+  let code = "let _ = f 1; f 2; g (f 3); g (f 1)"
+  check(
+    (
+      #|patterns:
+      #|  - pattern: f $X
+      #|  - pattern-not: f 1
+    ),
+    code,
+    ["f 2", "f 3"],
+  )
+  check(
+    (
+      #|patterns:
+      #|  - pattern-not-inside: g $_
+      #|  - pattern: f $X
+    ),
+    code,
+    ["f 1", "f 2"],
+  )
+  // The metavariables of a negated pattern have to agree.
+  check(
+    (
+      #|patterns:
+      #|  - pattern: h $X $Y
+      #|  - pattern-not: h $X $X
+    ),
+    "let _ = h 1 1; h 1 2",
+    ["h 1 2"],
+  )
+}
+
+///|
+test "pattern-inside keeps the range of the pattern" {
+  check(
+    (
+      #|patterns:
+      #|  - pattern-inside: g $_ ...
+      #|  - pattern: f $X
+    ),
+    "let _ = f 1; g (f 2)",
+    ["f 2"],
+  )
+  // Metavariables are shared.
+  check(
+    (
+      #|patterns:
+      #|  - pattern: close $X
+      #|  - pattern-inside: let $X = $_ in $_
+    ),
+    "let _ = let a = 1 in (close a; close b)",
+    ["close a"],
+  )
+}
+
+///|
+test "metavariable-regex is anchored at the start" {
+  check(
+    (
+      #|patterns:
+      #|  - pattern: f $X
+      #|  - metavariable-regex:
+      #|      metavariable: $X
+      #|      regex: ab?
+    ),
+    "let _ = f a; f abc; f ba",
+    ["f a", "f abc"],
+  )
+}
+
+///|
+test "messages and fixes" {
+  let (source, findings) = run(
+    (
+      #|pattern: f $X $Y
+      #|fix: g $Y ($X) $Z
+    ),
+    "let _ = f 1 (a + b); f (f 2 3) 4",
+  )
+  @debug.assert_eq(findings.map(f => f.message), [
+    "found 1", "found f 2 3", "found 2",
+  ])
+  @debug.assert_eq(findings.map(f => f.fix.unwrap()), [
+    "g (a + b) (1) $Z", "g 4 ((f 2 3)) $Z", "g 3 (2) $Z",
+  ])
+  // Overlapping fixes are left for another run.
+  let (fixed, count) = @lint.apply_fixes(source, findings)
+  assert_eq(count, 2)
+  assert_eq(
+    @utf8.decode_lossy(fixed),
+    "let _ = g (a + b) (1) $Z; g 4 ((f 2 3)) $Z",
+  )
+}
+
+///|
+test "a metavariable is replaced once" {
+  let (_, findings) = run(
+    (
+      #|pattern: f $X $Y
+      #|fix: $Y $X
+    ),
+    "let _ = f \"$Y\" b",
+  )
+  @debug.assert_eq(findings.map(f => f.fix), [Some("b \"$Y\"")])
+}
+
+///|
+test "code next to a syntax error is not rewritten" {
+  let (_, findings) = run(
+    (
+      #|pattern: let $X = $E
+      #|fix: removed
+    ),
+    "let a = 1\nlet b = 1 + ) 2\n",
+  )
+  assert_true(findings[0].fix is Some(_))
+  assert_true(findings.iter().drop(1).all(f => f.fix is None))
+}
+
+///|
+test "nosemgrep" {
+  let code =
+    #|let _ = f 1 (* nosemgrep *)
+    #|let _ = f 2 (* nosemgrep: other *)
+    #|let _ = f 3 (* nosem: other, r *)
+    #|(* nosemgrep: path.to.r *)
+    #|let _ = f 4
+    #|let _ = f 5
+    #|let _ = f 6 (* nosemgrepped *)
+  let (source, findings) = run("pattern: f $X", code)
+  @debug.assert_eq(
+    findings.filter(f => !f.ignored).map(f => source.text(f.start, f.end)),
+    ["f 2", "f 5", "f 6"],
+  )
+  // Suppressed code is not fixed either.
+  let (_, findings) = run("pattern: f $X\nfix: g", code)
+  let (_, count) = @lint.apply_fixes(source, findings)
+  assert_eq(count, 3)
+}
+
+///|
+test "annotations" {
+  let source = @lint.Source::new(
+    @utf8.encode(
+      (
+        #|(* ruleid: r *)
+        #|let _ = f 1
+        #|(* ok: r *)
+        #|(* ruleid: other *)
+        #|let _ = f 2
+        #|(* todoruleid: r *)
+        #|let _ = g 3
+        #|(* ruleid: r *)
+        #|let _ = g 4
+      ),
+    ),
+  )
+  let grammar = @ocaml.ocaml.grammar_for_path("a.ml").unwrap()
+  let tree = @lint.SyntaxTree::parse(@ocaml.ocaml, grammar, source.bytes).unwrap()
+  let rules = load(one_rule("pattern: f $X")).rules
+  let findings = @lint.check_file(tree, rules).findings
+  let annotations = @lint.annotations(source)
+  @debug.assert_eq(
+    @lint.compare_annotations("r", annotations, source, findings).map(m => {
+      (m.line, m.unexpected)
+    }),
+    [(5, true), (9, false)],
+  )
+}
+
+///|
+test "rules for other languages are skipped, whatever they use" {
+  let file = load(
+    (
+      #|rules:
+      #|  - id: python-rule
+      #|    languages: [python]
+      #|    pattern-sources: []
+      #|  - id: ocaml-rule
+      #|    languages: [python, ocaml]
+      #|    message: m
+      #|    severity: ERROR
+      #|    metadata: {cwe: [1, "2"], nested: {a: true}}
+      #|    pattern: f
+    ),
+  )
+  @debug.assert_eq(file.errors, [])
+  @debug.assert_eq(file.skipped, ["python-rule"])
+  @debug.assert_eq(file.rules.map(r => r.id), ["ocaml-rule"])
+  inspect(
+    file.rules[0].metadata.stringify(),
+    content=(
+      #|{"cwe":[1,"2"],"nested":{"a":true}}
+    ),
+  )
+}
+
+///|
+test "invalid rule files" {
+  let files = [
+    "",
+    "a: [",
+    "rules: 1",
+    "other: 1",
+    "rules:\n  - 1",
+    "rules:\n  - id: a b",
+    "rules:\n  - id: a\n    languages: [ocaml]\n    severity: ERROR\n    pattern: x",
+    "rules:\n  - id: a\n    languages: [ocaml]\n    message: m\n    severity: BAD\n    pattern: x",
+    one_rule(""),
+    one_rule("pattern: x\npattern: y"),
+    one_rule("pattern: x\npatterns: []"),
+    one_rule("pattern: x\npatern: y"),
+    one_rule("mode: taint\npattern: x"),
+    one_rule("pattern-regex: x"),
+    one_rule("pattern-either: []"),
+    one_rule("pattern-not: x"),
+    one_rule("patterns:\n  - pattern-not: x"),
+    one_rule("patterns:\n  - pattern: x\n  - focus-metavariable: $X"),
+    one_rule("patterns:\n  - pattern: x\n    pattern-not: y"),
+    one_rule("pattern-either:\n  - pattern: x\n  - pattern-not: y"),
+    one_rule(
+      "patterns:\n  - pattern: x\n  - metavariable-regex:\n      metavariable: $X\n      regex: a",
+    ),
+    one_rule(
+      "patterns:\n  - pattern: $X\n  - metavariable-regex:\n      metavariable: $X\n      regex: (",
+    ),
+    one_rule("pattern: |\n  f\n  (("),
+  ]
+  inspect(
+    files.map(errors).join("\n--\n"),
+    content=(
+      #|1:1 [-] the file is empty
+      #|--
+      #|2:1 [-] invalid YAML: while parsing a node, did not find expected node content
+      #|--
+      #|1:8 [-] `rules` must be a list
+      #|--
+      #|1:1 [-] unknown key `other` next to `rules`
+      #|--
+      #|2:5 [-] a rule must be a mapping
+      #|--
+      #|2:9 [-] invalid rule id `a b`: only letters, digits, `.`, `_` and `-` are allowed
+      #|--
+      #|2:7 [a] missing key `message`
+      #|--
+      #|5:15 [a] unknown severity `BAD`: expected INFO, WARNING, ERROR, LOW, MEDIUM, HIGH or CRITICAL
+      #|--
+      #|2:7 [r] missing one of `pattern`, `patterns` and `pattern-either`
+      #|--
+      #|7:5 [-] duplicate key `pattern`
+      #|--
+      #|7:5 [r] only one of `pattern`, `patterns` and `pattern-either` is allowed in a rule
+      #|--
+      #|7:5 [r] unknown key `patern`
+      #|--
+      #|6:5 [r] `mode: taint` is not supported: only syntactic search is
+      #|--
+      #|6:5 [r] `pattern-regex` is not supported
+      #|--
+      #|6:5 [r] `pattern-either` is empty
+      #|--
+      #|6:5 [r] `pattern-not` is only allowed under `patterns`
+      #|--
+      #|6:5 [r] `patterns` needs at least one of `pattern`, `pattern-inside`, `pattern-either` and `patterns`
+      #|--
+      #|8:9 [r] `focus-metavariable` is not supported
+      #|--
+      #|8:9 [r] an item of `patterns` must have one key; is a `-` missing before `pattern-not`?
+      #|--
+      #|8:9 [r] `pattern-not` is only allowed directly under `patterns`
+      #|--
+      #|8:9 [r] `metavariable-regex` is about `$X`, which no pattern next to it binds
+      #|--
+      #|10:18 [r] invalid or unsupported regular expression `(`: regex parse error:
+      #|    (
+      #|    ^
+      #|error: unclosed group
+      #|--
+      #|8:7 [r] invalid pattern: the pattern is not valid ocaml code, in `((`
+    ),
+  )
+}
+
+///|
+test "a bad rule does not stop the others" {
+  let file = load(
+    (
+      #|rules:
+      #|  - id: a
+      #|    languages: [ocaml]
+      #|    message: m
+      #|    severity: ERROR
+      #|    pattern: "(("
+      #|  - id: b
+      #|    languages: [ocaml]
+      #|    message: m
+      #|    severity: ERROR
+      #|    pattern: x
+      #|  - id: b
+      #|    languages: [ocaml]
+      #|    message: m
+      #|    severity: ERROR
+      #|    pattern: x
+    ),
+  )
+  @debug.assert_eq(file.rules.map(r => r.id), ["b"])
+  @debug.assert_eq(file.errors.map(e => (e.rule_id, e.location.line)), [
+    (Some("a"), 6),
+    (Some("b"), 12),
+  ])
+}

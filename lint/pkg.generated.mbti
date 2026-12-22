@@ -1,0 +1,205 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/treesitter-lint"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn annotations(Source) -> Array[Annotation]
+
+pub fn apply_fixes(Source, Array[Finding]) -> (Bytes, Int32)
+
+pub fn check_file(SyntaxTree, Array[Rule], max_steps? : Int32) -> FileReport
+
+pub fn compare_annotations(String, Array[Annotation], Source, Array[Finding]) -> Array[Mismatch]
+
+pub let default_max_steps : Int32
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror BudgetExceeded {
+  BudgetExceeded
+}
+
+pub(all) suberror PatternError {
+  PatternError(message~ : String, offset~ : Int32)
+}
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Annotation {
+  kind : AnnotationKind
+  rule_id : String
+  line : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AnnotationKind {
+  Reported
+  NotReported
+  TodoReported
+  TodoNotReported
+}
+
+pub struct Binding {
+  start : Int32
+  end : Int32
+  outer_start : Int32
+  outer_end : Int32
+  // private fields
+}
+
+pub struct Budget {
+  // private fields
+}
+pub fn Budget::new(Int32) -> Self
+
+pub(all) struct CallSyntax {
+  call : String
+  labeled_argument : String
+  label : String
+  optional_marker : String
+  constructors : Array[String]
+  tuple : String
+}
+
+pub(all) struct Capture {
+  name : String
+  start : Int32
+  end : Int32
+}
+
+pub(all) struct FileReport {
+  findings : Array[Finding]
+  syntax_errors : Array[(Int32, Int32)]
+  abandoned : Array[Rule]
+}
+
+pub(all) struct Finding {
+  rule : Rule
+  start : Int32
+  end : Int32
+  message : String
+  fix : String?
+  captures : Array[Capture]
+  ignored : Bool
+}
+
+pub(all) enum Formula {
+  Pattern(Pattern)
+  Inside(Pattern)
+  Either(Array[Formula])
+  All(positive~ : Array[Formula], negative~ : Array[Formula], conditions~ : Array[MetavariableRegex])
+}
+
+pub(all) struct Language {
+  name : String
+  aliases : Array[String]
+  grammars : Array[(String, () -> @treesitter.Language)]
+  pattern_grammar : () -> @treesitter.Language
+  wrappers : Array[String]
+  parentheses : Array[String]
+  separators : Array[String]
+  atoms : Array[String]
+  renamed_kinds : Map[String, String]
+  kind_classes : Map[String, String]
+  string_content : (String, BytesView) -> (Int32, Int32)?
+  canonical_text : (String, String) -> String
+  optional_children : Map[String, Array[String]]
+  nonempty_ellipsis : Array[String]
+  unordered_children : Map[String, String]
+  sequences : Array[String]
+  calls : CallSyntax
+  literal_at : (String, Int32) -> Literal?
+  capitalized_after : Array[String]
+  contexts : Array[PatternContext]
+}
+pub fn Language::grammar_for_path(Self, String) -> @treesitter.Language?
+pub fn Language::is_named(Self, String) -> Bool
+
+pub(all) enum Literal {
+  StringLiteral(end~ : Int32, content_start~ : Int32, content_end~ : Int32, simple~ : Bool)
+  Opaque(Int32)
+}
+
+pub struct MetavariableRegex {
+  metavariable : String
+  source : String
+  // private fields
+}
+pub fn MetavariableRegex::new(String, String) -> Result[Self, String]
+
+pub(all) struct Mismatch {
+  rule_id : String
+  line : Int32
+  unexpected : Bool
+}
+
+pub struct Pattern {
+  text : String
+  metavariables : Array[String]
+  // private fields
+}
+pub fn Pattern::compile(Language, String) -> Self raise PatternError
+
+pub(all) struct PatternContext {
+  after : String
+  prefix : String
+  suffix : String
+  select : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Position {
+  line : Int32
+  column : Int32
+}
+
+pub(all) struct Rule {
+  id : String
+  message : String
+  severity : Severity
+  language : Language
+  formula : Formula
+  fix : String?
+  metadata : @json.Json
+}
+pub fn Rule::check(Self, SyntaxTree, Budget) -> Array[Finding] raise BudgetExceeded
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Info
+  Warning
+  Error
+  Low
+  Medium
+  High
+  Critical
+}
+pub impl Show for Severity
+
+pub struct Source {
+  bytes : Bytes
+  // private fields
+}
+pub fn Source::excerpt(Self, Int32, Int32, max_bytes~ : Int32) -> String
+pub fn Source::line(Self, Int32) -> String
+pub fn Source::line_count(Self) -> Int32
+pub fn Source::line_range(Self, Int32) -> (Int32, Int32)
+pub fn Source::new(Bytes) -> Self
+pub fn Source::position(Self, Int32) -> Position
+pub fn Source::text(Self, Int32, Int32) -> String
+
+pub struct SyntaxTree {
+  source : Source
+  errors : Array[(Int32, Int32)]
+  // private fields
+}
+pub fn SyntaxTree::parse(Language, @treesitter.Language, Bytes) -> Self?
+
+// Type aliases
+
+// Traits
