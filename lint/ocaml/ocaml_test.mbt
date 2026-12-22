@@ -470,6 +470,7 @@ test "names and quotes in patterns" {
   check("f é' '\"' $X", "let _ = f é' '\"' 1", ["f é' '\"' 1"])
   check("(* '''\"' *) f $X", "let _ = f 1", ["f 1"])
   check("(* 1'\"' *) f $X", "let _ = f 1", ["f 1"])
+  check("f 1'\"' $X", "let _ = f 1 '\"' 2", ["f 1 '\"' 2"])
 }
 
 ///|
@@ -540,5 +541,28 @@ test "capitals in a pattern that needs a context" {
     "| $C $X -> $M1.a $M2.b $M3.c $M4.d $P $Q $R $S",
     "let f = function | A x -> B.a c.b D.c e.d 1 2 3 4",
     ["A x -> B.a c.b D.c e.d 1 2 3 4"],
+  )
+}
+
+///|
+test "a `|` before the only constructor" {
+  let code = "type t = Foo of int\ntype t = (* c *) | Foo of int\ntype t = Foo\ntype t =\n  | Foo"
+  check("type t = Foo of int", code, [
+    "type t = Foo of int", "type t = (* c *) | Foo of int",
+  ])
+  check("type $T = | $C of $U", code, [
+    "type t = Foo of int", "type t = (* c *) | Foo of int",
+  ])
+  check("type t = Foo", code, ["type t = Foo", "type t =\n  | Foo"])
+}
+
+///|
+test "a file that is one sequence" {
+  let tree = parse("a (); b ()")
+  let pattern = @lint.Pattern::compile(@ocaml.ocaml, "$X ;; ...")
+  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  @debug.assert_eq(
+    @lint.check_file(tree, [rule]).findings.map(f => (f.start, f.end)),
+    [(0, 10), (6, 10)],
   )
 }

@@ -248,14 +248,12 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
     return None
   }
   if c is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9' | 0x80..<=0xFFFF) {
+    // `x'` is a name, but `1'a'` is a number and a character.
+    let is_number = c is ('0'..<='9')
     let mut end = start + 1
     while at(end)
-          is ('a'..<='z'
-          | 'A'..<='Z'
-          | '_'
-          | '0'..<='9'
-          | '\''
-          | 0x80..<=0xFFFF) {
+          is ('a'..<='z' | 'A'..<='Z' | '_' | '0'..<='9' | 0x80..<=0xFFFF) ||
+          (at(end) == '\'' && !is_number) {
       end += 1
     }
     return Some(Opaque(end))

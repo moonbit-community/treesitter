@@ -675,7 +675,8 @@ fn Pattern::matches(
           tree.nodes.get(0) is Some(node) &&
           node.named &&
           !node.error &&
-          !language.wrappers.contains(node.kind) {
+          !language.wrappers.contains(node.kind) &&
+          !language.sequences.contains(node.kind) {
           matcher.windows(core, [0], leading, trailing, first_only, record)
         }
       }

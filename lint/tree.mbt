@@ -265,8 +265,15 @@ fn SyntaxTree::normalize(
         child.named &&
         !child.error &&
         !child.missing &&
-        child.start == node.start &&
-        child.end == node.end {
+        child.end == node.end &&
+        (
+          child.start == node.start ||
+          // `| A` is `A`.
+          node.children
+          .iter()
+          .take_while(i => raw[i].start < child.start)
+          .all(i => raw[i].extra || is_separator(raw[i]))
+        ) {
         if outer_kind == "" {
           outer_kind = node.kind
         }
