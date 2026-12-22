@@ -180,8 +180,9 @@ fn tiny_grammar(
     s.core_id = if i == 3 { 2 } else { i }
   }
   parse_table.symbols = [symbol_end, a, b, source]
-  let field_map = @sorted_map.SortedMap([])
-  field_map.set(pool.intern("name"), [{ index: 0, inherited: false, }])
+  let field_map = @sorted_map.SortedMap([
+    (pool.intern("name"), [{ index: 0, inherited: false, }]),
+  ])
   parse_table.production_infos = [{ alias_sequence: [Some(thing)], field_map, }]
   parse_table.max_aliased_production_length = 1
   let lex_state = (
