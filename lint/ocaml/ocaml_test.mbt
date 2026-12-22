@@ -485,3 +485,40 @@ test "capitalized metavariables among many" {
   )
   check("open État\n;;\n$R.x", "open État\n;;\nr.x", ["open État\n;;\nr.x"])
 }
+
+///|
+test "attributes of definitions" {
+  check("type $T = int", "type t = int [@@deriving show]\ntype u = int", [
+    "type t = int [@@deriving show]", "type u = int",
+  ])
+  check(
+    "type t = int [@@deriving show]",
+    "type t = int [@@deriving show]\ntype t = int",
+    ["type t = int [@@deriving show]"],
+  )
+  check("external $F : $T = \"a\"", "external f : int = \"a\" [@@noalloc]", [
+    "external f : int = \"a\" [@@noalloc]",
+  ])
+  check(
+    "module $M = struct let x = 1 end",
+    "module A = struct let x = 1 end [@@a]",
+    ["module A = struct let x = 1 end [@@a]"],
+  )
+  check("open $M", "open A [@@a]", ["open A [@@a]"])
+  check("exception $E", "exception A [@@deprecated]", [
+    "exception A [@@deprecated]",
+  ])
+}
+
+///|
+test "large invalid patterns are rejected at once" {
+  let pattern = StringBuilder()
+  pattern.write_string("$A.a $B.a $C.a $D.a")
+  for i in 0..<1000 {
+    pattern.write_string(" $X\{i}")
+  }
+  pattern.write_string(" (")
+  assert_true(pattern_error(pattern.to_string()).contains("not valid"))
+  assert_true(pattern_error("f $état").contains("invalid metavariable"))
+  assert_true(pattern_error("f $RÉ").contains("invalid metavariable"))
+}

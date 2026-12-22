@@ -24,6 +24,11 @@ let max_ambiguous_metavariables = 4
 let max_capital_choices = 127
 
 ///|
+/// How much text to parse, in UTF-16 units, looking for the metavariables to
+/// capitalize. A pattern of ordinary size does not come near it.
+let max_tried_text = 200000
+
+///|
 /// The prefix of the names standing for metavariables.
 let placeholder_prefix = "zzlint_"
 
@@ -152,6 +157,12 @@ fn is_word(c : UInt16) -> Bool {
 }
 
 ///|
+/// Whether `c` can be in a name of the language, maybe not an ASCII one.
+fn is_name_char(c : UInt16) -> Bool {
+  is_word(c) || c >= 0x80
+}
+
+///|
 /// The end of the metavariable name (`[A-Z_][A-Z_0-9]*`) starting at `start`;
 /// `start` itself when there is none.
 fn metavariable_end(text : String, start : Int32) -> Int32 {
@@ -277,7 +288,7 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
       Some(Opaque(end)) =>
         if end > i {
           let word = text.clamped_view(start=i, end~).to_owned()
-          if is_word(text[i]) || text[i] >= 0x80 {
+          if is_name_char(text[i]) {
             previous_word = word
           }
           i = end
@@ -326,15 +337,11 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
       let ellipsis = text.clamped_view(start=i + 1, end=i + 4) == "..."
       let start = if ellipsis { i + 4 } else { i + 1 }
       let end = metavariable_end(text, start)
-      if end > start && !(end < text.length() && is_word(text[end])) {
+      if end > start && !(end < text.length() && is_name_char(text[end])) {
         let name = text.clamped_view(start=i, end~).to_owned()
         let dotted = end + 1 < text.length() &&
           text[end] == '.' &&
-          (
-            is_word(text[end + 1]) ||
-            text[end + 1] == '$' ||
-            text[end + 1] >= 0x80
-          )
+          (is_name_char(text[end + 1]) || text[end + 1] == '$')
         let readings = if ellipsis {
           Lower
         } else if (name.has_suffix("_") && name.length() > 2) ||
@@ -365,7 +372,7 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
         continue
       }
       if ellipsis ||
-        (is_word(text[i + 1]) && !(i > 0 && is_operator(text[i - 1]))) {
+        (is_name_char(text[i + 1]) && !(i > 0 && is_operator(text[i - 1]))) {
         raise PatternError(
           message="invalid metavariable: the name must match [A-Z_][A-Z_0-9]*",
           offset=i,
@@ -743,6 +750,7 @@ pub fn Pattern::compile(
     )
   }
   let roots = []
+  let mut tried = 0
   let contexts = [
     { before: "", after: "", prefix: "", suffix: "", select: None, },
     ..language.contexts,
@@ -770,8 +778,12 @@ pub fn Pattern::compile(
     if roots.is_empty() {
       // `$C (x)` in a position where only a capitalized name is possible.
       for capitals in lexed.capital_choices() {
+        if tried > max_tried_text {
+          break
+        }
         for upper in 0..<(1 << ambiguous.length()) {
           let reading = lexed.render(ambiguous, upper, capitals)
+          tried += reading.length()
           if parse_reading(language, lexed, reading, context.select)
             is Some(root) {
             roots.push(root)
