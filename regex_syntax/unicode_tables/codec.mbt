@@ -100,11 +100,11 @@ pub fn case_folding_simple_table() -> (
       let keys = []
       let values = []
       for entry in case_folding_simple.split(",") {
-        guard! entry.split(":").collect() is [key, targets]
+        guard entry.split_once(":") is Some((key, targets)) else {
+          abort("invalid case_folding_simple entry")
+        }
         keys.push(decode_hex(key))
-        values.push(
-          FixedArray::from_array(targets.split(".").map(decode_hex).collect()),
-        )
+        values.push(FixedArray::from_iter(targets.split(".").map(decode_hex)))
       }
       let table = (FixedArray::from_array(keys), FixedArray::from_array(values))
       case_folding_simple_cache.val = Some(table)

@@ -73,10 +73,7 @@ fn dump(h : @hir.Hir, out : StringBuilder) -> Unit {
     }
     Look(l) => out.write_string("K(\{look_name(l)})")
     Repetition(r) => {
-      let max = match r.max {
-        Some(m) => m.to_string()
-        None => "_"
-      }
+      let max = r.max.map_or("_", m => m.to_string())
       out.write_string(
         "R{\{r.min},\{max},\{if r.greedy { "g" } else { "ng" }}}(",
       )
