@@ -681,7 +681,7 @@ async test "query_matches_with_wildcard_at_root_intersecting_byte_range" {
       #|                        e
       #|        
     )
-    .trim(chars=" \t\n\r")
+    .trim()
     .to_owned()
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
@@ -1033,7 +1033,7 @@ async test "query_matches_with_captured_wildcard_at_root" {
       #|                print i
       #|        
     )
-    .trim(chars=" \t\n\r")
+    .trim()
     .to_owned()
   let parser = @treesitter.Parser::new()
   let cursor = @treesitter.QueryCursor::new()

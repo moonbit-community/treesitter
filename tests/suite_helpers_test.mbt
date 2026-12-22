@@ -195,14 +195,10 @@ fn edit(
 ///|
 /// `str::find`, as a byte offset of the UTF-8 text.
 fn byte_find(haystack : String, needle : String) -> Int32 {
-  let h = utf8(haystack)
-  let n = utf8(needle)
-  for i in 0..<=(h.length() - n.length()) {
-    if h[i:i + n.length()] == n[:] {
-      return i
-    }
+  guard utf8(haystack).find(utf8(needle)) is Some(i) else {
+    abort("`\{needle}` not found")
   }
-  abort("`\{needle}` not found")
+  i
 }
 
 ///|
@@ -223,14 +219,7 @@ fn chunked_input(
   size : Int32,
 ) -> (Int32, @treesitter.Point) -> BytesView {
   let bytes = utf8(text)
-  (offset, _) => {
-    let end = if bytes.length() < offset + size {
-      bytes.length()
-    } else {
-      offset + size
-    }
-    bytes[offset:end]
-  }
+  (offset, _) => bytes.clamped_view(start=offset, end=offset + size)
 }
 
 ///|

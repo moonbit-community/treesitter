@@ -138,7 +138,7 @@ fn Pattern::random_pattern_for_node(
 ///|
 fn Pattern::write_to_string(
   self : Pattern,
-  string : StringBuilder,
+  string : &Logger,
   indent : Int32,
 ) -> Unit {
   if self.field is Some(field) {
@@ -176,9 +176,7 @@ fn Pattern::write_to_string(
 
 ///|
 impl Show for Pattern with fn output(self, logger) {
-  let result = StringBuilder()
-  self.write_to_string(result, 0)
-  logger.write_string(result.to_string())
+  self.write_to_string(logger, 0)
 }
 
 ///|
