@@ -1060,9 +1060,6 @@ fn path_push(base : String, rel : String) -> String {
   }
 }
 
-///|
-// Delete `eq_ignore_ascii_case`.
-
 // TODO: remove old migrations
 
 ///|
