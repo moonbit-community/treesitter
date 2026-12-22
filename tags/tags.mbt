@@ -84,10 +84,10 @@ pub impl Show for TagsError with fn output(self, logger) {
 
 ///|
 priv struct PatternInfo {
-  mut docs_adjacent_capture : Int32?
-  mut local_scope_inherits : Bool
-  mut name_must_be_non_local : Bool
-  mut doc_strip_regex : @regex.Regex?
+  docs_adjacent_capture : Int32?
+  local_scope_inherits : Bool
+  name_must_be_non_local : Bool
+  doc_strip_regex : @regex.Regex?
 }
 
 ///|
@@ -168,8 +168,7 @@ pub fn TagsConfiguration::new(
         }
         // `CString::new(kind)` fails when the kind contains a NUL byte.
         if !kind.contains_char('\u{0}') {
-          let syntax_type_id = match
-            syntax_type_names.search_by(n => n == kind) {
+          let syntax_type_id = match syntax_type_names.search(kind) {
             Some(id) => id
             None => {
               syntax_type_names.push(kind)
@@ -181,25 +180,22 @@ pub fn TagsConfiguration::new(
       }
     }
   }
-  let pattern_info = []
+  let pattern_info : Array[PatternInfo] = []
   for pattern_index in 0..<query.pattern_count() {
-    let info : PatternInfo = {
-      docs_adjacent_capture: None,
-      local_scope_inherits: false,
-      name_must_be_non_local: false,
-      doc_strip_regex: None,
-    }
+    let mut docs_adjacent_capture = None
+    let mut local_scope_inherits = true
+    let mut name_must_be_non_local = false
+    let mut doc_strip_regex = None
     for pair in query.property_predicates(pattern_index) {
       let (property, is_positive) = pair
       if !is_positive && property.key == "local" {
-        info.name_must_be_non_local = true
+        name_must_be_non_local = true
       }
     }
-    info.local_scope_inherits = true
     for property in query.property_settings(pattern_index) {
       if property.key == "local.scope-inherits" &&
         property.value is Some("false") {
-        info.local_scope_inherits = false
+        local_scope_inherits = false
       }
     }
     if doc_capture_index is Some(doc_capture_index) {
@@ -208,19 +204,24 @@ pub fn TagsConfiguration::new(
           first == doc_capture_index {
           match (predicate.operator, predicate.args.get(1)) {
             ("select-adjacent!", Some(Capture(index))) =>
-              info.docs_adjacent_capture = Some(index)
+              docs_adjacent_capture = Some(index)
             ("strip!", Some(String(pattern))) => {
               let regex = @regex.Regex::new(pattern, utf8=true) catch {
                 e => raise Regex(e)
               }
-              info.doc_strip_regex = Some(regex)
+              doc_strip_regex = Some(regex)
             }
             _ => ()
           }
         }
       }
     }
-    pattern_info.push(info)
+    pattern_info.push({
+      docs_adjacent_capture,
+      local_scope_inherits,
+      name_must_be_non_local,
+      doc_strip_regex,
+    })
   }
   {
     language,
@@ -310,16 +311,6 @@ pub fn TagsContext::generate_tags(
     },
     tree.root_node().has_error(),
   )
-}
-
-///|
-/// Whether `bytes` is valid UTF-8 (`str::from_utf8(bytes).is_ok()`).
-fn is_valid_utf8(bytes : BytesView) -> Bool {
-  try @hir.from_utf8(bytes) catch {
-    _ => false
-  } noraise {
-    _ => true
-  }
 }
 
 ///|
@@ -471,21 +462,20 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           for doc_node in doc_nodes[docs_start_index:] {
             let (start, end) = doc_node.byte_range()
             let bytes = self.source[start:end]
-            if is_valid_utf8(bytes) {
-              let content = match pattern_info.doc_strip_regex {
-                None => @utf8.decode_lossy(bytes)
-                Some(regex) => strip_matches(regex, bytes)
+            let decoded = @utf8.decode(bytes) catch { _ => continue }
+            let content = match pattern_info.doc_strip_regex {
+              None => decoded
+              Some(regex) => strip_matches(regex, bytes)
+            }
+            match docs_builder {
+              None => {
+                let d = StringBuilder()
+                d.write_string(content)
+                docs_builder = Some(d)
               }
-              match docs_builder {
-                None => {
-                  let d = StringBuilder()
-                  d.write_string(content)
-                  docs_builder = Some(d)
-                }
-                Some(d) => {
-                  d.write_char('\n')
-                  d.write_string(content)
-                }
+              Some(d) => {
+                d.write_char('\n')
+                d.write_string(content)
               }
             }
           }
@@ -502,11 +492,8 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           // reuse results from the previous tag.
           let mut prev_utf16_column = 0
           let mut prev_utf8_byte = name_range.0 - span.0.column
-          let line_info = match self.prev_line_info {
-            Some(info) if info.utf8_position.row == span.0.row => Some(info)
-            _ => None
-          }
-          let line_range = if line_info is Some(line_info) {
+          let line_range = if self.prev_line_info is Some(line_info) &&
+            line_info.utf8_position.row == span.0.row {
             if line_info.utf8_position.column <= span.0.column {
               prev_utf8_byte = line_info.utf8_byte
               prev_utf16_column = line_info.utf16_column
@@ -615,7 +602,7 @@ fn line_range(
   let max_line_len = @cmp.minimum(max_line_len, text.length() - line_start_byte)
   let text_after_line_start = text[line_start_byte:line_start_byte +
     max_line_len]
-  let line_len = match memchr(b'\n', text_after_line_start) {
+  let line_len = match text_after_line_start.find(b"\n"[:]) {
     Some(len) => len
     None =>
       try @hir.from_utf8(text_after_line_start) catch {
@@ -632,16 +619,6 @@ fn line_range(
     line_end_byte -= 1
   }
   (line_start_byte, line_end_byte)
-}
-
-///|
-fn memchr(needle : Byte, haystack : BytesView) -> Int32? {
-  for i, b in haystack {
-    if b == needle {
-      return Some(i)
-    }
-  }
-  None
 }
 
 ///|
