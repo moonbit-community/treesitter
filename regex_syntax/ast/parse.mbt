@@ -393,35 +393,17 @@ fn ParserI::add_capture_name(
 ) -> Unit raise AstError {
   let names = self.parser.capture_names
   // `binary_search_by_key` on the names (byte-wise order).
-  let mut lo = 0
-  let mut hi = names.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let cmp = compare_utf8(names[mid].name, cap.name)
-    if cmp == 0 {
-      raise self.error(cap.span, GroupNameDuplicate(original=names[mid].span))
-    } else if cmp < 0 {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
+  match names.binary_search_by(c => compare_utf8(c.name, cap.name)) {
+    Ok(i) =>
+      raise self.error(cap.span, GroupNameDuplicate(original=names[i].span))
+    Err(i) => names.insert(i, cap)
   }
-  names.insert(lo, cap)
 }
 
 ///|
 /// Rust `str` ordering: byte-wise on UTF-8, which equals code point order.
 fn compare_utf8(a : String, b : String) -> Int32 {
-  let xs = a.iter().collect()
-  let ys = b.iter().collect()
-  let n = if xs.length() < ys.length() { xs.length() } else { ys.length() }
-  for i in 0..<n {
-    let c = xs[i].compare(ys[i])
-    if c != 0 {
-      return c
-    }
-  }
-  xs.length().compare(ys.length())
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|

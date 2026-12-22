@@ -728,14 +728,12 @@ pub fn ClassUnicode::to_byte_class(self : ClassUnicode) -> ClassBytes? {
     ClassBytes::new(
       self
       .ranges()
-      .iter()
-      .map(r => ClassBytesRange::{
+      .map(r => {
         // Since we are guaranteed that our codepoint range is ASCII, the
         // 'u8::try_from' calls below are guaranteed to be correct.
         start: r.start.to_byte(),
         end: r.end.to_byte(),
-      })
-      .collect(),
+      }),
     ),
   )
 }
@@ -987,15 +985,13 @@ pub fn ClassBytes::to_unicode_class(self : ClassBytes) -> ClassUnicode? {
     ClassUnicode::new(
       self
       .ranges()
-      .iter()
-      .map(r => ClassUnicodeRange::{
+      .map(r => {
         // Since we are guaranteed that our byte range is ASCII, the
         // 'char::from' calls below are correct and will not erroneously
         // convert a raw byte value into its corresponding codepoint.
         start: r.start.to_int(),
         end: r.end.to_int(),
-      })
-      .collect(),
+      }),
     ),
   )
 }

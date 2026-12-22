@@ -519,10 +519,9 @@ fn ages(canonical_age : String) -> Array[Range] raise UnicodeError {
   match pos {
     None => raise PropertyValueNotFound
     Some(i) =>
-      ages_in_order[:i + 1]
-      .iter()
-      .map(age => property_set(@unicode_tables.age_by_name, age).unwrap())
-      .collect()
+      ages_in_order[:i + 1].map(age => {
+        property_set(@unicode_tables.age_by_name, age).unwrap()
+      })
   }
 }
 

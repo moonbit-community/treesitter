@@ -67,20 +67,13 @@ fn dump(h : @hir.Hir, out : StringBuilder) -> Unit {
     Empty => out.write_char('E')
     Literal(Literal(bytes)) => {
       out.write_string("L(")
-      out.write_string(
-        bytes.iter().map(b => hex2(b.to_int())).collect().join(" "),
-      )
+      out.write_string(bytes.iter().map(b => hex2(b.to_int())).join(" "))
       out.write_char(')')
     }
     Class(Unicode(c)) => {
       out.write_string("U[")
       out.write_string(
-        c
-        .ranges()
-        .iter()
-        .map(r => "\{hex(r.start())}-\{hex(r.end())}")
-        .collect()
-        .join(","),
+        c.ranges().map(r => "\{hex(r.start())}-\{hex(r.end())}").join(","),
       )
       out.write_char(']')
     }
@@ -89,9 +82,7 @@ fn dump(h : @hir.Hir, out : StringBuilder) -> Unit {
       out.write_string(
         c
         .ranges()
-        .iter()
         .map(r => "\{hex(r.start().to_int())}-\{hex(r.end().to_int())}")
-        .collect()
         .join(","),
       )
       out.write_char(']')
