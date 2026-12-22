@@ -55,15 +55,7 @@ pub fn lookup_by_name(
 ///|
 /// Byte-wise (Rust `str` `Ord`) comparison of two ASCII strings.
 pub fn compare_str(a : String, b : String) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let x = a[i].to_int()
-    let y = b[i].to_int()
-    if x != y {
-      return if x < y { -1 } else { 1 }
-    }
-  }
-  a.length().compare(b.length())
+  a.lexical_compare(b)
 }
 
 ///|

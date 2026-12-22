@@ -2,6 +2,7 @@ import {
   "moonbit-community/treesitter/regex_syntax/ast",
   "moonbit-community/treesitter/regex_syntax/unicode_tables",
   "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/utf8",
 }
 
 warnings = "-reserved_keyword-unused_error_type"

@@ -5,28 +5,12 @@
 
 ///|
 fn hex(n : Int32) -> String {
-  let digits = "0123456789abcdef"
-  if n == 0 {
-    return "0"
-  }
-  let buf = []
-  let mut n = n
-  while n > 0 {
-    buf.push(digits[n % 16].to_int().unsafe_to_char())
-    n = n / 16
-  }
-  buf.rev_in_place()
-  String::from_array(buf)
+  n.to_string(radix=16)
 }
 
 ///|
 fn hex2(n : Int32) -> String {
-  let h = hex(n)
-  if h.length() < 2 {
-    "0" + h
-  } else {
-    h
-  }
+  hex(n).pad_start(2, '0')
 }
 
 ///|

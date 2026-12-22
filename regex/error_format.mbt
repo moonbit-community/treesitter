@@ -7,35 +7,19 @@
 /// `\n`, and drop the `\r` of a `\r\n` terminator (a final line without a
 /// `\n` keeps a trailing `\r`).
 fn str_lines(s : String) -> Array[String] {
-  let lines = []
   if s.is_empty() {
-    return lines
+    return []
   }
-  let parts = s.split("\n").map(p => p.to_owned()).to_array()
+  let parts = s.split("\n").to_array()
   // The last part is not followed by `\n`: empty if `s` ends with one.
   let last = parts.pop().unwrap()
-  for part in parts {
-    lines.push(
-      if part.has_suffix("\r") {
-        part[:part.length() - 1].to_owned()
-      } else {
-        part
-      },
-    )
-  }
+  let lines = parts.map(part => {
+    part.strip_suffix("\r").unwrap_or(part).to_owned()
+  })
   if !last.is_empty() {
-    lines.push(last)
+    lines.push(last.to_owned())
   }
   lines
-}
-
-///|
-fn repeat_char(c : Char, count : Int32) -> String {
-  let sb = StringBuilder()
-  for _ in 0..<count {
-    sb.write_char(c)
-  }
-  sb.to_string()
 }
 
 ///|
@@ -126,7 +110,7 @@ fn Spans::notate_line(self : Spans, i : Int32) -> String? {
     return None
   }
   let notes = StringBuilder()
-  notes.write_string(repeat_char(' ', self.line_number_padding()))
+  notes.write_string(" ".repeat(self.line_number_padding()))
   let mut pos = 0
   for span in spans {
     while pos < span.start.column - 1 {
@@ -149,7 +133,7 @@ fn Spans::notate_line(self : Spans, i : Int32) -> String? {
 ///|
 fn Spans::left_pad_line_number(self : Spans, n : Int32) -> String {
   let n = n.to_string()
-  repeat_char(' ', self.line_number_width - n.length()) + n
+  n.pad_start(self.line_number_width, ' ')
 }
 
 ///|
@@ -172,7 +156,7 @@ fn format_error(
   let f = StringBuilder()
   let spans = Spans::new(pattern, span, aux_span)
   if pattern.contains("\n") {
-    let divider = repeat_char('~', 79)
+    let divider = "~".repeat(79)
     f.write_string("regex parse error:\n")
     f.write_string("\{divider}\n")
     f.write_string(spans.notate())
