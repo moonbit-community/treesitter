@@ -60,14 +60,6 @@ test "add_character" {
 }
 
 ///|
-test "compare_strs uses code point order" {
-  inspect(Generator::compare_strs("b", "aa"), content="1")
-  inspect(Generator::compare_strs("a", "ab"), content="-1")
-  inspect(Generator::compare_strs("\u{FFFF}", "\u{10000}"), content="-1")
-  inspect(Generator::compare_strs("same", "same"), content="0")
-}
-
-///|
 test "render rejects unsupported ABI versions" {
   let pool = StrPool::new()
   let (tables, syntax_grammar, lexical_grammar, default_aliases) = tiny_grammar(

@@ -406,7 +406,7 @@ fn sort_subtype_map_topologically(
         while top_sort.pop() is Some(node_type) {
           items.push(str_pool.resolve(node_type.kind))
         }
-        stable_sort_by(items, cmp_str)
+        stable_sort_by(items, rust_str_cmp)
         raise SuperTypeCycleError(items~)
       }
       (false, _) => {
@@ -528,30 +528,8 @@ fn process_supertypes(
 }
 
 ///|
-/// Rust's `str::cmp`: lexicographic UTF-8 byte order, which equals Unicode
-/// scalar value order. MoonBit's `String::compare` orders by length first.
-fn cmp_str(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  while true {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => {
-        let c = x.compare(y)
-        if c != 0 {
-          return c
-        }
-      }
-    }
-  }
-  0
-}
-
-///|
 fn cmp_str_ids(a : StrId, b : StrId, str_pool : StrPool) -> Int32 {
-  cmp_str(str_pool.resolve(a), str_pool.resolve(b))
+  rust_str_cmp(str_pool.resolve(a), str_pool.resolve(b))
 }
 
 ///|

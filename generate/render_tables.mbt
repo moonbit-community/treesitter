@@ -293,7 +293,7 @@ fn Generator::non_terminal_alias_map(
         }
       }
       if Generator::insertion_point(alias_ids, id => {
-          Generator::compare_strs(id, alias_id)
+          rust_str_cmp(id, alias_id)
         })
         is Some(i) {
         alias_ids.insert(i, alias_id)
@@ -359,7 +359,7 @@ fn Generator::field_sequences(
         }
       }
       stable_sort_by(flat_field_map, (a, b) => {
-        Generator::compare_strs(
+        rust_str_cmp(
           self.str_pool.resolve(a.0),
           self.str_pool.resolve(b.0),
         )
@@ -448,7 +448,7 @@ fn Generator::supertype_rows(
           }
       }
     }
-    stable_sort_by(idents, Generator::compare_strs)
+    stable_sort_by(idents, rust_str_cmp)
     dedup(idents)
     (value_of_ident[supertype], idents.map(id => value_of_ident[id]))
   })

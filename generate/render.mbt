@@ -92,23 +92,6 @@ priv struct Generator {
 }
 
 ///|
-/// Rust's `str` ordering (byte-wise UTF-8, i.e. code point order). MoonBit's
-/// `String::compare` is shortlex over UTF-16 code units, so it can't be used
-/// where upstream sorts strings.
-fn Generator::compare_strs(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  for ;; {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-    }
-  }
-}
-
-///|
 /// Rust's `binary_search_by` on a sorted array, returning the insertion
 /// index when no element compares equal (`Err(i)`), and `None` otherwise.
 fn[T] Generator::insertion_point(
@@ -226,7 +209,7 @@ fn Generator::init(self : Generator) -> Unit {
     for field_name in production_info.field_map.keys() {
       let field_name_str = self.str_pool.resolve(field_name)
       if Generator::insertion_point(self.field_names, sid => {
-          Generator::compare_strs(self.str_pool.resolve(sid), field_name_str)
+          rust_str_cmp(self.str_pool.resolve(sid), field_name_str)
         })
         is Some(i) {
         self.field_names.insert(i, field_name)
@@ -245,7 +228,7 @@ fn Generator::init(self : Generator) -> Unit {
         None => {
           let alias_str = self.str_pool.resolve(alias.value)
           if Generator::insertion_point(self.unique_aliases, candidate => {
-              let c = Generator::compare_strs(
+              let c = rust_str_cmp(
                 self.str_pool.resolve(candidate.value),
                 alias_str,
               )
@@ -308,7 +291,7 @@ fn Generator::init(self : Generator) -> Unit {
       }
     }
     let keys = supertype_map.keys().collect()
-    stable_sort_by(keys, Generator::compare_strs)
+    stable_sort_by(keys, rust_str_cmp)
     for key in keys {
       self.supertype_map.push((key, supertype_map[key]))
     }
