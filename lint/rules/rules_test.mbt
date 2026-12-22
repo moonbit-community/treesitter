@@ -511,3 +511,15 @@ test "annotations are at the start of comments" {
     ("a", 2),
   ])
 }
+
+///|
+test "fixes keep parentheses, wherever the metavariable is bound first" {
+  for
+    body in [
+      "patterns:\n  - pattern: ($X, $Y)\n  - pattern: f $X\nfix: g $X", "patterns:\n  - pattern: f $X\n  - pattern: ($X, $Y)\nfix: g $X",
+      "pattern: ($X, f $X)\nfix: g $X",
+    ] {
+    let (_, findings) = run(body, "let _ = (1 + 2, f (1 + 2))")
+    assert_eq(findings.map(f => f.fix), [Some("g (1 + 2)")])
+  }
+}

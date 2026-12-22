@@ -103,9 +103,27 @@ fn Matcher::bind(
   if name == "$_" {
     return k()
   }
-  for entry in self.bindings {
+  for i, entry in self.bindings {
     if entry.0 == name {
-      return self.tree.same_binding(entry.1, binding, self.budget) && k()
+      let bound = entry.1
+      if !self.tree.same_binding(bound, binding, self.budget) {
+        return false
+      }
+      if bound.outer_start < bound.start || binding.outer_start == binding.start {
+        return k()
+      }
+      // A fix needs the parentheses if one of the places does.
+      self.bindings[i] = (
+        name,
+        {
+          ..bound,
+          outer_start: binding.outer_start,
+          outer_end: binding.outer_end,
+        },
+      )
+      let stop = k()
+      self.bindings[i] = entry
+      return stop
     }
   }
   self.bindings.push((name, binding))
@@ -383,11 +401,28 @@ fn Matcher::any_order(
 }
 
 ///|
-/// A labelled argument in code: its label, value and whether it is optional.
-fn Matcher::labeled_argument(
-  self : Matcher,
-  index : Int32,
-) -> (Int32, Int32?, Bool)? {
+priv struct LabeledArgument {
+  label : Int32
+  value : Int32?
+  optional : Bool
+  typed : Bool
+}
+
+///|
+/// What follows the label at `at`: the value of `~x:value`, or the type of
+/// `~(x : type)`, which ends with a parenthesis.
+fn[T] argument_value(children : Array[T], at : Int32) -> T? {
+  let last = children.length() - (if at > 1 { 2 } else { 1 })
+  if at < last {
+    Some(children[last])
+  } else {
+    None
+  }
+}
+
+///|
+/// A labelled argument in code.
+fn Matcher::labeled_argument(self : Matcher, index : Int32) -> LabeledArgument? {
   let calls = self.language.calls
   let nodes = self.tree.nodes
   let node = nodes[index]
@@ -398,13 +433,12 @@ fn Matcher::labeled_argument(
     is Some(at) else {
     return None
   }
-  let value = if at + 1 < node.children.length() {
-    node.children.last()
-  } else {
-    None
-  }
-  let optional = nodes[node.children[0]].kind == calls.optional_marker
-  Some((node.children[at], value, optional))
+  Some({
+    label: node.children[at],
+    value: argument_value(node.children, at),
+    optional: nodes[node.children[0]].kind == calls.optional_marker,
+    typed: at > 1,
+  })
 }
 
 ///|
@@ -457,7 +491,7 @@ fn Matcher::labels(
   self : Matcher,
   arguments : PatternArguments,
   i : Int32,
-  labeled : Array[(Int32, Int32?, Bool)],
+  labeled : Array[LabeledArgument],
   used : Array[Bool],
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
@@ -465,7 +499,7 @@ fn Matcher::labels(
     if !arguments.has_ellipsis {
       // Optional arguments the pattern does not mention are fine.
       for j, argument in labeled {
-        if !used[j] && !argument.2 {
+        if !used[j] && !argument.optional {
           return false
         }
       }
@@ -477,9 +511,9 @@ fn Matcher::labels(
     if used[j] {
       continue
     }
-    let (label, value, optional) = argument
-    // `~x:e` and `?x:e` pass different values.
-    if optional != pattern.optional {
+    let { label, value, optional, typed, } = argument
+    // `~x:e` and `?x:e` pass different values; `~(x : t)` has a type instead.
+    if optional != pattern.optional || typed != pattern.typed {
       continue
     }
     used[j] = true
@@ -639,10 +673,10 @@ fn Matcher::windows(
         }
         EllipsisMetavariable(name) => {
           for next in j..<=children.length() {
-            let at = if j > 0 {
+            let at = if j > first {
               nodes[children[j - 1]].outer_end
             } else {
-              nodes[children[0]].outer_start
+              nodes[children[first]].outer_start
             }
             if self.bind_nodes(name, children[j:next], at, () => {
                 from(i + 1, next)

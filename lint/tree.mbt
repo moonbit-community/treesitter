@@ -284,7 +284,9 @@ fn SyntaxTree::normalize(
     for i in node.children.length()>..0 {
       let child = raw[node.children[i]]
       if !child.extra {
-        end = if child.end < end { child.end } else { end }
+        if i + 1 < node.children.length() && child.end < end {
+          end = child.end
+        }
         break
       }
     }

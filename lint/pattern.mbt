@@ -82,6 +82,8 @@ priv struct LabeledPattern {
   label : PatternNode
   value : PatternNode?
   optional : Bool
+  /// `~(x : t)`, where the value is the type.
+  typed : Bool
 }
 
 ///|
@@ -317,7 +319,11 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
         let name = text.clamped_view(start=i, end~).to_owned()
         let dotted = end + 1 < text.length() &&
           text[end] == '.' &&
-          (is_word(text[end + 1]) || text[end + 1] == '$')
+          (
+            is_word(text[end + 1]) ||
+            text[end + 1] == '$' ||
+            text[end + 1] >= 0x80
+          )
         let readings = if ellipsis {
           Lower
         } else if (name.has_suffix("_") && name.length() > 2) ||
@@ -510,13 +516,10 @@ fn build_pattern(
           tree.nodes[j].kind_is(language, calls.label)
         })
         is Some(at) {
-        labeled.push({
+        labeled.push(LabeledPattern::{
           label: argument.children[at],
-          value: if at + 1 < argument.children.length() {
-            argument.children.last()
-          } else {
-            None
-          },
+          value: argument_value(argument.children, at),
+          typed: at > 1,
           optional: tree.nodes[nodes[i].children[0]].kind ==
           calls.optional_marker,
         })

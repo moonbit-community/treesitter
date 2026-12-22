@@ -195,12 +195,19 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   if c == '\'' {
     // 'x' is a character; 'a is a type variable.
     if at(start + 1) == '\\' {
-      let mut i = start + 3
-      while i < text.length() && i < start + 12 {
-        if text[i] == '\'' {
-          return Some(Opaque(i + 1))
-        }
-        i += 1
+      let length = match at(start + 2) {
+        '\\' | '"' | '\'' | 'n' | 't' | 'b' | 'r' | ' ' => 1
+        '0'..<='9' | 'x' => 3
+        'o' => 4
+        _ => return None
+      }
+      let end = start + 2 + length
+      if at(end) == '\'' &&
+        text
+        .clamped_view(start=start + 3, end~)
+        .iter()
+        .all(c => c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')) {
+        return Some(Opaque(end + 1))
       }
       return None
     }

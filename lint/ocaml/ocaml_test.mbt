@@ -414,3 +414,28 @@ test "where a pattern is invalid" {
   assert_eq(offset("\"=~/abcdef/\" + )"), 13)
   assert_eq(offset("open $M )"), 8)
 }
+
+///|
+test "labelled arguments with a type" {
+  let code = "let _ = f ~(x : int); f ~(x : string); f ~x; f ~x:1"
+  check("f ~(x : int)", code, ["f ~(x : int)"])
+  check("f ~(x : $T)", code, ["f ~(x : int)", "f ~(x : string)"])
+  check("f ~x:$V", code, ["f ~x", "f ~x:1"])
+}
+
+///|
+test "characters in patterns" {
+  check("(* '\\' *) f 'x' $X", "let _ = f 'x' 42", ["f 'x' 42"])
+  check(
+    "f '\\'' '\\\\' '\\065' '\\x41' '\\o101' $X",
+    "let _ = f '\\'' '\\\\' '\\065' '\\x41' '\\o101' 1",
+    ["f '\\'' '\\\\' '\\065' '\\x41' '\\o101' 1"],
+  )
+  check("$M.été", "let _ = Mod.été, r.été", ["Mod.été", "r.été"])
+}
+
+///|
+test "numbers and units are not looked for as they are written" {
+  check("x land 255", "let _ = x land 0xff", ["x land 0xff"])
+  check("f ()", "let _ = f begin end", ["f begin end"])
+}

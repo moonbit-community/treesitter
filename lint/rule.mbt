@@ -196,8 +196,14 @@ fn Evaluation::intersect(
         continue
       }
       if self.compatible(x, y) {
-        let bindings = x.bindings.copy()
-        for name, binding in y.bindings {
+        // A fix copies the code from inside the range it replaces.
+        let (inner, outer) = if y.is_in(x) && !x.is_in(y) {
+          (y, x)
+        } else {
+          (x, y)
+        }
+        let bindings = inner.bindings.copy()
+        for name, binding in outer.bindings {
           if !bindings.contains(name) {
             bindings[name] = binding
           }
