@@ -20,10 +20,7 @@ fn[T : @treesitter.TextProvider] collect_matches(
   let result = []
   while matches.next() is Some(m) {
     result.push(
-      (
-        m.pattern_index,
-        m.captures().iter().map(c => format_capture(c, query, bytes)).to_array(),
-      ),
+      (m.pattern_index, m.captures().map(c => format_capture(c, query, bytes))),
     )
   }
   result

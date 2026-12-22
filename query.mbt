@@ -583,7 +583,7 @@ fn Query::from_raw_parts(
             operator: operator_name,
             args: p[1:].map(a => {
               if a.type_ is Capture {
-                QueryPredicateArg::Capture(a.value_id)
+                Capture(a.value_id)
               } else {
                 String(string_values[a.value_id])
               }

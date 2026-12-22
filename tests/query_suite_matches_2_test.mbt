@@ -1044,7 +1044,6 @@ async test "query_matches_with_captured_wildcard_at_root" {
   while match_iter.next() is Some(m) {
     let captures = m
       .captures()
-      .iter()
       .map(c => {
         (
           query.capture_names()[c.index],
@@ -1052,7 +1051,6 @@ async test "query_matches_with_captured_wildcard_at_root" {
           c.node.start_position().row,
         )
       })
-      .to_array()
     match_capture_names_and_rows.push(captures)
   }
   assert_eq(match_capture_names_and_rows, [

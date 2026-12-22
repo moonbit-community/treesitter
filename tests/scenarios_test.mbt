@@ -515,9 +515,7 @@ async test "parsing with encodings (json, c)" {
   let tree = parser.parse_utf16_le(text).unwrap()
   let s = tree.root_node().child(0).unwrap().named_child(0).unwrap()
   let units = s.utf16_text(text)
-  let decoded = String::from_array(
-    units.iter().map(u => u.to_int().unsafe_to_char()).to_array(),
-  )
+  let decoded = String::from_array(units.map(u => u.to_int().unsafe_to_char()))
   out.write_string("utf16_text \{rust_debug_str(decoded)}\n")
   // test_parsing_invalid_chars_at_eof
   let tree = parser.parse(b"\xdf").unwrap()
@@ -558,13 +556,7 @@ async test "parsing with encodings (json, c)" {
           (0, 0)
         }
       },
-      (offset, _) => {
-        if offset < utf32.length() {
-          utf32[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => utf32.clamped_view(start=offset),
     )
     .unwrap()
   out.write_string(
@@ -574,13 +566,7 @@ async test "parsing with encodings (json, c)" {
   let tree = parser
     .parse_custom_encoding(
       bytes => if bytes.length() > 0 { (bytes[0].to_int(), 1) } else { (0, 0) },
-      (offset, _) => {
-        if offset < latin1.length() {
-          latin1[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => latin1.clamped_view(start=offset),
     )
     .unwrap()
   out.write_string("latin1 \{tree.root_node().to_sexp()}\n")
@@ -767,13 +753,7 @@ async test "parsing_with_progress_callback (json)" {
   for reset in [false, true] {
     let mut calls = 0
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         calls += 1
         if calls > 1 {
@@ -795,13 +775,7 @@ async test "parsing_with_progress_callback (json)" {
   let source = utf8("[\{numbers}]")
   ignore(
     parser.parse_with_options(
-      (offset, _) => {
-        if offset < source.length() {
-          source[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => source.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=p => {
         offsets.push((p.current_byte_offset(), p.has_error()))
         Continue

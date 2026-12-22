@@ -27,10 +27,7 @@ async fn retry(n : Int32, f : async () -> Unit) -> Unit {
 ///|
 /// Swap the bytes of each code unit (`u16::to_be` on a little-endian host).
 fn swap_units(units : ArrayView[UInt16]) -> Array[UInt16] {
-  units
-  .iter()
-  .map(u => ((u.to_int() >> 8) | ((u.to_int() & 0xFF) << 8)).to_uint16())
-  .to_array()
+  units.map(u => ((u.to_int() >> 8) | ((u.to_int() & 0xFF) << 8)).to_uint16())
 }
 
 ///|
@@ -67,15 +64,7 @@ async test "parsing_with_logging" {
     messages.contains((Parse, "reduce sym:struct_item, child_count:3")),
   )
   assert_true(messages.contains((Lex, "skip character:' '")))
-  let mut row_starts_from_0 = false
-  for message in messages {
-    let (_, m) = message
-    if m.contains("row:0") {
-      row_starts_from_0 = true
-      break
-    }
-  }
-  assert_true(row_starts_from_0)
+  assert_true(messages.any(m => m.1.contains("row:0")))
 }
 
 ///|
@@ -361,25 +350,17 @@ async test "parsing_ends_when_input_callback_returns_empty" {
   guard get_parsing_language("javascript") is Some(language) else { return }
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
-  let mut i = 0
   let source = b"abcdefghijklmnoqrs"
   let tree = parser
     .parse_with_options((offset, _) => {
-      i += 1
       if offset >= 6 {
         b""[:]
       } else {
-        let end = if source.length() < offset + 3 {
-          source.length()
-        } else {
-          offset + 3
-        }
-        source[offset:end]
+        source.clamped_view(start=offset, end=offset + 3)
       }
     })
     .unwrap()
   assert_eq(tree.root_node().end_byte(), 6)
-  ignore(i)
 }
 
 // Incremental parsing
@@ -612,6 +593,7 @@ async test "parsing_on_multiple_threads" {
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
   let tree = parse(parser, this_file_source)
+  let source_bytes = utf8(this_file_source)
   let parse_threads = []
   for thread_id in 1..<5 {
     let tree_clone = tree.clone()
@@ -619,28 +601,20 @@ async test "parsing_on_multiple_threads" {
     parse_threads.push(fn() raise {
       // For each thread, prepend a different number of declarations to the
       // source code.
-      let mut prepend_line_count = 0
-      let prepended_source = StringBuilder()
-      for _ in 0..<thread_id {
-        prepend_line_count += 2
-        prepended_source.write_string("struct X {}\n\n")
-      }
+      let prefix = utf8("struct X {}\n\n".repeat(thread_id))
       tree_clone.edit({
         start_byte: 0,
         old_end_byte: 0,
-        new_end_byte: utf8(prepended_source.to_string()).length(),
+        new_end_byte: prefix.length(),
         start_position: @treesitter.Point::new(0, 0),
         old_end_position: @treesitter.Point::new(0, 0),
-        new_end_position: @treesitter.Point::new(prepend_line_count, 0),
+        new_end_position: @treesitter.Point::new(2 * thread_id, 0),
       })
-      prepended_source.write_string(this_file_source)
 
       // Reparse using the old tree as a starting point.
       let parser = @treesitter.Parser::new()
       parser.set_language(language)
-      parser
-      .parse(utf8(prepended_source.to_string()), old_tree=tree_clone)
-      .unwrap()
+      parser.parse(prefix + source_bytes, old_tree=tree_clone).unwrap()
     })
   }
 
@@ -771,13 +745,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
     )
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         if elapsed_micros(start_time) > 5L {
           Break
@@ -799,13 +767,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
     )
     let start_time = c_clock()
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         if elapsed_micros(start_time) > 5L {
           Break
@@ -841,13 +803,7 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
     )
     let start_time = c_clock()
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         if elapsed_micros(start_time) > 5L {
           Break
@@ -882,13 +838,7 @@ async test "parsing_with_timeout_and_no_completion" {
     )
     let start_time = c_clock()
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         if elapsed_micros(start_time) > 5L {
           Break
@@ -913,11 +863,7 @@ async test "parsing_with_timeout_during_balancing" {
   let mut current_byte_offset = 0
   let mut in_balancing = false
   let read = (offset : Int32, _ : @treesitter.Point) => {
-    if offset >= code.length() {
-      b""[:]
-    } else {
-      code[offset:]
-    }
+    code.clamped_view(start=offset)
   }
   let tree = parser.parse_with_options(
     read,
@@ -1588,13 +1534,7 @@ async test "parsing_by_halting_at_offset" {
   ignore(
     parser
     .parse_with_options(
-      (offset, _) => {
-        if offset < source_code.length() {
-          source_code[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => source_code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=p => {
         seen_byte_offsets.push(p.current_byte_offset())
         Continue
@@ -1626,12 +1566,12 @@ async test "decode_utf32" {
   let utf32_text = Bytes::from_array(utf32_text)
   // `U32Decoder` (little-endian host)
   let decode = (bytes : BytesView) => {
-    if bytes.length() >= 4 {
+    if bytes is [b0, b1, b2, b3, ..] {
       (
-        bytes[0].to_int() |
-        (bytes[1].to_int() << 8) |
-        (bytes[2].to_int() << 16) |
-        (bytes[3].to_int() << 24),
+        b0.to_int() |
+        (b1.to_int() << 8) |
+        (b2.to_int() << 16) |
+        (b3.to_int() << 24),
         4,
       )
     } else {
@@ -1640,11 +1580,7 @@ async test "decode_utf32" {
   }
   let tree = parser
     .parse_custom_encoding(decode, (offset, _) => {
-      if offset < utf32_text.length() {
-        utf32_text[offset:]
-      } else {
-        b""[:]
-      }
+      utf32_text.clamped_view(start=offset)
     })
     .unwrap()
   assert_eq(tree.root_node().to_sexp(), decode_expected_sexp)
@@ -1653,8 +1589,7 @@ async test "decode_utf32" {
 ///|
 /// A single-byte decoder (`Cp1252Decoder` and `MacintoshDecoder`).
 fn single_byte_decode(bytes : BytesView) -> (Int32, Int32) {
-  if !bytes.is_empty() {
-    let byte = bytes[0]
+  if bytes is [byte, ..] {
     (byte.to_int(), 1)
   } else {
     (0, 0)
@@ -1720,11 +1655,8 @@ async test "decode_utf24le" {
   let utf24le_text = Bytes::from_array(utf24le_text)
   // `Utf24LeDecoder`
   let decode = (bytes : BytesView) => {
-    if bytes.length() >= 3 {
-      (
-        bytes[0].to_int() | (bytes[1].to_int() << 8) | (bytes[2].to_int() << 16),
-        3,
-      )
+    if bytes is [b0, b1, b2, ..] {
+      (b0.to_int() | (b1.to_int() << 8) | (b2.to_int() << 16), 3)
     } else {
       (0, 0)
     }
@@ -1885,26 +1817,14 @@ async test "parse_options_reborrow" {
   let text2 = utf8("fn second() {}".repeat(20))
   let tree1 = parser
     .parse_with_options(
-      (offset, _) => {
-        if offset >= text1.length() {
-          b""[:]
-        } else {
-          text1[offset:]
-        }
-      },
+      (offset, _) => text1.clamped_view(start=offset),
       options~,
     )
     .unwrap()
   assert_eq(tree1.root_node().child(0).unwrap().kind(), "function_item")
   let tree2 = parser
     .parse_with_options(
-      (offset, _) => {
-        if offset >= text2.length() {
-          b""[:]
-        } else {
-          text2[offset:]
-        }
-      },
+      (offset, _) => text2.clamped_view(start=offset),
       options~,
     )
     .unwrap()

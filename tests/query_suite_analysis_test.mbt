@@ -26,10 +26,7 @@ fn m4_squash_whitespace(s : String) -> String {
 /// Whether the row described by `description` is excluded by
 /// `TREE_SITTER_TEST_EXAMPLE_FILTER`.
 fn m4_filtered_out(description : String) -> Bool {
-  match example_filter() {
-    Some(filter) => !description.contains(filter)
-    None => false
-  }
+  example_filter() is Some(filter) && !description.contains(filter)
 }
 
 ///|
@@ -1026,10 +1023,9 @@ async test "query_max_start_depth" {
     let query = @treesitter.Query::new(language, row.pattern)
     ignore(cursor.set_max_start_depth(Some(row.depth)))
     let matches = cursor.matches(query, tree.root_node(), utf8(source))
-    let expected = row.matches.map(x => (x.0, x.1.copy()))
     assert_eq(
       collect_matches(matches, query, source),
-      expected,
+      row.matches,
       msg="query example: \{Repr(row.description)}",
     )
   }
@@ -1142,7 +1138,6 @@ async test "query_max_start_depth_more" {
   for row in rows {
     ignore(cursor.set_max_start_depth(Some(row.depth)))
     let matches = cursor.matches(query, node, utf8(source))
-    let expected = row.matches.map(x => (x.0, x.1.copy()))
-    assert_eq(collect_matches(matches, query, source), expected)
+    assert_eq(collect_matches(matches, query, source), row.matches)
   }
 }

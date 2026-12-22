@@ -544,11 +544,11 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
 
         // Only create one tag per node. The tag queue is sorted by node position
         // to allow for fast lookup.
+        let key = (tag.name_range.1, tag.name_range.0)
         match
-          binary_search_by_key(
-            self.tag_queue,
-            (tag.name_range.1, tag.name_range.0),
-          ) {
+          self.tag_queue.binary_search_by(entry => {
+            (entry.0.name_range.1, entry.0.name_range.0).compare(key)
+          }) {
           Ok(i) => {
             let (_, pattern_index) = self.tag_queue[i]
             if pattern_index > mat.pattern_index {
@@ -571,30 +571,6 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
 /// Iterate the remaining tags.
 pub fn TagsIter::iter(self : TagsIter) -> Iter[Result[Tag, TagsError]] {
   Iter(() => self.next())
-}
-
-///|
-/// `tag_queue.binary_search_by_key(&key, |(tag, _)| (tag.name_range.end,
-/// tag.name_range.start))`. The keys in the queue are distinct.
-fn binary_search_by_key(
-  queue : Array[(Tag, Int32)],
-  key : (Int32, Int32),
-) -> Result[Int32, Int32] {
-  let mut lo = 0
-  let mut hi = queue.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let tag = queue[mid].0
-    let k = (tag.name_range.1, tag.name_range.0)
-    if k < key {
-      lo = mid + 1
-    } else if k > key {
-      hi = mid
-    } else {
-      return Ok(mid)
-    }
-  }
-  Err(lo)
 }
 
 ///|
