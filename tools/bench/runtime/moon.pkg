@@ -1,0 +1,12 @@
+import {
+  "moonbit-community/treesitter" @ts,
+  "moonbit-community/tree-sitter-python" @python,
+  "moonbit-community/tree-sitter-javascript" @javascript,
+  "moonbit-community/tree-sitter-ocaml" @ocaml,
+  "moonbitlang/core/bench",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+}
+
+pkgtype(kind: "executable")
