@@ -25,10 +25,16 @@ fn symbol_enum(c : String) -> Map[String, Int32] {
     if line == "};" {
       break
     }
-    if line.find(" = ") is Some(eq) {
-      let ident = line[:eq].to_owned()
-      let value = line[eq + 3:line.length() - 1].to_owned()
-      result[ident] = @string.parse_int(value) catch { _ => continue }
+    if line =~ (
+        re"^" +
+        (re"[^ ]+" as ident) +
+        re" = " +
+        (re"[0-9]+" as value) +
+        re",$"
+      ) {
+      result[ident.to_owned()] = @string.parse_int(value) catch {
+        _ => continue
+      }
     }
   }
   result
@@ -94,18 +100,15 @@ fn flat_values(
 fn designated(body : String) -> Array[(String, String)] {
   let result = []
   for line in body.split("\n") {
-    let line = line.trim().to_owned()
-    guard line.has_prefix("[") && line.find("] = ") is Some(close) else {
-      continue
+    if line.trim() =~ (
+        re"^\[" +
+        (re".*?" as key) +
+        re"\] = " +
+        (re".*?" as value) +
+        re",?$"
+      ) {
+      result.push((key.to_owned(), value.to_owned()))
     }
-    let key = line[1:close].to_owned()
-    let value = line[close + 4:].to_owned()
-    let value = if value.has_suffix(",") {
-      value[:value.length() - 1].to_owned()
-    } else {
-      value
-    }
-    result.push((key, value))
   }
   result
 }
@@ -131,17 +134,18 @@ fn c_parse_actions(
     if line == "" {
       continue
     }
-    guard line.find(".count = ") is Some(count_at) &&
-      line.find(", .reusable = ") is Some(reusable_at) &&
-      line.find("}},") is Some(header_end) else {
+    guard line =~ (
+      re"\.count = " +
+      (re"[0-9]+" as count) +
+      re", \.reusable = " +
+      (re"true|false" as reusable) +
+      re"\}\},",
+      after=actions,
+    ) else {
       return None
     }
-    let count = @string.parse_int(line[count_at + 9:reusable_at]) catch {
-      _ => return None
-    }
-    let reusable = line[reusable_at + 14:header_end].to_owned()
+    let count = @string.parse_int(count) catch { _ => return None }
     result.push(Entry(count~, reusable=reusable == "true"))
-    let actions = line[header_end + 3:].to_owned()
     // Split on the `,` that ends each action (actions contain commas inside
     // `REDUCE(...)`).
     let mut depth = 0
