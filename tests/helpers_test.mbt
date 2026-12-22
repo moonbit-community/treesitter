@@ -156,9 +156,7 @@ fn perform_edit(
     position + deleted_length,
   )
   let inserted_bytes = utf8(inserted)
-  for _ in 0..<deleted_length {
-    ignore(input.remove(position))
-  }
+  ignore(input.drain(position, position + deleted_length))
   for i, b in inserted_bytes {
     input.insert(position + i, b)
   }
@@ -176,17 +174,4 @@ fn perform_edit(
   }
   tree.edit(edit)
   edit
-}
-
-///|
-/// Lexicographic string comparison (MoonBit's `String` ordering compares
-/// lengths first).
-fn lex_compare(a : String, b : String) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    if a[i] != b[i] {
-      return a[i].to_int() - b[i].to_int()
-    }
-  }
-  a.length() - b.length()
 }
