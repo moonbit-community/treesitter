@@ -121,15 +121,18 @@ fn Matcher::bind(
   if name == "$_" {
     return k()
   }
+  let binding = if binding.outer_start < binding.start && self.is_name(binding) {
+    { ..binding, outer_start: binding.start, outer_end: binding.end, }
+  } else {
+    binding
+  }
   for i, entry in self.bindings {
     if entry.0 == name {
       let bound = entry.1
       if !self.tree.same_binding(bound, binding, self.budget) {
         return false
       }
-      if bound.outer_start < bound.start ||
-        binding.outer_start == binding.start ||
-        self.is_name(bound) {
+      if bound.outer_start < bound.start || binding.outer_start == binding.start {
         return k()
       }
       // A fix needs the parentheses if one of the places does.
@@ -165,8 +168,10 @@ fn Matcher::node(
     return false
   }
   match pattern {
+    // A labelled argument is not an expression.
     Metavariable(name) =>
       node.named &&
+      node.kind != self.language.calls.labeled_argument &&
       self.bind(
         name,
         {
@@ -514,41 +519,29 @@ fn Matcher::call(
         .any(entry => entry.0.index == index && entry.1)
       })
       self.siblings(arguments.positional, left, end, () => {
-        self.are_arguments(arguments.positional) && k()
+        self.are_contiguous(arguments.positional) && k()
       })
     })
   })
 }
 
 ///|
-/// Whether what the metavariables of a call with `$...ARGS` stand for can be
-/// copied: `$...ARGS` cannot leave out an argument in the middle, and only
-/// `$...ARGS` stands for labelled ones.
-fn Matcher::are_arguments(
+/// Whether what each `$...ARGS` of a call stands for can be copied: it cannot
+/// leave out an argument in the middle.
+fn Matcher::are_contiguous(
   self : Matcher,
   positional : Array[PatternNode],
 ) -> Bool {
   let nodes = self.tree.nodes
   for pattern in positional {
-    guard pattern is (Metavariable(name) | EllipsisMetavariable(name)) else {
-      continue
-    }
+    guard pattern is EllipsisMetavariable(name) else { continue }
     for entry in self.bindings {
-      if entry.0 != name {
-        continue
-      }
-      match entry.1.bound {
-        Node(index) =>
-          if nodes[index].kind == self.language.calls.labeled_argument {
+      if entry.0 == name && entry.1.bound is Nodes(indices) {
+        for i in 1..<indices.length() {
+          if indices[i] != nodes[indices[i - 1]].last + 1 {
             return false
           }
-        Nodes(indices) =>
-          for i in 1..<indices.length() {
-            if indices[i] != nodes[indices[i - 1]].last + 1 {
-              return false
-            }
-          }
-        Content(_) => ()
+        }
       }
     }
   }

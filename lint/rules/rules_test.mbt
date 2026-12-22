@@ -536,6 +536,13 @@ test "fixes do not add parentheses to names" {
         "fun x -> g x",
       ),
       ("pattern: ($X, f $X)\nfix: g $X", "let _ = (-1, f (-1))", "g (-1)"),
+      ("pattern: f $X\nfix: g $X", "let _ = f (x)", "g x"),
+      ("pattern: f $X\nfix: g $X", "let _ = f (h x)", "g (h x)"),
+      ("pattern: f $X ~x:$X\nfix: g ~$X", "let y = f (x) ~x:x", "g ~x"),
+      (
+        "pattern: module $A = Make($M)\nfix: let () = $M.init ()", "module A = Make(MyMod)",
+        "let () = MyMod.init ()",
+      ),
     ] {
     let (_, findings) = run(entry.0, entry.1)
     assert_eq(findings.map(f => f.fix), [Some(entry.2)])

@@ -447,6 +447,7 @@ test "recorded arguments" {
   ])
   check("f ~x:$X $...ARGS", "let _ = f a ~x:1 b", [])
   check("f $X $...ARGS", "let _ = f ~x:1 a; f a ~x:1", ["f a ~x:1"])
+  check("f $_ $...ARGS", "let _ = f ~x:1 a; f ~x:1; f a ~x:1", ["f a ~x:1"])
 }
 
 ///|
