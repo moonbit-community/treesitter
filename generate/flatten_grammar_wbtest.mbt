@@ -76,23 +76,17 @@ fn prods(
   interner : StrPool,
 ) -> Array[ProdView] {
   let (p_start, p_end) = grammar.var_prods[variable]
-  grammar.productions[p_start:p_end]
-  .iter()
-  .map(p => {
+  grammar.productions[p_start:p_end].map(p => {
     dyn_prec: p.dynamic_precedence,
-    steps: grammar.steps[p.steps_start:p.steps_start + p.steps_len]
-    .iter()
-    .map(s => {
+    steps: grammar.steps[p.steps_start:p.steps_start + p.steps_len].map(s => {
       symbol: s.symbol,
       prec: s.precedence,
       assoc: s.associativity,
       alias: s.alias,
       field: s.field.map(f => interner.resolve(f)),
       reserved: s.reserved,
-    })
-    .to_array(),
+    }),
   })
-  .to_array()
 }
 
 ///|

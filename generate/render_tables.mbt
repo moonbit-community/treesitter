@@ -292,8 +292,7 @@ fn Generator::non_terminal_alias_map(
           ids
         }
       }
-      if Generator::insertion_point(alias_ids, id => rust_str_cmp(id, alias_id))
-        is Some(i) {
+      if alias_ids.binary_search_by(id => rust_str_cmp(id, alias_id)) is Err(i) {
         alias_ids.insert(i, alias_id)
       }
     }

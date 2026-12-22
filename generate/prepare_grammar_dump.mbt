@@ -102,12 +102,10 @@ pub fn dump_prepared_grammar(g : PreparedGrammar) -> String {
   }
   for id, p in sg.productions {
     let steps = sg.steps[p.steps_start:p.steps_start + p.steps_len]
-      .iter()
       .map(s => {
         let r = s.reserved
         "\{dump_sym(s.symbol)} p=\{dump_prec(s.precedence, pool)} a=\{dump_assoc(s.associativity)} al=\{dump_alias(s.alias, pool)} f=\{dump_opt_str(s.field, pool)} r=\{r}"
       })
-      .to_array()
       .join("; ")
     o.write_string(
       "  prod \{id} dyn=\{p.dynamic_precedence} eof=\{p.requires_eof_lookahead} [\{steps}]\n",
@@ -175,9 +173,7 @@ pub fn dump_prepared_grammar(g : PreparedGrammar) -> String {
     let ids = g.inlines
       .fully_inlined_prod_ids(k)
       .unwrap()
-      .iter()
       .map(id => id.to_string())
-      .to_array()
       .join(" ")
     o.write_string("  \{k}: \{ids}\n")
   }

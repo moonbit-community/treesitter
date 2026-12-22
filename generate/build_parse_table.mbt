@@ -1626,17 +1626,14 @@ fn ParseTableBuilder::handle_conflict(
   let conflicting_lookahead_name = self.symbol_name(conflicting_lookahead)
   let interpretations = conflicting_items.map(item => {
     let preceding_symbols = preceding_symbols[0:preceding_symbols.length() -
-      item.step_index]
-      .iter()
-      .map(symbol => self.symbol_name(symbol))
-      .collect()
+    item.step_index].map(symbol => self.symbol_name(symbol))
     let variable_name = self.str_pool.resolve(
       self.syntax_grammar.variables[item.variable_index].name,
     )
-    let production_step_symbols = item.production(self.syntax_grammar).steps
-      .iter()
-      .map(step => self.symbol_name(step.symbol))
-      .collect()
+    let production_step_symbols = item.production(self.syntax_grammar).steps.map(step => {
+        self.symbol_name(step.symbol)
+      },
+    )
     let precedence = match item.precedence(self.syntax_grammar) {
       NoPrecedence => None
       _ =>

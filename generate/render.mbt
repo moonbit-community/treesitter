@@ -92,29 +92,6 @@ priv struct Generator {
 }
 
 ///|
-/// Rust's `binary_search_by` on a sorted array, returning the insertion
-/// index when no element compares equal (`Err(i)`), and `None` otherwise.
-fn[T] Generator::insertion_point(
-  array : Array[T],
-  cmp : (T) -> Int32,
-) -> Int32? {
-  let mut lo = 0
-  let mut hi = array.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let c = cmp(array[mid])
-    if c < 0 {
-      lo = mid + 1
-    } else if c > 0 {
-      hi = mid
-    } else {
-      return None
-    }
-  }
-  Some(lo)
-}
-
-///|
 fn Generator::new(
   name : StrId,
   tables : Tables,
@@ -208,10 +185,10 @@ fn Generator::init(self : Generator) -> Unit {
     // Build a list of all field names
     for field_name in production_info.field_map.keys() {
       let field_name_str = self.str_pool.resolve(field_name)
-      if Generator::insertion_point(self.field_names, sid => {
+      if self.field_names.binary_search_by(sid => {
           rust_str_cmp(self.str_pool.resolve(sid), field_name_str)
         })
-        is Some(i) {
+        is Err(i) {
         self.field_names.insert(i, field_name)
       }
     }
@@ -227,7 +204,7 @@ fn Generator::init(self : Generator) -> Unit {
         // identifiers.
         None => {
           let alias_str = self.str_pool.resolve(alias.value)
-          if Generator::insertion_point(self.unique_aliases, candidate => {
+          if self.unique_aliases.binary_search_by(candidate => {
               let c = rust_str_cmp(
                 self.str_pool.resolve(candidate.value),
                 alias_str,
@@ -238,7 +215,7 @@ fn Generator::init(self : Generator) -> Unit {
                 candidate.is_named.compare(alias.is_named)
               }
             })
-            is Some(i) {
+            is Err(i) {
             self.unique_aliases.insert(i, alias)
           }
           if alias.is_named {
