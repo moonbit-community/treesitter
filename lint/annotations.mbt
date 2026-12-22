@@ -34,18 +34,31 @@ fn line_annotations(line : String) -> Array[(AnnotationKind, String)] {
       ("todoruleid:", TodoReported),
       ("todook:", TodoNotReported),
     ] {
-    guard line.find(entry.0) is Some(at) else { continue }
-    // `ruleid:` is also the end of `todoruleid:`.
-    if at > 0 && is_word(line[at - 1]) {
-      continue
-    }
-    for id in line.clamped_view(start=at + entry.0.length()).split(",") {
-      let id = id.trim().split(" ").next().unwrap_or("")
-      if !id.is_empty() &&
-        id
-        .iter()
-        .all(c => c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '.' | '_' | '-')) {
-        result.push((entry.1, id.to_owned()))
+    let mut from = 0
+    while line.clamped_view(start=from).find(entry.0) is Some(found) {
+      let at = from + found
+      from = at + entry.0.length()
+      // `ruleid:` is also the end of `todoruleid:`.
+      if at > 0 && is_word(line[at - 1]) {
+        continue
+      }
+      for id in line.clamped_view(start=from).split(",") {
+        let text = id.trim()
+        // Without what follows, such as the end of the comment.
+        let id = text
+          .iter()
+          .take_while(c => {
+            c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '.' | '_' | '-')
+          })
+          .map(c => c.to_string())
+          .join("")
+        if id.is_empty() {
+          break
+        }
+        result.push((entry.1, id))
+        if id.length() < text.length() {
+          break
+        }
       }
     }
   }
@@ -68,7 +81,24 @@ pub fn annotations(source : Source) -> Array[Annotation] {
       waiting.append(found)
     }
   }
+  // At the end of the file they are about a line that does not exist.
+  for entry in waiting {
+    result.push({
+      kind: entry.0,
+      rule_id: entry.1,
+      line: source.line_count() + 1,
+    })
+  }
   result
+}
+
+///|
+/// Whether the annotation is about the rule. The path of the rule file can be a
+/// part of either id.
+pub fn Annotation::is_about(self : Annotation, rule_id : String) -> Bool {
+  self.rule_id == rule_id ||
+  self.rule_id.has_suffix("." + rule_id) ||
+  rule_id.has_suffix("." + self.rule_id)
 }
 
 ///|
@@ -89,9 +119,7 @@ pub fn compare_annotations(
   source : Source,
   findings : Array[Finding],
 ) -> Array[Mismatch] {
-  let about = annotations.filter(a => {
-    a.rule_id == rule_id || a.rule_id.has_suffix("." + rule_id)
-  })
+  let about = annotations.filter(a => a.is_about(rule_id))
   let reported : Map[Int32, Unit] = Map([])
   for finding in findings {
     if finding.rule.id == rule_id && !finding.ignored {

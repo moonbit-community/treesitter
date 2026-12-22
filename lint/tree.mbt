@@ -10,7 +10,7 @@ priv struct SyntaxNode {
   /// The kind of the outermost node this one was reduced from, which tells
   /// `open_in` used as an expression from `open_in` being defined.
   outer_kind : String
-  /// Only known where `Language::optional_children` may name it.
+  /// Only known where `Language::optional_fields` may name it.
   field : String
   /// The canonical text of a leaf.
   text : String?
@@ -72,7 +72,7 @@ fn raw_nodes(language : Language, tree : @treesitter.Tree) -> Array[RawNode] {
     let mut field = ""
     if ancestors.last() is Some(parent) {
       raw[parent].children.push(index)
-      if language.optional_children.contains(raw[parent].kind) {
+      if language.optional_fields.contains(raw[parent].kind) {
         field = cursor.field_name().unwrap_or("")
       }
     }
@@ -80,7 +80,7 @@ fn raw_nodes(language : Language, tree : @treesitter.Tree) -> Array[RawNode] {
       kind: language.renamed_kinds.get_or_default(kind, kind),
       field,
       named: node.is_named(),
-      extra: node.is_extra(),
+      extra: node.is_extra() && !node.is_error(),
       error: node.is_error(),
       missing: node.is_missing(),
       start: node.start_byte(),

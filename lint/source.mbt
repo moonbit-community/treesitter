@@ -105,6 +105,7 @@ fn Source::line_index(self : Source, offset : Int32) -> Int32 {
 ///|
 /// The position of a byte offset.
 pub fn Source::position(self : Source, offset : Int32) -> Position {
+  let offset = offset.clamp(min=0, max=self.bytes.length())
   let line = self.line_index(offset)
   let column = self.characters_before(offset) -
     self.characters_before(self.line_starts[line]) +
@@ -136,6 +137,15 @@ pub fn Source::line_range(self : Source, line : Int32) -> (Int32, Int32) {
     end -= 1
   }
   (start, end)
+}
+
+///|
+/// The length without the white space at the end.
+fn Source::trimmed_length(self : Source) -> Int32 {
+  match trimmed_range(self.bytes, 0, self.bytes.length()) {
+    Some((_, end)) => end
+    None => 0
+  }
 }
 
 ///|

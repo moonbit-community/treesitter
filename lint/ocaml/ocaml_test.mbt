@@ -276,3 +276,68 @@ test "deep nesting and long lists" {
   assert_eq(matches("[...; b; ...]", long).length(), 1)
   assert_eq(matches("[...; $X; ...]", long).length(), 1)
 }
+
+///|
+test "labelled and optional arguments differ" {
+  let code = "let _ = f ?x:o; f ~x:1"
+  check("f ~x:$V", code, ["f ~x:1"])
+  check("f ?x:$V", code, ["f ?x:o"])
+}
+
+///|
+test "`...` in a sequence can stand for nothing" {
+  check("a (); ...; b ()", "let _ = a (); b ()", ["a (); b ()"])
+  check("a (); ...; b ()", "let _ = a (); b (); c (); b ()", [
+    "a (); b ()", "a (); b (); c (); b ()",
+  ])
+  check("...; a (); ...", "let _ = b (); a (); a ()", ["b (); a (); a ()"])
+}
+
+///|
+test "both kinds of strings" {
+  check("\"a\"", "let _ = {|a|}, {x|a|x}, \"a\", \"b\"", [
+    "{|a|}", "{x|a|x}", "\"a\"",
+  ])
+  check("s = \"$\"", "let _ = s = \"a\"; s = \"$\"", ["s = \"$\""])
+  check("f \"=~/^A$/im\"", "let _ = f \"a\"", ["f \"a\""])
+}
+
+///|
+test "a metavariable is not a whole file" {
+  check("$X", "", [])
+  check("$X", "(* comment *)\n", [])
+}
+
+///|
+test "comments in patterns" {
+  check("(* '\"' *) f $X", "let _ = f 1", ["f 1"])
+  check("(* {| *) $x |} *) f $X", "let _ = f 1", ["f 1"])
+}
+
+///|
+test "capitalized metavariables" {
+  check("type t = $C of '$A", "type t = Foo of 'a", ["type t = Foo of 'a"])
+  check(
+    "match $E with $C $R -> $R.field",
+    "let _ = match x with Box r -> r.field",
+    ["match x with Box r -> r.field"],
+  )
+  check("let $F $X ... = $E", "let f x = 1\nlet g x y = 2\nlet h = 3", [
+    "let f x = 1", "let g x y = 2",
+  ])
+}
+
+///|
+test "no part of a pattern is left out" {
+  assert_not_eq(pattern_error("| A -> 1 | B -> 2"), "no error")
+  assert_not_eq(pattern_error("int -> string"), "no error")
+  assert_not_eq(pattern_error("$...F x"), "no error")
+  check("| A -> $X", "let _ = match x with A -> 1 | B -> 2", ["A -> 1"])
+}
+
+///|
+test "long numbers" {
+  let number = "9".repeat(100_000)
+  check("f 9", "let _ = f 9, f \{number}, f \{number}.0", ["f 9"])
+  check("f 1.5", "let _ = f 1.5, f 1_.5, f 1.50", ["f 1.5", "f 1_.5"])
+}

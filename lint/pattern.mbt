@@ -54,6 +54,7 @@ priv struct PatternTree {
   children : Array[PatternNode]
   /// The optional children this pattern does not have, to be ignored in code.
   ignored : Array[String]
+  ignored_fields : Array[String]
   /// `...` stands for one node at least.
   nonempty_ellipsis : Bool
   /// The children that match in any order.
@@ -75,6 +76,7 @@ priv struct PatternArguments {
 priv struct LabeledPattern {
   label : PatternNode
   value : PatternNode?
+  optional : Bool
 }
 
 ///|
@@ -162,7 +164,9 @@ fn string_pattern(
   if content == "..." {
     return Some(AnyString)
   }
-  if content is ['$', ..] && metavariable_end(content, 1) == content.length() {
+  if content.length() > 1 &&
+    content is ['$', ..] &&
+    metavariable_end(content, 1) == content.length() {
     return Some(StringMetavariable(content))
   }
   if content.has_prefix("=~/") && content[3:].rev_find("/") is Some(slash) {
@@ -172,6 +176,7 @@ fn string_pattern(
       "" => ""
       "i" => "(?i)"
       "m" => "(?m)"
+      "im" | "mi" => "(?im)"
       _ =>
         raise PatternError(
           message="unsupported flags `\{flags}` of the regular expression: only `i` and `m` are known",
@@ -376,7 +381,7 @@ fn is_operator(c : UInt16) -> Bool {
 
 ///|
 /// The text to parse for a pattern: bit `n` of `upper` makes the `n`th
-/// ambiguous metavariable a module, and `all_upper` capitalizes everything.
+/// ambiguous metavariable a module, and `all_upper` capitalizes the others.
 fn Lexed::render(
   self : Lexed,
   ambiguous : Array[Int32],
@@ -392,7 +397,7 @@ fn Lexed::render(
         let is_name = self.placeholders[index] is Name(_)
         let capital = is_name &&
           (
-            all_upper ||
+            (all_upper && readings == Lower) ||
             readings == Upper ||
             (
               readings == Either &&
@@ -423,7 +428,7 @@ fn Lexed::placeholder_of(
   }
   for index, placeholder in self.placeholders {
     let name = "\{placeholder_prefix}\{index}_"
-    if text == "'" + name && placeholder is Name(name) {
+    if (text == "'" + name || text == "'M" + name) && placeholder is Name(name) {
       return Some(KindMetavariable(name, kind))
     }
     if text == name || text == "M" + name {
@@ -464,9 +469,10 @@ fn build_pattern(
   let nodes = node.children.map(i => tree.nodes[i])
   let ignored = language.optional_children
     .get_or_default(node.kind, [])
-    .filter(name => {
-      !nodes.iter().any(child => child.kind == name || child.field == name)
-    })
+    .filter(name => !nodes.iter().any(child => child.kind == name))
+  let ignored_fields = language.optional_fields
+    .get_or_default(node.kind, [])
+    .filter(name => !nodes.iter().any(child => child.field == name))
   let unordered_kind = language.unordered_children.get(node.kind)
   let unordered = []
   let ordered = []
@@ -480,7 +486,7 @@ fn build_pattern(
   let calls = language.calls
   let mut arguments = None
   if node.kind == calls.call && !children.is_empty() {
-    if children[0] is Ellipsis {
+    if children[0].is_ellipsis() {
       raise PatternError(
         message="`...` is applied like a function here; separate it from what follows, for example with `;`",
         offset=0,
@@ -502,6 +508,8 @@ fn build_pattern(
           } else {
             None
           },
+          optional: tree.nodes[nodes[i].children[0]].kind ==
+          calls.optional_marker,
         })
       } else {
         positional.push(children[i])
@@ -522,7 +530,12 @@ fn build_pattern(
     text: node.text,
     children: ordered,
     ignored,
-    nonempty_ellipsis: language.nonempty_ellipsis.contains(node.kind),
+    ignored_fields,
+    // In `let $F $X ... = $E` there is a parameter already.
+    nonempty_ellipsis: language.nonempty_ellipsis.contains(node.kind) &&
+    ordered.length() > 1 &&
+    ordered[1].is_ellipsis() &&
+    !(ordered.length() > 2 && nodes[2].named),
     unordered,
     unordered_kind,
     arguments,
@@ -569,11 +582,16 @@ fn parse_reading(
   }
   let index = match select {
     None => 0
-    Some(kind) =>
-      match tree.nodes.search_by(node => node.kind == kind) {
-        Some(index) => index
-        None => return None
+    Some(kind) => {
+      guard tree.nodes.search_by(node => node.kind == kind) is Some(index) else {
+        return None
       }
+      // Never leave out a part of the pattern.
+      if tree.nodes[index].end < tree.source.trimmed_length() {
+        return None
+      }
+      index
+    }
   }
   let node = tree.nodes[index]
   if node.children.is_empty() && node.text.unwrap_or("").is_empty() {
@@ -673,11 +691,12 @@ pub fn Pattern::compile(
   }
   let roots = []
   let contexts = [
-    { after: "", prefix: "", suffix: "", select: None, },
+    { before: "", after: "", prefix: "", suffix: "", select: None, },
     ..language.contexts,
   ]
   for context in contexts {
-    if !ends_with_word(text, context.after) {
+    if !ends_with_word(text, context.after) ||
+      !text.trim_start().has_prefix(context.before) {
       continue
     }
     let lexed = if context.prefix == "" && context.suffix == "" {
@@ -697,9 +716,11 @@ pub fn Pattern::compile(
     }
     if roots.is_empty() {
       // `$C (x)` in a position where only a capitalized name is possible.
-      let reading = lexed.render(ambiguous, 0, true)
-      if parse_reading(language, lexed, reading, context.select) is Some(root) {
-        roots.push(root)
+      for upper in 0..<(1 << ambiguous.length()) {
+        let reading = lexed.render(ambiguous, upper, true)
+        if parse_reading(language, lexed, reading, context.select) is Some(root) {
+          roots.push(root)
+        }
       }
     }
     if !roots.is_empty() {

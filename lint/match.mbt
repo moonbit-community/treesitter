@@ -204,11 +204,11 @@ fn Matcher::subtree(
   }
   let nodes = self.tree.nodes
   let mut children = node.children
-  if !pattern.ignored.is_empty() {
+  if !pattern.ignored.is_empty() || !pattern.ignored_fields.is_empty() {
     children = children.filter(i => {
       let child = nodes[i]
       !pattern.ignored.contains(child.kind) &&
-      !(child.field != "" && pattern.ignored.contains(child.field))
+      !pattern.ignored_fields.contains(child.field)
     })
   }
   if pattern.arguments is Some(arguments) {
@@ -424,6 +424,10 @@ fn Matcher::call(
   let labeled = []
   for index in rest {
     self.budget.step()
+    if nodes[index].kind == self.language.calls.labeled_argument &&
+      nodes[index].broken {
+      return false
+    }
     match self.labeled_argument(index) {
       Some(argument) => labeled.push(argument)
       None => positional.push(index)
@@ -473,7 +477,11 @@ fn Matcher::labels(
     if used[j] {
       continue
     }
-    let (label, value, _) = argument
+    let (label, value, optional) = argument
+    // `~x:e` and `?x:e` pass different values.
+    if optional != pattern.optional {
+      continue
+    }
     used[j] = true
     let stop = self.node(pattern.label, label, () => {
       let next = () => self.labels(arguments, i + 1, labeled, used, k)
@@ -525,6 +533,10 @@ fn Pattern::matches(
         }
         for index in candidates {
           let node = tree.nodes[index]
+          if language.wrappers.contains(node.kind) && !(pattern is Tree(_)) {
+            // A whole file, maybe an empty one.
+            continue
+          }
           ignore(
             matcher.node(pattern, index, () => record(node.start, node.end)),
           )
@@ -539,16 +551,17 @@ fn Pattern::matches(
         } else {
           0
         }:patterns.length() - (if trailing { 1 } else { 0 })].to_owned()
-        for node in tree.nodes {
-          if (node.broken && node.kind != tree.nodes[0].kind) ||
-            node.children.length() < core.length() ||
+        let shortest = core.iter().filter(p => !p.is_ellipsis()).count()
+        for index, node in tree.nodes {
+          if (node.broken && index != 0) ||
+            node.children.length() < shortest ||
             !language.sequences.contains(node.kind) {
             continue
           }
           let children = node.children.filter(i => {
             tree.nodes[i].named || tree.nodes[i].error
           })
-          matcher.windows(core, children, leading, trailing, record)
+          matcher.windows(core, children, leading, trailing, first_only, record)
         }
       }
     }
@@ -564,20 +577,44 @@ fn Matcher::windows(
   children : Array[Int32],
   leading : Bool,
   trailing : Bool,
+  first_only : Bool,
   record : (Int32, Int32) -> Bool raise BudgetExceeded,
 ) -> Unit raise BudgetExceeded {
   let nodes = self.tree.nodes
+  // Where the code without errors around each child starts and ends.
+  let starts = Array::make(children.length(), 0)
+  let ends = Array::make(children.length(), children.length() - 1)
+  for i in 1..<children.length() {
+    starts[i] = if nodes[children[i - 1]].error { i } else { starts[i - 1] }
+  }
+  for i in (children.length() - 1)>..0 {
+    ends[i] = if nodes[children[i + 1]].error { i } else { ends[i + 1] }
+  }
   for first in 0..<children.length() {
+    let recorded : Map[Int32, Unit] = Map([])
     fn from(i : Int32, j : Int32) -> Bool raise BudgetExceeded {
       self.budget.step()
       if i == patterns.length() {
-        let start = if leading { children[0] } else { children[first] }
-        let end = if trailing {
-          children[children.length() - 1]
-        } else {
-          children[j - 1]
+        // `...` cannot be the whole pattern, so there is a node.
+        if j == first {
+          return false
         }
-        return record(nodes[start].outer_start, nodes[end].outer_end)
+        let end = if trailing { ends[j - 1] } else { j - 1 }
+        if first_only {
+          // One match for each range, not for each start.
+          if recorded.contains(end) {
+            return trailing
+          }
+          recorded[end] = ()
+        }
+        let start = if leading { starts[first] } else { first }
+        ignore(
+          record(
+            nodes[children[start]].outer_start,
+            nodes[children[end]].outer_end,
+          ),
+        )
+        return first_only && trailing
       }
       match patterns[i] {
         Ellipsis => {
@@ -593,7 +630,11 @@ fn Matcher::windows(
         }
         EllipsisMetavariable(name) => {
           for next in j..<=children.length() {
-            let at = if j > 0 { nodes[children[j - 1]].outer_end } else { 0 }
+            let at = if j > 0 {
+              nodes[children[j - 1]].outer_end
+            } else {
+              nodes[children[0]].outer_start
+            }
             if self.bind_nodes(name, children[j:next], at, () => {
                 from(i + 1, next)
               }) {

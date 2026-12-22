@@ -206,7 +206,31 @@ fn Evaluation::intersect(
       }
     }
   }
-  result
+  self.distinct(result)
+}
+
+///|
+/// Without the ranges that differ from another one only in metavariables
+/// nothing depends on. Combining lists would multiply them.
+fn Evaluation::distinct(
+  self : Evaluation,
+  ranges : Array[Range],
+) -> Array[Range] {
+  let seen : Map[(Int32, Int32, Bool, Array[(String, Int32, Int32)]), Unit] = Map([],
+  )
+  ranges.filter(range => {
+    let bindings = []
+    for name, binding in range.bindings {
+      if self.used.contains(name) {
+        bindings.push((name, binding.start, binding.end))
+      }
+    }
+    bindings.sort()
+    let key = (range.start, range.end, range.inside, bindings)
+    let is_new = !seen.contains(key)
+    seen[key] = ()
+    is_new
+  })
 }
 
 ///|
@@ -222,24 +246,27 @@ fn Evaluation::formula(
       for formula in formulas {
         result.append(self.formula(formula))
       }
-      result
+      self.distinct(result)
     }
     All(positive~, negative~, conditions~) => {
       // `pattern-inside` comes last, whatever the order in the rule.
       let plain = []
+      let mixed = []
       let inside = []
       for formula in positive {
         let ranges = self.formula(formula)
         if ranges.is_empty() {
           return []
         }
-        if ranges[0].inside {
+        if ranges.iter().all(range => range.inside) {
           inside.push(ranges)
+        } else if ranges.iter().any(range => range.inside) {
+          mixed.push(ranges)
         } else {
           plain.push(ranges)
         }
       }
-      let all = [..plain, ..inside]
+      let all = [..plain, ..mixed, ..inside]
       guard all.get(0) is Some(first) else { return [] }
       let mut ranges = first
       for i in 1..<all.length() {
@@ -380,12 +407,19 @@ pub fn Rule::check(
     }
     seen[(range.start, range.end, message)] = ()
     // Rewriting code the parser did not understand is not safe.
-    let intact = !tree.errors
-      .iter()
-      .any(e => e.0 <= range.end && range.start <= e.1)
+    fn is_intact(start : Int32, end : Int32) {
+      !tree.errors.iter().any(e => e.0 <= end && start <= e.1)
+    }
+
     let fix = match self.fix {
       // Parentheses are kept: `$X` may end up next to another operator.
-      Some(fix) if intact =>
+      Some(fix) if is_intact(range.start, range.end) &&
+        range.bindings
+        .iter()
+        .all(entry => {
+          !fix.contains(entry.0) ||
+          is_intact(entry.1.outer_start, entry.1.outer_end)
+        }) =>
         Some(
           interpolate(fix, name => {
             range.bindings

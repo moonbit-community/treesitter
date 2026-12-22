@@ -122,8 +122,25 @@ fn parse_yaml(text : String) -> Array[Node] raise LoadError {
 let max_metadata_nodes = 100000
 
 ///|
+/// How deep it can be nested.
+let max_metadata_depth = 100
+
+///|
+/// Whether a plain scalar is a number in JSON too, unlike `079` or `1.`.
+fn is_json_number(text : String) -> Bool {
+  text =~ re"^-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+\-]?[0-9]+)?$"
+}
+
+///|
 /// Convert a node to JSON, giving plain scalars their type.
-fn Node::to_json_value(self : Node, count : Ref[Int32]) -> Json raise LoadError {
+fn Node::to_json_value(
+  self : Node,
+  count : Ref[Int32],
+  depth : Int32,
+) -> Json raise LoadError {
+  if depth > max_metadata_depth {
+    raise LoadError("`metadata` is nested too deeply", self.location)
+  }
   count.val += 1
   if count.val > max_metadata_nodes {
     raise LoadError("`metadata` is too large", self.location)
@@ -135,7 +152,7 @@ fn Node::to_json_value(self : Node, count : Ref[Int32]) -> Json raise LoadError 
         "true" | "True" | "TRUE" => Json::boolean(true)
         "false" | "False" | "FALSE" => Json::boolean(false)
         _ =>
-          if text is ['-' | '0'..<='9', ..] {
+          if is_json_number(text) {
             let number = @string.parse_double(text) catch {
               _ => return Json::string(text)
             }
@@ -145,11 +162,12 @@ fn Node::to_json_value(self : Node, count : Ref[Int32]) -> Json raise LoadError 
           }
       }
     Scalar(text, _) => Json::string(text)
-    Sequence(items) => Json::array(items.map(i => i.to_json_value(count)))
+    Sequence(items) =>
+      Json::array(items.map(i => i.to_json_value(count, depth + 1)))
     Mapping(entries) => {
       let object : Map[String, Json] = Map([])
       for entry in entries {
-        object[entry.0.text("a key")] = entry.1.to_json_value(count)
+        object[entry.0.text("a key")] = entry.1.to_json_value(count, depth + 1)
       }
       Json::object(object)
     }

@@ -23,6 +23,8 @@ pub(all) enum Literal {
 /// Extra text around an incomplete pattern that makes it parse, such as
 /// ` with ... -> ...` after `try $BODY`.
 pub(all) struct PatternContext {
+  /// What the pattern has to start with.
+  before : String
   /// The word the pattern has to end with, if not empty.
   after : String
   prefix : String
@@ -76,10 +78,12 @@ pub(all) struct Language {
   string_content : (String, BytesView) -> (Int32, Int32)?
   /// The canonical text of a leaf, given its kind and text.
   canonical_text : (String, String) -> String
-  /// By node kind, the children (kinds or fields) that code may have even
+  /// By node kind, the kinds of the children that code may have even
   /// though the pattern does not.
   optional_children : Map[String, Array[String]]
-  /// Nodes in which `...` stands for one child at least: in `let $F ... = $E`,
+  /// The same with the names of their fields.
+  optional_fields : Map[String, Array[String]]
+  /// Nodes in which `...` alone stands for one child at least: in `let $F ... = $E`,
   /// what has no parameter is not a function.
   nonempty_ellipsis : Array[String]
   /// By node kind, the kind of the children that match in any order, some of

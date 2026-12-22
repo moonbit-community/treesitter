@@ -35,6 +35,7 @@ pub(all) struct Annotation {
   rule_id : String
   line : Int32
 }
+pub fn Annotation::is_about(Self, String) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum AnnotationKind {
@@ -109,6 +110,7 @@ pub(all) struct Language {
   string_content : (String, BytesView) -> (Int32, Int32)?
   canonical_text : (String, String) -> String
   optional_children : Map[String, Array[String]]
+  optional_fields : Map[String, Array[String]]
   nonempty_ellipsis : Array[String]
   unordered_children : Map[String, String]
   sequences : Array[String]
@@ -146,6 +148,7 @@ pub struct Pattern {
 pub fn Pattern::compile(Language, String) -> Self raise PatternError
 
 pub(all) struct PatternContext {
+  before : String
   after : String
   prefix : String
   suffix : String

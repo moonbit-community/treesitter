@@ -378,3 +378,87 @@ test "a bad rule does not stop the others" {
     (Some("b"), 12),
   ])
 }
+
+///|
+test "pattern-either can mix pattern and pattern-inside" {
+  check(
+    (
+      #|patterns:
+      #|  - pattern-either:
+      #|      - pattern: marker ()
+      #|      - pattern-inside: middle $_
+      #|  - pattern: outer $_
+      #|  - pattern: inner ()
+    ),
+    "let _ = marker ()\nlet _ = outer (middle (inner ()))",
+    ["inner ()"],
+  )
+}
+
+///|
+test "nested contexts do not multiply the work" {
+  let inside = "  - pattern-inside: fun $_ -> $_\n".repeat(6)
+  check(
+    "patterns:\n\{inside}  - pattern: target ()",
+    "let _ = " + "fun a -> ".repeat(30) + "target ()",
+    ["target ()"],
+  )
+}
+
+///|
+test "a fix does not copy code with a syntax error" {
+  let (_, findings) = run(
+    (
+      #|patterns:
+      #|  - pattern-inside: let $D = $E in $_
+      #|  - pattern: unwrap $X
+      #|fix: value $X $E
+    ),
+    "let _ = let d = (1 + ) in\n  g ();\n  unwrap o",
+  )
+  assert_eq(findings.length(), 1)
+  assert_true(findings[0].fix is None)
+}
+
+///|
+test "rule files cannot exhaust the loader" {
+  let bomb = StringBuilder()
+  bomb.write_string("pattern-either:\n  - &a0\n    pattern: x\n")
+  for i in 1..<31 {
+    bomb.write_string(
+      "  - &a\{i}\n    pattern-either: [*a\{i - 1}, *a\{i - 1}]\n",
+    )
+  }
+  assert_true(errors(one_rule(bomb.to_string())).contains("too many patterns"))
+  let deep = "[".repeat(150) + "]".repeat(150)
+  assert_true(
+    errors(one_rule("pattern: x\nmetadata: {a: \{deep}}")).contains(
+      "nested too deeply",
+    ),
+  )
+}
+
+///|
+test "metadata has valid numbers" {
+  let file = load(one_rule("pattern: x\nmetadata: {a: 079, b: 1., c: -1.5e3}"))
+  inspect(
+    file.rules[0].metadata.stringify(),
+    content=(
+      #|{"a":"079","b":"1.","c":-1.5e3}
+    ),
+  )
+}
+
+///|
+test "forms of annotations" {
+  let source = @lint.Source::new(
+    b"(* ruleid: a*) (* todoruleid: b *) (* ok: c, d *)\nx\n(* ruleid: e *)",
+  )
+  @debug.assert_eq(@lint.annotations(source).map(a => (a.rule_id, a.line)), [
+    ("a", 2),
+    ("c", 2),
+    ("d", 2),
+    ("b", 2),
+    ("e", 4),
+  ])
+}

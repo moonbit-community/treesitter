@@ -4,9 +4,10 @@
 ///|
 /// The test files of a rule file: same name, other extension.
 async fn test_targets(path : String) -> Array[String] {
+  let directory = path.rev_find("/").unwrap_or(-1)
   let stem = match path.rev_find(".") {
-    Some(dot) => path.clamped_view(end=dot).to_owned()
-    None => path
+    Some(dot) if dot > directory + 1 => path.clamped_view(end=dot).to_owned()
+    _ => path
   }
   let targets = []
   for language in languages {
@@ -55,7 +56,8 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
   let mut failures = 0
   let mut untested = 0
   for path in files {
-    let rules = read_rules(path, failed).rules
+    let file = read_rules(path, failed)
+    let rules = file.rules
     let targets = test_targets(path)
     // For each rule: whether a test file mentions it, and what is wrong.
     let tested : Map[String, Array[String]] = Map([])
@@ -72,25 +74,32 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
         continue
       }
       let annotations = @lint.annotations(tree.source)
+      let rules = rules.filter(rule => rule.language.name == language.name)
       let report = @lint.check_file(tree, rules)
-      for rule in report.abandoned {
-        failed({
-          ..file_problem(target, "the rule took too many steps"),
-          rule_id: Some(rule.id),
-        })
+      for annotation in annotations {
+        if !file.rules.iter().any(rule => annotation.is_about(rule.id)) &&
+          annotation.kind == Reported {
+          failed({
+            ..file_problem(target, "no rule in \{path} has the annotated id"),
+            rule_id: Some(annotation.rule_id),
+            position: Some({ line: annotation.line, column: 1, }),
+          })
+        }
       }
       for rule in rules {
-        let about = annotations
-          .iter()
-          .any(a => a.rule_id == rule.id || a.rule_id.has_suffix("." + rule.id))
+        let about = annotations.iter().any(a => a.is_about(rule.id))
         let mismatches = @lint.compare_annotations(
           rule.id,
           annotations,
           tree.source,
           report.findings,
         )
-        if about || !mismatches.is_empty() {
+        let abandoned = report.abandoned.iter().any(r => r.id == rule.id)
+        if about || abandoned || !mismatches.is_empty() {
           let problems = tested.get_or_default(rule.id, [])
+          if abandoned {
+            problems.push("\{target}: the rule took too many steps")
+          }
           for mismatch in mismatches {
             problems.push(
               if mismatch.unexpected {

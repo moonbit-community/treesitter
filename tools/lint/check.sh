@@ -57,6 +57,9 @@ expect 2 scan -c rules.yaml --strict broken
 expect 2 scan -c rules.yaml missing
 expect 2 scan -c missing.yaml src
 expect 2 scan src
+expect 2 scan --json -l ocaml -e '((' src
+contains out '"type": "Usage error"'
+expect 2 scan -c rules.yaml --max-steps 0 src
 expect 2 scan -l cobol -e x src
 expect 2 scan -l ocaml -e '((' src
 expect 2 scan -l ocaml -e '[...; $X; ...] @ $Y' --max-steps 3 src
@@ -77,9 +80,17 @@ expect 0 scan -c rules.yaml src
 printf 'let a = 1 :: b\nlet \303\251 = 2 :: f (3 :: c)\n' > after.ml
 cmp src/a.ml after.ml
 
-# A failing rule test.
+# --disable-nosem also applies to fixes.
+printf 'let a = [1] @ b (* nosemgrep *)\n' > nosem.ml
+expect 0 scan -c rules.yaml --autofix nosem.ml
+expect 1 scan -c rules.yaml --autofix --disable-nosem nosem.ml
+expect 0 scan -c rules.yaml --disable-nosem nosem.ml
+
+# A failing rule test, and one about an unknown rule.
 printf '(* ruleid: append-singleton *)\nlet a = b\n' > rules.ml
 expect 1 test rules.yaml
 contains out 'annotated with `ruleid`, but not reported'
+printf '(* ruleid: unknown *)\nlet a = b\n' > rules.ml
+expect 2 test rules.yaml
 
 echo "lint check passed"

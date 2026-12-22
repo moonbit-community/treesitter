@@ -106,7 +106,7 @@ A pattern is code. Layout, comments and parentheses do not matter, and
 
 The positional arguments have to be as many as in the pattern: neither partial
 application nor extra arguments match, unless the pattern has `...`. Labelled
-arguments match by name in any order. One that is missing from the pattern
+arguments match by name in any order, `~l` and `?l` being different. One that is missing from the pattern
 prevents a match, but an optional one (`?opt`) does not. `$X` never stands for a
 labelled argument. `a |> f` and `f @@ a` are not `f a`. `C $X` does not match
 `C (a, b)`, which has two arguments.
@@ -139,9 +139,12 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
   Semgrep, `rec` is ignored, so this includes `let rec f ... in f`.
 - After a nested `let ... in`, what follows belongs to its body: `a; ...; b` does
   not match across it.
+- `try $E` reports the whole `try`, with its cases.
 - Function parameters match as they are written: `~x` is not `~(x : int)`.
 - Code in optional parameter defaults, `else begin ... end` and some other
   places is searched, where Semgrep 1.136 misses it.
+- Metavariables in the content of attributes and `{%ext|...|}` strings are an
+  error.
 - Columns are in code points, and a rule over its budget gives status 2.
 
 ## Testing rules
@@ -150,7 +153,7 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
 `rules.mli` next to it. `ruleid: some-rule` in a comment says that the rule reports the next
 line, and `ok: some-rule` that it does not; what is reported without annotation is
 a failure. `todoruleid` and `todook` mark known mistakes of a rule, which do
-not count.
+not count. A `ruleid` for a rule that is not in the file is an error.
 
 `sh tools/lint/semgrep_rules.sh` runs the OCaml rules of
 [semgrep-rules](https://github.com/semgrep/semgrep-rules) against their own

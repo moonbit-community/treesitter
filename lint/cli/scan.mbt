@@ -180,7 +180,17 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
     fixed: 0,
   }
   fn usage(message : String) -> Int32 {
-    @support.print_err("error: \{message}\n")
+    state.problem({
+      level: "error",
+      kind: "Usage error",
+      message,
+      path: "",
+      rule_id: None,
+      position: None,
+    })
+    if state.json {
+      state.print_json()
+    }
     exit_error
   }
 
@@ -189,6 +199,7 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
     Err(message) => return usage(message)
   }
   let max_steps = match number_argument(matches, "max-steps") {
+    Ok(0) => return usage("--max-steps cannot be 0")
     Ok(n) => n
     Err(message) => return usage(message)
   }
@@ -210,7 +221,11 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
     state.problem({
       level: "error",
       kind: "Config error",
-      message: "no rules to run: the rule files have none for the supported languages",
+      message: if state.skipped_rules.is_empty() {
+        "no rules to run: no rule was found"
+      } else {
+        "no rules to run: the rule files have none for the supported languages"
+      },
       path: "",
       rule_id: None,
       position: None,
@@ -236,7 +251,7 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
     state.file(path, rules, options)
   }
   if state.json {
-    @support.print_out(@support.to_string_pretty(state.to_json_report()) + "\n")
+    state.print_json()
   } else {
     state.summary(rules.length(), options)
   }
@@ -249,6 +264,11 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
   } else {
     exit_ok
   }
+}
+
+///|
+fn Scan::print_json(self : Scan) -> Unit {
+  @support.print_out(@support.to_string_pretty(self.to_json_report()) + "\n")
 }
 
 ///|
@@ -285,15 +305,16 @@ async fn Scan::file(
     return
   }
   let rules = rules.filter(rule => rule.language.name == language.name)
+  if options.max_bytes > 0 &&
+    (@fs.file_size(path) catch { _ => 0L }) > options.max_bytes.to_int64() {
+    self.skipped.push((path, "larger than \{options.max_bytes} bytes"))
+    return
+  }
   let bytes = @support.read_file(path) catch {
     e => {
       self.problem(file_problem(path, @support.io_error_message(e)))
       return
     }
-  }
-  if options.max_bytes > 0 && bytes.length() > options.max_bytes {
-    self.skipped.push((path, "larger than \{options.max_bytes} bytes"))
-    return
   }
   guard parse_file(language, path, bytes) is Some(tree) else {
     self.problem(file_problem(path, "the file cannot be parsed"))
@@ -335,7 +356,12 @@ async fn Scan::file(
     }
   }
   if options.fix {
-    let (fixed, count) = @lint.apply_fixes(tree.source, report.findings)
+    let findings = if options.show_ignored {
+      report.findings.map(finding => { ..finding, ignored: false, })
+    } else {
+      report.findings
+    }
+    let (fixed, count) = @lint.apply_fixes(tree.source, findings)
     if count > 0 {
       if !options.dry_run {
         @fs.write_file(path, fixed) catch {

@@ -15,30 +15,35 @@ pub let ocaml : @lint.Language = {
   ],
   separators: [";", ",", "|", ";;"],
   atoms: ["character", "attribute_payload", "unit"],
-  renamed_kinds: { "empty_list": "list_expression" },
+  renamed_kinds: {
+    "empty_list": "list_expression",
+    "quoted_string": "string",
+    "extended_module_path": "module_path",
+  },
   kind_classes: {
     "value_name": "value",
     "value_pattern": "value",
     "label_name": "value",
     "field_name": "value",
-    "quoted_string": "string",
-    "extended_module_path": "module_path",
   },
   string_content,
   canonical_text,
   optional_children: {
     "if_expression": ["else_clause"],
     "value_definition": ["rec"],
-    "let_binding": [":", "type", "item_attribute"],
+    "let_binding": [":", "item_attribute"],
     "type_definition": ["nonrec", "item_attribute"],
   },
+  optional_fields: { "let_binding": ["type"] },
   nonempty_ellipsis: ["let_binding"],
   unordered_children: {
     "try_expression": "match_case",
     "match_expression": "match_case",
     "function_expression": "match_case",
   },
-  sequences: ["compilation_unit", "structure", "sequence_expression"],
+  sequences: [
+    "compilation_unit", "structure", "signature", "sequence_expression",
+  ],
   calls: {
     call: "application_expression",
     labeled_argument: "labeled_argument",
@@ -51,13 +56,25 @@ pub let ocaml : @lint.Language = {
   capitalized_after: ["open", "include", "module", "functor"],
   contexts: [
     // let $X = $E in
-    { after: "in", prefix: "", suffix: " ...", select: None, },
+    { before: "", after: "in", prefix: "", suffix: " ...", select: None, },
     // try $E
-    { after: "", prefix: "", suffix: " with ... -> ...", select: None, },
+    {
+      before: "",
+      after: "",
+      prefix: "",
+      suffix: " with ... -> ...",
+      select: None,
+    },
     // if $C
-    { after: "", prefix: "", suffix: " then ...", select: None, },
+    { before: "", after: "", prefix: "", suffix: " then ...", select: None, },
     // | $P -> $E
-    { after: "", prefix: "function ", suffix: "", select: Some("match_case"), },
+    {
+      before: "|",
+      after: "",
+      prefix: "function ",
+      suffix: "",
+      select: Some("match_case"),
+    },
   ],
 }
 
@@ -66,8 +83,9 @@ pub let ocaml : @lint.Language = {
 fn string_content(kind : String, text : BytesView) -> (Int32, Int32)? {
   let length = text.length()
   match kind {
-    "string" if length >= 2 && text[length - 1] == b'"' => Some((1, length - 1))
-    "quoted_string" => {
+    "string" if length >= 2 && text[0] == b'"' && text[length - 1] == b'"' =>
+      Some((1, length - 1))
+    "string" if length >= 2 && text[0] == b'{' => {
       let mut start = 0
       while start < length && text[start] != b'|' {
         start += 1
@@ -114,6 +132,11 @@ fn canonical_number(text : String) -> String {
     ['0', 'u', .. rest] => (10, rest)
     rest => (10, rest)
   }
+  let integer = digits.iter().take_while(c => c.is_ascii_hexdigit()).count()
+  if (radix == 10 && digits.contains_any(chars=".eE")) || integer > 1000 {
+    // Converting takes quadratic time; nobody writes such numbers twice.
+    return text
+  }
   let mut value = 0N
   let mut count = 0
   for c in digits {
@@ -153,8 +176,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
 
   let c = at(start)
   if c == '"' {
-    let end = string_end(text, start)
-    let closed = end > start + 1 && at(end - 1) == '"'
+    let (end, closed) = string_end(text, start)
     return Some(
       StringLiteral(
         end~,
@@ -167,7 +189,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   if c == '{' {
     return quoted_string(text, start)
   }
-  if c == '(' && at(start + 1) == '*' && at(start + 2) != ')' {
+  if c == '(' && at(start + 1) == '*' {
     return Some(Opaque(comment_end(text, start)))
   }
   if c == '\'' {
@@ -208,16 +230,17 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
 }
 
 ///|
-fn string_end(text : String, start : Int32) -> Int32 {
+/// The end of the string literal at `start`, and whether it is closed.
+fn string_end(text : String, start : Int32) -> (Int32, Bool) {
   let mut i = start + 1
   while i < text.length() {
     match text[i] {
       '\\' => i += 2
-      '"' => return i + 1
+      '"' => return (i + 1, true)
       _ => i += 1
     }
   }
-  text.length()
+  (text.length(), false)
 }
 
 ///|
@@ -245,7 +268,7 @@ fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
 }
 
 ///|
-/// Comments nest, and strings in them are strings.
+/// Comments nest, and strings and characters in them count as such.
 fn comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
@@ -260,8 +283,9 @@ fn comment_end(text : String, start : Int32) -> Int32 {
       if depth == 0 {
         return i
       }
-    } else if text[i] == '"' {
-      i = string_end(text, i)
+    } else if text[i] is ('"' | '\'' | '{') &&
+      literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) {
+      i = end
     } else {
       i += 1
     }

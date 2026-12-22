@@ -25,6 +25,10 @@ pub(all) struct RuleFile {
 let max_formula_depth = 50
 
 ///|
+/// How many operators a rule can have, aliases expanded.
+let max_formulas = 10000
+
+///|
 /// Load the rules in the text of a YAML file for the given languages. A rule
 /// with an error does not prevent the others from being loaded.
 pub fn load(text : String, languages : Array[@lint.Language]) -> RuleFile {
@@ -148,7 +152,7 @@ fn load_rule(
       "id" | "message" | "severity" | "languages" => ()
       "metadata" => {
         ignore(node.entries("`metadata`"))
-        metadata = node.to_json_value(Ref(0))
+        metadata = node.to_json_value(Ref(0), 0)
       }
       "fix" => {
         let text = node.text("`fix`")
@@ -171,7 +175,7 @@ fn load_rule(
             location,
           )
         }
-        formula = Some(load_formula(key, node, location, language, 0))
+        formula = Some(load_formula(key, node, location, language, 0, Ref(0)))
       }
       "pattern-not"
       | "pattern-inside"
@@ -240,7 +244,12 @@ fn load_formula(
   location : Location,
   language : @lint.Language,
   depth : Int32,
+  count : Ref[Int32],
 ) -> @lint.Formula raise LoadError {
+  count.val += 1
+  if count.val > max_formulas {
+    raise LoadError("the rule has too many patterns", location)
+  }
   if depth > max_formula_depth {
     raise LoadError("the patterns are nested too deeply", location)
   }
@@ -251,14 +260,16 @@ fn load_formula(
       let formulas = []
       for item in node.items("`pattern-either`") {
         let (key, value, location) = operator(item, "`pattern-either`")
-        formulas.push(load_formula(key, value, location, language, depth + 1))
+        formulas.push(
+          load_formula(key, value, location, language, depth + 1, count),
+        )
       }
       if formulas.is_empty() {
         raise LoadError("`pattern-either` is empty", location)
       }
       Either(formulas)
     }
-    "patterns" => load_all(node, location, language, depth)
+    "patterns" => load_all(node, location, language, depth, count)
     "pattern-not" | "pattern-not-inside" | "metavariable-regex" =>
       raise LoadError(
         "`\{key}` is only allowed directly under `patterns`",
@@ -291,6 +302,7 @@ fn load_all(
   location : Location,
   language : @lint.Language,
   depth : Int32,
+  count : Ref[Int32],
 ) -> @lint.Formula raise LoadError {
   let positive : Array[@lint.Formula] = []
   let negative : Array[@lint.Formula] = []
@@ -303,7 +315,9 @@ fn load_all(
         negative.push(Inside(load_pattern(value, language)))
       "metavariable-regex" => conditions.push((load_condition(value), location))
       _ =>
-        positive.push(load_formula(key, value, location, language, depth + 1))
+        positive.push(
+          load_formula(key, value, location, language, depth + 1, count),
+        )
     }
   }
   if positive.is_empty() {
