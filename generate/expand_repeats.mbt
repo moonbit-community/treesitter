@@ -39,8 +39,8 @@ fn Expander::expand_root(
   pool : RulePool,
   root : RuleId,
   var_name : StrId,
-  aux_repeat_counter : Ref[Int32],
 ) -> Unit raise ExpandRepeatsError {
+  let mut aux_repeat_counter = 0
   self.stack.clear()
   self.stack.push(Visit(root))
   while self.stack.pop() is Some(task) {
@@ -69,35 +69,30 @@ fn Expander::expand_root(
         }
         // For repetitions, introduce an auxiliary rule that contains the
         // repeated content, but can also contain a recursive binary tree structure.
-        let hash = pool.subtree_hash(content)
-        let existing = match self.memo.get(hash) {
-          Some(candidates) =>
-            for candidate in candidates {
-              let (node, symbol) = candidate
-              if pool.subtree_eq(node, content) {
-                break Some(symbol)
-              }
-            } nobreak {
-              None
-            }
-          None => None
+        let candidates = self.memo.get_or_init(pool.subtree_hash(content), () => {
+          []
+        })
+        let existing = for candidate in candidates {
+          let (node, symbol) = candidate
+          if pool.subtree_eq(node, content) {
+            break Some(symbol)
+          }
+        } nobreak {
+          None
         }
         if existing is Some(symbol) {
           pool.set_node(id, Sym(symbol))
           continue
         }
-        aux_repeat_counter.val += 1
-        let name = "\{pool.resolve(var_name)}_repeat\{aux_repeat_counter.val}"
+        aux_repeat_counter += 1
+        let name = "\{pool.resolve(var_name)}_repeat\{aux_repeat_counter}"
         let name = pool.intern(name)
         // Aux rules are appended after the original variables, so they occupy
         // non-terminal indices `preceding..`. The aux stands for `Repeat(content)`,
         // which matches zero width exactly when `content` does.
         let symbol = Symbol::non_terminal(self.preceding + self.aux.length())
         self.zero_width.push_variable(width)
-        match self.memo.get(hash) {
-          Some(candidates) => candidates.push((content, symbol))
-          None => self.memo[hash] = [(content, symbol)]
-        }
+        candidates.push((content, symbol))
         let root = wrap_in_binary_tree(pool, symbol, content)
         self.aux.push({ name, root, })
         pool.set_node(id, Sym(symbol))
@@ -332,7 +327,6 @@ fn expand_repeats(
   }
   for i in 0..<grammar.variables.length() {
     let { name, root, } = grammar.variables[i]
-    let aux_repeat_count : Ref[Int32] = { val: 0, }
 
     // A hidden variable with a top level repetition becomes its own recursive binary
     // tree instead of gaining an auxiliary rule, and can no longer be inlined.
@@ -340,7 +334,7 @@ fn expand_repeats(
       if expander.zero_width.eval(grammar.pool, content).eof_nullable {
         raise ExpandRepeatsError(grammar.pool.resolve(name))
       }
-      expander.expand_root(grammar.pool, content, name, aux_repeat_count)
+      expander.expand_root(grammar.pool, content, name)
       grammar.variables[i] = {
         name,
         root: wrap_in_binary_tree(
@@ -353,7 +347,7 @@ fn expand_repeats(
       meta.inline.retain(s => s != Symbol::non_terminal(i))
       continue
     }
-    expander.expand_root(grammar.pool, root, name, aux_repeat_count)
+    expander.expand_root(grammar.pool, root, name)
   }
   for variable in expander.aux {
     grammar.variables.push(variable)

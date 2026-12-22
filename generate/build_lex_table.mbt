@@ -339,6 +339,18 @@ fn any_new_terminal_conflicts(
 }
 
 ///|
+/// Updates the targets of the state's transitions to their `new_ids`.
+fn LexState::renumber(self : LexState, new_ids : Array[Int32]) -> Unit {
+  self.advance_actions.map_in_place(advance => {
+    let (chars, action) = advance
+    (chars, { ..action, state: new_ids[action.state], })
+  })
+  if self.eof_action is Some(eof_action) {
+    self.eof_action = Some({ ..eof_action, state: new_ids[eof_action.state], })
+  }
+}
+
+///|
 fn minimize_lex_table(table : LexTable, parse_table : ParseTable) -> Unit {
   // Initially group the states by their accept action and their
   // valid lookahead characters.
@@ -357,8 +369,8 @@ fn minimize_lex_table(table : LexTable, parse_table : ParseTable) -> Unit {
   }
   // Upstream collects the groups in hash order and then sorts them. The groups
   // are disjoint, so the sort is total and the hash order unobservable.
-  let state_ids_by_group_id = state_ids_by_signature.values().collect()
-  state_ids_by_group_id.sort_by(compare_int_lists)
+  let state_ids_by_group_id = state_ids_by_signature.values().to_array()
+  state_ids_by_group_id.sort_by(Array::lexical_compare)
   let mut error_group_index = 0
   for index, group in state_ids_by_group_id {
     if group.contains(0) {
@@ -387,35 +399,13 @@ fn minimize_lex_table(table : LexTable, parse_table : ParseTable) -> Unit {
   for state_ids in state_ids_by_group_id {
     let new_state = table.states[state_ids[0]]
     table.states[state_ids[0]] = LexState::new()
-    new_state.advance_actions = new_state.advance_actions.map(advance => {
-      let (chars, action) = advance
-      (chars, { ..action, state: group_ids_by_state_id[action.state], })
-    })
-    if new_state.eof_action is Some(eof_action) {
-      new_state.eof_action = Some({
-        ..eof_action,
-        state: group_ids_by_state_id[eof_action.state],
-      })
-    }
+    new_state.renumber(group_ids_by_state_id)
     new_states.push(new_state)
   }
   for state in parse_table.states {
     state.lex_state_id = group_ids_by_state_id[state.lex_state_id]
   }
   table.states = new_states
-}
-
-///|
-/// Rust's `Ord` for `Vec<u32>`.
-fn compare_int_lists(a : Array[Int32], b : Array[Int32]) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let c = a[i].compare(b[i])
-    if c != 0 {
-      return c
-    }
-  }
-  a.length().compare(b.length())
 }
 
 ///|
@@ -453,55 +443,24 @@ fn lex_states_differ(
 ///|
 /// Rust's derived `Ord` for `LexState`.
 fn compare_lex_states(a : LexState, b : LexState) -> Int32 {
-  let c = match (a.accept_action, b.accept_action) {
-    (None, None) => 0
-    (None, Some(_)) => -1
-    (Some(_), None) => 1
-    (Some(x), Some(y)) => Compare::compare(x, y)
-  }
+  let c = a.accept_action.compare(b.accept_action)
   if c != 0 {
     return c
   }
-  let c = match (a.eof_action, b.eof_action) {
-    (None, None) => 0
-    (None, Some(_)) => -1
-    (Some(_), None) => 1
-    (Some(x), Some(y)) => Compare::compare(x, y)
-  }
+  let c = a.eof_action.compare(b.eof_action)
   if c != 0 {
     return c
   }
-  let n = if a.advance_actions.length() < b.advance_actions.length() {
-    a.advance_actions.length()
-  } else {
-    b.advance_actions.length()
-  }
-  for i in 0..<n {
-    let (ca, aa) = a.advance_actions[i]
-    let (cb, ab) = b.advance_actions[i]
-    let c = Compare::compare(ca, cb)
-    if c != 0 {
-      return c
-    }
-    let c = Compare::compare(aa, ab)
-    if c != 0 {
-      return c
-    }
-  }
-  a.advance_actions.length().compare(b.advance_actions.length())
+  a.advance_actions.lexical_compare(b.advance_actions)
 }
 
 ///|
 fn sort_states(table : LexTable, parse_table : ParseTable) -> Unit {
   // Get a mapping of old state index -> new_state_index
   let old_ids_by_new_id = Array::makei(table.states.length(), i => i)
-  let rest = old_ids_by_new_id[1:].to_owned()
-  stable_sort_by(rest, (a, b) => {
-    compare_lex_states(table.states[a], table.states[b])
-  })
-  for i, id in rest {
-    old_ids_by_new_id[i + 1] = id
-  }
+  old_ids_by_new_id
+  .mut_view(start=1)
+  .stable_sort_by((a, b) => compare_lex_states(table.states[a], table.states[b]))
 
   // Get the inverse mapping
   let new_ids_by_old_id = Array::make(old_ids_by_new_id.length(), 0)
@@ -513,16 +472,7 @@ fn sort_states(table : LexTable, parse_table : ParseTable) -> Unit {
   // the new ordering.
   table.states = old_ids_by_new_id.map(old_id => {
     let state = table.states[old_id]
-    state.advance_actions = state.advance_actions.map(advance => {
-      let (chars, action) = advance
-      (chars, { ..action, state: new_ids_by_old_id[action.state], })
-    })
-    if state.eof_action is Some(eof_action) {
-      state.eof_action = Some({
-        ..eof_action,
-        state: new_ids_by_old_id[eof_action.state],
-      })
-    }
+    state.renumber(new_ids_by_old_id)
     state
   })
 

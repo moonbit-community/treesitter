@@ -95,16 +95,10 @@ fn ChoiceCursor::select(self : ChoiceCursor, len : Int32) -> Int32 {
 /// Find the latest path that we can advance and discard every decision after it.
 /// Returns whether a new path could be found.
 fn ChoiceCursor::advance(self : ChoiceCursor) -> Bool {
-  for depth = self.arities.length() - 1; depth >= 0; depth = depth - 1 {
+  for depth in self.arities.length()>..0 {
     let selected = self.decisions.get(depth).unwrap_or(0)
     if selected + 1 < self.arities[depth] {
-      // `Vec::resize(depth + 1, 0)`
-      if self.decisions.length() > depth + 1 {
-        self.decisions.truncate(depth + 1)
-      }
-      while self.decisions.length() < depth + 1 {
-        self.decisions.push(0)
-      }
+      self.decisions.resize(depth + 1, 0)
       self.decisions[depth] = selected + 1
       return true
     }
@@ -297,22 +291,16 @@ fn flatten_apply(
 /// identical one. A path with `eof()` anywhere but the final step is discarded,
 /// since such a production could never be completed.
 fn flatten_emit(st : FlattenState, out : ProductionStore) -> Bool {
-  let last = if st.steps.length() > 0 { st.steps.length() - 1 } else { 0 }
-  let eof_index = for i, step in st.steps {
+  for i, step in st.steps {
     if step.symbol == symbol_end {
-      break Some(i)
+      if i != st.steps.length() - 1 {
+        return false
+      }
+      ignore(st.steps.pop())
+      return flatten_emit_ready(st, out, true)
     }
-  } nobreak {
-    None
   }
-  guard eof_index is Some(eof_index) else {
-    return flatten_emit_ready(st, out, false)
-  }
-  if eof_index != last {
-    return false
-  }
-  ignore(st.steps.pop())
-  flatten_emit_ready(st, out, true)
+  flatten_emit_ready(st, out, false)
 }
 
 ///|
@@ -326,26 +314,16 @@ fn flatten_emit_ready(
     dynamic_precedence: st.dyn_prec,
     requires_eof_lookahead,
   }
-  let hash = Hash::hash(production)
-  match st.emitted.get(hash) {
-    Some(candidates) =>
-      for index in candidates {
-        if out.production(index) == production {
-          // This variable already has an identical production.
-          return true
-        }
-      }
-    None => ()
+  let candidates = st.emitted.get_or_init(Hash::hash(production), () => [])
+  for index in candidates {
+    if out.production(index) == production {
+      // This variable already has an identical production.
+      return true
+    }
   }
-  let index = out.productions.length()
-  match st.emitted.get(hash) {
-    Some(candidates) => candidates.push(index)
-    None => st.emitted[hash] = [index]
-  }
+  candidates.push(out.productions.length())
   let steps_start = out.steps.length()
-  for step in st.steps {
-    out.steps.push(step)
-  }
+  out.steps.append(st.steps[:])
   out.productions.push({
     steps_start,
     steps_len: st.steps.length(),
