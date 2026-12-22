@@ -19,9 +19,9 @@ let max_pattern_nodes = 1000
 let max_ambiguous_metavariables = 4
 
 ///|
-/// With more metavariables than this, either none or all of them are
-/// capitalized; every one doubles the number of trees to try.
-let max_capital_choices = 5
+/// About how many sets of metavariables to try to capitalize; every one is
+/// another tree. All sets of seven metavariables are tried.
+let max_capital_choices = 127
 
 ///|
 /// The prefix of the names standing for metavariables.
@@ -277,7 +277,7 @@ fn lex_pattern(language : Language, text : String) -> Lexed raise PatternError {
       Some(Opaque(end)) =>
         if end > i {
           let word = text.clamped_view(start=i, end~).to_owned()
-          if is_word(text[i]) {
+          if is_word(text[i]) || text[i] >= 0x80 {
             previous_word = word
           }
           i = end
@@ -709,24 +709,17 @@ fn Lexed::capital_choices(self : Lexed) -> Array[Array[Int32]] {
       lower.push(index)
     }
   }
-  if lower.is_empty() {
-    return []
-  }
-  if lower.length() > max_capital_choices {
-    return [lower]
-  }
-  let choices = []
-  for bits in 1..<(1 << lower.length()) {
-    let choice = []
-    for i, index in lower {
-      if ((bits >> i) & 1) == 1 {
-        choice.push(index)
-      }
+  // Positions in `lower`, each set followed by those with one more.
+  let choices : Array[Array[Int32]] = lower.mapi((i, _) => [i])
+  let mut next = 0
+  while next < choices.length() && choices.length() < max_capital_choices {
+    let choice = choices[next]
+    next += 1
+    for i in (choice[choice.length() - 1] + 1)..<lower.length() {
+      choices.push([..choice, i])
     }
-    choices.push(choice)
   }
-  choices.sort_by((a, b) => a.length().compare(b.length()))
-  choices
+  choices.map(choice => choice.map(i => lower[i]))
 }
 
 ///|

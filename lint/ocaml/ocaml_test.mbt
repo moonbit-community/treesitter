@@ -469,3 +469,18 @@ test "names and quotes in patterns" {
   check("f é' '\"' $X", "let _ = f é' '\"' 1", ["f é' '\"' 1"])
   check("(* '''\"' *) f $X", "let _ = f 1", ["f 1"])
 }
+
+///|
+test "capitalized metavariables among many" {
+  check(
+    "let $F ($C ($A, $B)) = $E1 + $E2",
+    "let add (Pair (x, y)) = x + y\nlet Box (Pair (x, y)) = x + y",
+    ["let add (Pair (x, y)) = x + y"],
+  )
+  check(
+    "match $X with | $C $A -> f $P $Q $R $S $T $U",
+    "let _ = match e with | A x -> f 1 2 3 4 5 6",
+    ["match e with | A x -> f 1 2 3 4 5 6"],
+  )
+  check("open État\n;;\n$R.x", "open État\n;;\nr.x", ["open État\n;;\nr.x"])
+}
