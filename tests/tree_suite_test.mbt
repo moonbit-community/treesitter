@@ -197,7 +197,6 @@ async test "tree_edit" {
 
   // replacement that starts in whitespace and extends beyond the end of the tree:
   // shift the token's start position and empty out its content.
-  let tree = tree
   tree.edit({
     start_byte: 6,
     old_end_byte: 90,
@@ -412,7 +411,14 @@ async test "tree_cursor_child_for_point" {
   guard get_parsing_language("javascript") is Some(language) else { return }
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
-  let source = "\n    [\n        one,\n        {\n            two: tree\n        },\n        four, five, six\n    ];"[1:].to_owned()
+  let source =
+    #|    [
+    #|        one,
+    #|        {
+    #|            two: tree
+    #|        },
+    #|        four, five, six
+    #|    ];
   let tree = parse(parser, source)
   let c = tree.walk()
   assert_eq(c.node().kind(), "program")
@@ -535,7 +541,7 @@ async test "tree_node_equality" {
 ///|
 /// `index_of` of tree_test.rs.
 fn index_of(text : Array[Byte], substring : String) -> Int32 {
-  byte_find(@utf8.decode_lossy(Bytes::from_array(text)), substring)
+  Bytes::from_array(text).find(utf8(substring)).unwrap()
 }
 
 ///|
@@ -640,7 +646,6 @@ async test "get_changed_ranges" {
 
   // Wrapping elements in larger expressions
   let tree = Ref(tree)
-  let source_code = source_code.copy()
 
   // Replace `null` with the binary expression `b === null`
   let edit1 = edit(index_of(source_code, "null"), 0, "b === ")
