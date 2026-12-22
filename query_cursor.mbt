@@ -187,71 +187,81 @@ pub fn[T : TextProvider] QueryMatch::satisfies_text_predicates(
   query : Query,
   text_provider : T,
 ) -> Bool {
-  query.text_predicates[self.pattern_index]
-  .iter()
-  .all(predicate => {
-    match predicate {
-      EqCapture(i, j, is_positive, match_all_nodes) => {
-        let nodes_1 = self.nodes_for_capture_index(i).to_array()
-        let nodes_2 = self.nodes_for_capture_index(j).to_array()
-        let n = if nodes_1.length() < nodes_2.length() {
-          nodes_1.length()
-        } else {
-          nodes_2.length()
-        }
-        for k in 0..<n {
-          // Both chunk iterators are created before either is consumed.
-          let chunks1 = text_provider.text(nodes_1[k])
-          let chunks2 = text_provider.text(nodes_2[k])
-          let text1 = get_text(chunks1)
-          let text2 = get_text(chunks2)
-          let is_positive_match = text1 == text2
-          if is_positive_match != is_positive && match_all_nodes {
-            return false
-          }
-          if is_positive_match == is_positive && !match_all_nodes {
-            return true
-          }
-        }
-        nodes_1.length() == nodes_2.length()
-      }
-      EqString(i, s, is_positive, match_all_nodes) => {
-        for node in self.nodes_for_capture_index(i) {
-          let text = get_text(text_provider.text(node))
-          let is_positive_match = text == s[:]
-          if is_positive_match != is_positive && match_all_nodes {
-            return false
-          }
-          if is_positive_match == is_positive && !match_all_nodes {
-            return true
-          }
-        }
-        true
-      }
-      MatchString(i, r, is_positive, match_all_nodes) => {
-        for node in self.nodes_for_capture_index(i) {
-          let text = get_text(text_provider.text(node))
-          let is_positive_match = r.is_match(text)
-          if is_positive_match != is_positive && match_all_nodes {
-            return false
-          }
-          if is_positive_match == is_positive && !match_all_nodes {
-            return true
-          }
-        }
-        true
-      }
-      AnyString(i, v, is_positive) => {
-        for node in self.nodes_for_capture_index(i) {
-          let text = get_text(text_provider.text(node))
-          if v.iter().any(s => text == s[:]) != is_positive {
-            return false
-          }
-        }
-        true
-      }
+  for predicate in query.text_predicates[self.pattern_index] {
+    if !self.satisfies_text_predicate(predicate, text_provider) {
+      return false
     }
-  })
+  }
+  true
+}
+
+///|
+fn[T : TextProvider] QueryMatch::satisfies_text_predicate(
+  self : QueryMatch,
+  predicate : TextPredicateCapture,
+  text_provider : T,
+) -> Bool {
+  match predicate {
+    EqCapture(i, j, is_positive, match_all_nodes) => {
+      let nodes_1 = self.nodes_for_capture_index(i).to_array()
+      let nodes_2 = self.nodes_for_capture_index(j).to_array()
+      let n = if nodes_1.length() < nodes_2.length() {
+        nodes_1.length()
+      } else {
+        nodes_2.length()
+      }
+      for k in 0..<n {
+        // Both chunk iterators are created before either is consumed.
+        let chunks1 = text_provider.text(nodes_1[k])
+        let chunks2 = text_provider.text(nodes_2[k])
+        let text1 = get_text(chunks1)
+        let text2 = get_text(chunks2)
+        let is_positive_match = text1 == text2
+        if is_positive_match != is_positive && match_all_nodes {
+          return false
+        }
+        if is_positive_match == is_positive && !match_all_nodes {
+          return true
+        }
+      }
+      nodes_1.length() == nodes_2.length()
+    }
+    EqString(i, s, is_positive, match_all_nodes) => {
+      for node in self.nodes_for_capture_index(i) {
+        let text = get_text(text_provider.text(node))
+        let is_positive_match = text == s[:]
+        if is_positive_match != is_positive && match_all_nodes {
+          return false
+        }
+        if is_positive_match == is_positive && !match_all_nodes {
+          return true
+        }
+      }
+      true
+    }
+    MatchString(i, r, is_positive, match_all_nodes) => {
+      for node in self.nodes_for_capture_index(i) {
+        let text = get_text(text_provider.text(node))
+        let is_positive_match = r.is_match(text)
+        if is_positive_match != is_positive && match_all_nodes {
+          return false
+        }
+        if is_positive_match == is_positive && !match_all_nodes {
+          return true
+        }
+      }
+      true
+    }
+    AnyString(i, v, is_positive) => {
+      for node in self.nodes_for_capture_index(i) {
+        let text = get_text(text_provider.text(node))
+        if v.iter().any(s => text == s[:]) != is_positive {
+          return false
+        }
+      }
+      true
+    }
+  }
 }
 
 ///|
