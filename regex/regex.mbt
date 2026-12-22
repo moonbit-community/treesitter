@@ -201,9 +201,7 @@ fn has_unicode_word_boundary(hir : @hir.Hir) -> Bool {
     WordEndUnicode,
     WordStartHalfUnicode,
     WordEndHalfUnicode,
-  ]
-  .iter()
-  .any(look => looks.contains(look))
+  ].any(look => looks.contains(look))
 }
 
 ///|
