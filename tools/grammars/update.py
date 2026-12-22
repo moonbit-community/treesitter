@@ -756,8 +756,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         for name in pool.map(generate, entries):
             print(f'grammars/{name}')
-    # The workspace: the core module and every grammar module.
-    members = ['.'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
+    # The workspace: the core module, the linter and every grammar module.
+    members = ['.', './lint'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
     (ROOT / 'moon.work').write_text('members = [\n' + ''.join(f'  "{m}",\n' for m in members) + ']\n')
 
 

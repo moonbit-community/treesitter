@@ -1,0 +1,36 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbit-community/treesitter-lint/rules"
+
+import {
+  "moonbit-community/treesitter-lint",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn load(String, Array[@treesitter-lint.Language]) -> RuleFile
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Location {
+  line : Int32
+  column : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RuleError {
+  rule_id : String?
+  location : Location
+  message : String
+}
+
+pub(all) struct RuleFile {
+  rules : Array[@treesitter-lint.Rule]
+  errors : Array[RuleError]
+  skipped : Array[String]
+}
+
+// Type aliases
+
+// Traits

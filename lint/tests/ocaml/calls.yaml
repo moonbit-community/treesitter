@@ -1,0 +1,19 @@
+rules:
+  - id: hashtbl-create-unrandomized
+    message: This table keeps insertion patterns predictable; pass `~random:true`
+    severity: WARNING
+    languages: [ocaml]
+    patterns:
+      - pattern: Hashtbl.create ...
+      - pattern-not: Hashtbl.create ~random:$R ...
+  - id: exit-in-function
+    message: "`$F` ends the process"
+    severity: INFO
+    languages: [ocaml]
+    patterns:
+      - pattern: exit $CODE
+      - pattern-inside: let $F ... = $_
+      - pattern-not-inside: let main ... = $_
+      - metavariable-regex:
+          metavariable: $CODE
+          regex: "[1-9]"

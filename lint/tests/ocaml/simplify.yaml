@@ -1,0 +1,19 @@
+rules:
+  - id: append-singleton
+    message: Use `::` instead of `@` with one element
+    severity: INFO
+    languages: [ocaml]
+    pattern: "[$X] @ $L"
+    fix: "$X :: $L"
+  - id: compare-with-bool
+    message: Comparing with a boolean constant is redundant
+    severity: WARNING
+    languages: [ocaml]
+    pattern-either:
+      - pattern: $E = true
+      - pattern: true = $E
+  - id: ignored-exception
+    message: This handler hides every exception
+    severity: ERROR
+    languages: [ocaml]
+    pattern: try $E with _ -> ()
