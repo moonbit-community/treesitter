@@ -114,7 +114,7 @@ case $FAULT in
     printf '%s\n' "$out" | head -n $((${n:-0} - 1)) ;;
   extra-record) "$REAL" "$@"; echo "== extra"; echo "(x)" ;;
   empty) exit 0 ;;
-  hang) sleep 30 ;;
+  hang) exec sleep 30 ;;  # exec: else the killed shell leaves it running
   *) exec "$REAL" "$@" ;;
 esac
 '''
