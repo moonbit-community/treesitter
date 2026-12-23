@@ -112,10 +112,9 @@ fn paths(help : String) -> @clap.Arg {
 ///|
 /// Run the command line `args` (with the program name) and exit.
 pub async fn run(args : Array[String]) -> Unit {
-  @support.runtime_init()
   let code = run_command(args)
-  @support.flush()
-  @support.exit(code)
+  flush()
+  @env.exit(code)
 }
 
 ///|
@@ -123,9 +122,9 @@ async fn run_command(args : Array[String]) -> Int32 {
   let matches = command().try_get_matches_from(args) catch {
     ClapError(_) as e => {
       if e.use_stderr() {
-        @support.print_err(e.message())
+        print_err(e.message())
       } else {
-        @support.print_out(e.message())
+        print_out(e.message())
       }
       return e.exit_code()
     }
@@ -154,7 +153,7 @@ async fn find_files(
 ) -> Unit {
   let kind = @fs.kind(path, follow_symlink=true) catch {
     e => {
-      failed(path, @support.io_error_message(e))
+      failed(path, error_message(e))
       return
     }
   }
@@ -172,7 +171,7 @@ async fn find_files(
   while directories.pop() is Some(directory) {
     let names = @fs.readdir(directory, sort=true) catch {
       e => {
-        failed(directory, @support.io_error_message(e))
+        failed(directory, error_message(e))
         continue
       }
     }

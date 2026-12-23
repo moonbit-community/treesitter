@@ -1,6 +1,7 @@
 members = [
   ".",
   "./lint",
+  "./sgrep",
   "./grammars/bash",
   "./grammars/c",
   "./grammars/cpp",

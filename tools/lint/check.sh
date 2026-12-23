@@ -1,9 +1,28 @@
 #!/bin/sh
-# Build the linter, run its rule tests and exercise its command line.
+# Build the linter, run its rule tests and exercise its command line: natively
+# as `treesitter-lint`, and on WebAssembly as `sgrep`, the way `moonx` runs it.
 set -eu
 cd "$(dirname "$0")/../.."
-moon build --target native --release lint/cmd/treesitter-lint
-lint=$PWD/_build/native/release/build/moonbit-community/treesitter-lint/cmd/treesitter-lint/treesitter-lint.exe
+if [ $# -eq 0 ]; then
+  sh tools/lint/check.sh native
+  exec sh tools/lint/check.sh wasm
+fi
+case $1 in
+  native)
+    moon build --target native --release lint/cmd/treesitter-lint
+    lint=$PWD/_build/native/release/build/moonbit-community/treesitter-lint/cmd/treesitter-lint/treesitter-lint.exe
+    run() { "$lint" "$@"; }
+    ;;
+  wasm)
+    moon build --target wasm --release sgrep
+    lint=$PWD/_build/wasm/release/build/moonbit-community/sgrep/sgrep.wasm
+    run() { moonrun "$lint" -- "$@"; }
+    ;;
+  *)
+    echo "usage: check.sh [native|wasm]" >&2
+    exit 2
+    ;;
+esac
 rules=$PWD/lint/tests/ocaml
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-lint.XXXXXX")
@@ -14,9 +33,9 @@ expect() {
   expected=$1
   shift
   status=0
-  "$lint" "$@" > "$work/out" 2> "$work/err" || status=$?
+  run "$@" > "$work/out" 2> "$work/err" || status=$?
   if [ "$status" -ne "$expected" ]; then
-    echo "treesitter-lint $*: status $status instead of $expected" >&2
+    echo "$lint $*: status $status instead of $expected" >&2
     cat "$work/out" "$work/err" >&2
     exit 1
   fi
@@ -31,7 +50,7 @@ contains() {
   fi
 }
 
-"$lint" test "$rules"
+run test "$rules"
 
 cd "$work"
 mkdir -p src/_build broken
@@ -55,6 +74,7 @@ expect 0 scan -c rules.yaml broken
 contains err 'broken/a.ml:1:5: warning: syntax error'
 expect 2 scan -c rules.yaml --strict broken
 expect 2 scan -c rules.yaml missing
+contains err 'missing: error: No such file or directory'
 expect 2 scan -c missing.yaml src
 expect 2 scan src
 expect 2 scan --json -l ocaml -e '((' src
@@ -93,4 +113,4 @@ contains out 'annotated with `ruleid`, but not reported'
 printf '(* ruleid: unknown *)\nlet a = b\n' > rules.ml
 expect 2 test rules.yaml
 
-echo "lint check passed"
+echo "lint check passed ($1)"

@@ -29,7 +29,7 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
   fn say(message : String) {
     messages.push(message)
     if !as_json {
-      @support.print_out(message + "\n")
+      print_out(message + "\n")
     }
   }
 
@@ -63,9 +63,9 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
     let tested : Map[String, Array[String]] = Map([])
     for target in targets {
       guard language_of(target) is Some(language) else { continue }
-      let bytes = @support.read_file(target) catch {
+      let bytes = read_file(target) catch {
         e => {
-          failed(file_problem(target, @support.io_error_message(e)))
+          failed(file_problem(target, error_message(e)))
           continue
         }
       }
@@ -139,18 +139,17 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
     failed(file_problem("", "no rules to test"))
   }
   if as_json {
-    @support.print_out(
-      @support.to_string_pretty({
+    print_out(
+      json_text({
         "passed": json(passed),
         "failed": json(failures),
         "untested": json(untested),
         "errors": json(errors),
         "messages": json(messages),
-      }) +
-      "\n",
+      }),
     )
   } else {
-    @support.print_out(
+    print_out(
       "\{plural(total, "rule")}: \{passed} passed, \{failures} failed, \{untested} without test, \{plural(errors, "error")}\n",
     )
   }
