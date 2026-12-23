@@ -2,7 +2,7 @@
 
 ///|
 /// The languages the linter knows.
-let languages : Array[@lint.Language] = [@ocaml.ocaml]
+let languages : Array[@lint.Language] = [@ocaml.ocaml, @moonbit.moonbit]
 
 ///|
 /// No findings, or the tests passed.

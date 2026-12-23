@@ -1,0 +1,199 @@
+================================================================================
+async function
+================================================================================
+async fn[T, E : Error] suspend(
+  f : ((T) -> Unit, (E) -> Unit) -> Unit
+) -> T!E = "%async.suspend"
+
+fn run(f : async () -> Unit) -> Unit = "%async.run"
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (type_parameters
+      (type_identifier
+        (identifier
+          (uppercase_identifier)))
+      (type_identifier
+        (identifier
+          (uppercase_identifier))
+        (constraints
+          (constraint
+            (qualified_type_identifier
+              (identifier
+                (uppercase_identifier)))))))
+    (function_identifier
+      (lowercase_identifier))
+    (parameters
+      (parameter
+        (positional_parameter
+          (lowercase_identifier)
+          (type_annotation
+            (function_type
+              (function_type
+                (qualified_type_identifier
+                  (identifier
+                    (uppercase_identifier)))
+                (return_type
+                  (qualified_type_identifier
+                    (identifier
+                      (uppercase_identifier)))))
+              (function_type
+                (qualified_type_identifier
+                  (identifier
+                    (uppercase_identifier)))
+                (return_type
+                  (qualified_type_identifier
+                    (identifier
+                      (uppercase_identifier)))))
+              (return_type
+                (qualified_type_identifier
+                  (identifier
+                    (uppercase_identifier)))))))))
+    (return_type
+      (qualified_type_identifier
+        (identifier
+          (uppercase_identifier)))
+      (qualified_type_identifier
+        (identifier
+          (uppercase_identifier))))
+    (external_source
+      (string_literal
+        (string_fragment
+          (unescaped_string_fragment)))))
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (parameters
+      (parameter
+        (positional_parameter
+          (lowercase_identifier)
+          (type_annotation
+            (function_type
+              (return_type
+                (qualified_type_identifier
+                  (identifier
+                    (uppercase_identifier)))))))))
+    (return_type
+      (qualified_type_identifier
+        (identifier
+          (uppercase_identifier))))
+    (external_source
+      (string_literal
+        (string_fragment
+          (unescaped_string_fragment))))))
+
+================================================================================
+apply async
+================================================================================
+fn main {
+  run(fn() {
+    suspend!!(fn(k, e) {})
+  })
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (apply_expression
+        (qualified_identifier
+          (lowercase_identifier))
+        (arguments
+          (argument
+            (anonymous_lambda_expression
+              (parameters)
+              (block_expression
+                (apply_expression
+                  (qualified_identifier
+                    (lowercase_identifier))
+                  (apply_operator)
+                  (arguments
+                    (argument
+                      (anonymous_lambda_expression
+                        (parameters
+                          (parameter
+                            (positional_parameter
+                              (lowercase_identifier)))
+                          (parameter
+                            (positional_parameter
+                              (lowercase_identifier))))
+                        (block_expression)))))))))))))
+
+================================================================================
+async closure
+================================================================================
+fn main {
+  run(async fn() {
+    suspend!!(fn(k, e) {})
+  })
+  let b = async fn!() {
+  }
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (apply_expression
+        (qualified_identifier
+          (lowercase_identifier))
+        (arguments
+          (argument
+            (anonymous_lambda_expression
+              (parameters)
+              (block_expression
+                (apply_expression
+                  (qualified_identifier
+                    (lowercase_identifier))
+                  (apply_operator)
+                  (arguments
+                    (argument
+                      (anonymous_lambda_expression
+                        (parameters
+                          (parameter
+                            (positional_parameter
+                              (lowercase_identifier)))
+                          (parameter
+                            (positional_parameter
+                              (lowercase_identifier))))
+                        (block_expression))))))))))
+      (let_expression
+        (lowercase_identifier)
+        (anonymous_lambda_expression
+          (parameters)
+          (block_expression))))))
+
+================================================================================
+async test
+================================================================================
+async test "main" {
+  let result = try? main_prog()
+  inspect(result)
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (test_definition
+    (string_literal
+      (string_fragment
+        (unescaped_string_fragment)))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (try_expression
+          (apply_expression
+            (qualified_identifier
+              (lowercase_identifier))
+            (arguments))))
+      (apply_expression
+        (qualified_identifier
+          (lowercase_identifier))
+        (arguments
+          (argument
+            (qualified_identifier
+              (lowercase_identifier))))))))

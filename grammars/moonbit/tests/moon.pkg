@@ -1,0 +1,9 @@
+import {
+  "moonbit-community/tree-sitter-moonbit" @tree_sitter_moonbit,
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/cli_test",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+} for "test"
+
+supported_targets = "+native+wasm"

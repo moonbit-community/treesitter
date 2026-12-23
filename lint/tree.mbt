@@ -360,6 +360,12 @@ fn SyntaxTree::normalize(
       outer_kind = node.kind
     }
     let failed = node.error || node.missing
+    let prefix = match language.token_prefixes.get(node.kind) {
+      Some(prefix) if !failed &&
+        source.text(node.start, node.end).has_prefix(prefix) => prefix
+      _ => ""
+    }
+    let start = node.start + prefix.length()
     // Comments and directives after the code are not part of it.
     let mut end = node.end
     for i in node.children.length()>..0 {
@@ -386,7 +392,7 @@ fn SyntaxTree::normalize(
       Some(node.kind)
     } else if leaf {
       let text = if children.is_empty() {
-        source.text(node.start, node.end)
+        source.text(start, node.end)
       } else {
         // Tokens only: the space and comments between them do not count.
         children.map(i => raw[i].kind).join(" ")
@@ -395,7 +401,7 @@ fn SyntaxTree::normalize(
     } else {
       None
     }
-    let (outer_start, outer_end) = outer_range.unwrap_or((node.start, end))
+    let (outer_start, outer_end) = outer_range.unwrap_or((start, end))
     nodes.push({
       kind: language.kind_classes.get_or_default(node.kind, node.kind),
       outer_kind,
@@ -404,7 +410,7 @@ fn SyntaxTree::normalize(
       named: node.named,
       error: failed,
       broken: children.iter().any(i => raw[i].error || raw[i].missing),
-      start: node.start,
+      start,
       end,
       outer_start,
       outer_end,

@@ -14,6 +14,12 @@ fn iswspace(c : Int32) -> Bool {
 }
 
 ///|
+/// `iswblank` in the "C" locale: only the space and the tab.
+fn iswblank(c : Int32) -> Bool {
+  c == ' ' || c == '\t'
+}
+
+///|
 fn iswdigit(c : Int32) -> Bool {
   c >= '0' && c <= '9'
 }

@@ -20,8 +20,19 @@ pub(all) enum Literal {
 }
 
 ///|
-/// Extra text around an incomplete pattern that makes it parse, such as
-/// ` with ... -> ...` after `try $BODY`.
+/// The part of the tree of a pattern in its context that is the pattern proper.
+pub(all) enum Selection {
+  /// All of it.
+  Whole
+  /// The first node of this kind.
+  Kind(String)
+  /// The statements in the block at the end of the only node, of this kind.
+  Body(String)
+}
+
+///|
+/// Text around a pattern that makes it parse, such as ` with ... -> ...` after
+/// the incomplete `try $BODY`.
 pub(all) struct PatternContext {
   /// What the pattern has to start with.
   before : String
@@ -29,20 +40,33 @@ pub(all) struct PatternContext {
   after : String
   prefix : String
   suffix : String
-  /// The node kind that is the pattern proper; `None` for the whole text.
-  select : String?
+  select : Selection
+}
+
+///|
+/// A `...` of a pattern standing for things that no name can stand for, such as
+/// the cases of a `match`.
+pub(all) struct EllipsisItem {
+  /// Where it is, in UTF-16 units.
+  offset : Int32
+  /// What makes a name such a thing: ` => _` after it for a case. The name has
+  /// to become the first child of its node, or all of it.
+  before : String
+  after : String
 }
 
 ///|
 /// How calls and their labelled arguments are represented.
 pub(all) struct CallSyntax {
-  /// The node kind of a call: the callee followed by its arguments.
-  call : String
-  /// The node kind of a labelled argument.
-  labeled_argument : String
-  /// The node kind of its label.
+  /// The node kinds with arguments, and how many children come before these:
+  /// one for a callee followed by its arguments.
+  calls : Map[String, Int32]
+  /// The node kinds of labelled arguments.
+  labeled_arguments : Array[String]
+  /// The node kind of their label.
   label : String
-  /// The token that starts an optional argument.
+  /// What makes an argument optional: the token it starts with, or the node
+  /// kind around its label.
   optional_marker : String
   /// The kinds of callee that take a tuple as separate arguments, so that a
   /// metavariable does not stand for the whole tuple.
@@ -66,6 +90,9 @@ pub(all) struct Language {
   parentheses : Array[String]
   /// Tokens that carry no information once the tree is built.
   separators : Array[String]
+  /// What is not part of a name although its token contains it, by node kind:
+  /// the `.` of `.name`.
+  token_prefixes : Map[String, String]
   /// Nodes compared by their text, whatever their children.
   atoms : Array[String]
   /// Node kinds the grammar has for a special case of another kind, such as an
@@ -100,8 +127,17 @@ pub(all) struct Language {
   soft_keywords : Array[String]
   /// The literal, comment or identifier at an offset of a pattern.
   literal_at : (String, Int32) -> Literal?
+  /// The `...` in a pattern, in order, that need more than a name in their place.
+  ellipsis_items : (String) -> Array[EllipsisItem]
   /// Words after which a metavariable stands for a capitalized name.
   capitalized_after : Array[String]
+  /// Whether `$X` in `$X.name` may be a module, which has another syntax than a
+  /// value.
+  dotted_modules : Bool
+  /// Node kinds that the grammar has for another kind of file. A pattern with
+  /// one of them is not valid.
+  foreign_kinds : Array[String]
+  /// What to parse patterns in: the first context in which one is valid counts.
   contexts : Array[PatternContext]
 }
 

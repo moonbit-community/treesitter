@@ -12,6 +12,8 @@ pub fn annotations(Source) -> Array[Annotation]
 
 pub fn apply_fixes(Source, Array[Finding]) -> (Bytes, Int32)
 
+pub fn canonical_number(String) -> String
+
 pub fn check_file(SyntaxTree, Array[Rule], max_steps? : Int32) -> FileReport
 
 pub fn compare_annotations(String, Array[Annotation], Source, Array[Finding]) -> Array[Mismatch]
@@ -57,8 +59,8 @@ type Budget
 pub fn Budget::new(Int32) -> Self
 
 pub(all) struct CallSyntax {
-  call : String
-  labeled_argument : String
+  calls : Map[String, Int32]
+  labeled_arguments : Array[String]
   label : String
   optional_marker : String
   constructors : Array[String]
@@ -69,6 +71,12 @@ pub(all) struct Capture {
   name : String
   start : Int32
   end : Int32
+}
+
+pub(all) struct EllipsisItem {
+  offset : Int32
+  before : String
+  after : String
 }
 
 pub(all) struct FileReport {
@@ -107,6 +115,7 @@ pub(all) struct Language {
   wrappers : Array[String]
   parentheses : Array[String]
   separators : Array[String]
+  token_prefixes : Map[String, String]
   atoms : Array[String]
   renamed_kinds : Map[String, String]
   kind_classes : Map[String, String]
@@ -121,7 +130,10 @@ pub(all) struct Language {
   type_constraints : Array[String]
   soft_keywords : Array[String]
   literal_at : (String, Int32) -> Literal?
+  ellipsis_items : (String) -> Array[EllipsisItem]
   capitalized_after : Array[String]
+  dotted_modules : Bool
+  foreign_kinds : Array[String]
   contexts : Array[PatternContext]
 }
 pub fn Language::grammar_for_path(Self, String) -> @treesitter.Language?
@@ -171,7 +183,7 @@ pub(all) struct PatternContext {
   after : String
   prefix : String
   suffix : String
-  select : String?
+  select : Selection
 }
 
 #derive(Eq, @debug.Debug)
@@ -191,6 +203,12 @@ pub(all) struct Rule {
   paths : PathFilter
 }
 pub fn Rule::check(Self, SyntaxTree, Budget) -> Array[Finding] raise BudgetExceeded
+
+pub(all) enum Selection {
+  Whole
+  Kind(String)
+  Body(String)
+}
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Severity {

@@ -77,6 +77,8 @@ priv struct PatternTree {
 ///|
 /// The arguments of a call, when labelled ones are matched by name.
 priv struct PatternArguments {
+  /// What comes before the arguments.
+  callee : Array[PatternNode]
   positional : Array[PatternNode]
   labeled : Array[LabeledPattern]
   has_ellipsis : Bool
@@ -119,6 +121,8 @@ priv enum Placeholder {
   Dots
   /// `...` alone on a line.
   LineDots
+  /// `...` that needs more than a name in its place.
+  ItemDots
   Str(PatternNode)
 }
 
@@ -127,6 +131,8 @@ priv enum Placeholder {
 priv enum Piece {
   Copied(String)
   Placeholder(index~ : Int32, readings~ : Readings)
+  /// The same for `...` with what makes it an item.
+  Item(index~ : Int32, before~ : String, after~ : String)
   /// A string literal of this length.
   Text(index~ : Int32, length~ : Int32)
 }
@@ -262,6 +268,8 @@ fn lex_pattern(
   let pieces : Array[Piece] = []
   let placeholders : Array[Placeholder] = []
   let indices : Map[String, Int32] = Map([])
+  let items = (language.ellipsis_items)(text)
+  let mut next_item = 0
   let mut copied = 0
   let mut previous_word = ""
   let mut i = 0
@@ -337,6 +345,15 @@ fn lex_pattern(
       }
       check_start(i)
       copy(i)
+      if items.get(next_item) is Some({ offset, before, after, }) && offset == i {
+        next_item += 1
+        let index = placeholder("...item", ItemDots)
+        pieces.push(Item(index~, before~, after~))
+        i += 3
+        copied = i
+        previous_word = ""
+        continue
+      }
       let index = if text.clamped_view(end=i).trim_end(chars=" \t")
         is ([.., '\n'] | []) &&
         text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
@@ -358,7 +375,8 @@ fn lex_pattern(
       if end > start && !(end < text.length() && is_name_char(text[end])) {
         check_start(i)
         let name = text.clamped_view(start=i, end~).to_owned()
-        let dotted = end + 1 < text.length() &&
+        let dotted = language.dotted_modules &&
+          end + 1 < text.length() &&
           text[end] == '.' &&
           (is_name_char(text[end + 1]) || text[end + 1] == '$')
         let readings = if ellipsis {
@@ -449,6 +467,8 @@ fn Lexed::render(
       Copied(s) => text.write_string(s)
       Text(index~, ..) =>
         text.write_string("\"\{placeholder_prefix}\{index}_\"")
+      Item(index~, before~, after~) =>
+        text.write_string("\{before}\{placeholder_prefix}\{index}_\{after}")
       Placeholder(index~, readings~) => {
         let is_name = self.placeholders[index] is Name(_)
         let capital = is_name &&
@@ -492,7 +512,7 @@ fn Lexed::placeholder_of(
         match placeholder {
           Name(name) => Metavariable(name)
           EllipsisName(name) => EllipsisMetavariable(name)
-          Dots | LineDots => Ellipsis
+          Dots | LineDots | ItemDots => Ellipsis
           Str(node) => node
         },
       )
@@ -528,11 +548,16 @@ fn build_pattern(
     }
     return special
   }
+  if lexed.item_name() is Some(name) &&
+    node.children.get(0) is Some(first) &&
+    tree.nodes[first].text == Some(name) {
+    return Ellipsis
+  }
   let children = node.children.map(i => build_pattern(language, lexed, tree, i))
   let nodes = node.children.map(i => tree.nodes[i])
   let ignored = language.optional_children
     .get_or_default(node.kind, [])
-    .filter(name => !nodes.iter().any(child => child.kind == name))
+    .filter(name => !nodes.iter().any(child => child.was_kind(name)))
   let ignored_fields = language.optional_fields
     .get_or_default(node.kind, [])
     .filter(name => !nodes.iter().any(child => child.field == name))
@@ -541,14 +566,17 @@ fn build_pattern(
   let ordered = []
   for i, child in children {
     if Some(nodes[i].kind) == unordered_kind {
-      unordered.push(child)
+      // There can always be more of them.
+      if !(child is Ellipsis) {
+        unordered.push(child)
+      }
     } else {
       ordered.push(child)
     }
   }
   let calls = language.calls
   let mut arguments = None
-  if node.kind == calls.call && !children.is_empty() {
+  if calls.calls.get(node.kind) is Some(callee) && children.length() >= callee {
     if children[0].is_ellipsis() {
       raise PatternError(
         message="`...` is applied like a function here; separate it from what follows, for example with `;`",
@@ -557,8 +585,11 @@ fn build_pattern(
     }
     let labeled = []
     let positional = []
-    for i in 1..<children.length() {
+    // In parentheses it does not matter where the lines start.
+    let bracketed = !nodes[callee - 1].named
+    for i in callee..<children.length() {
       if children[i] is Ellipsis &&
+        !bracketed &&
         lexed.placeholders.search_by(p => p is LineDots) is Some(at) &&
         nodes[i].text == Some("\{placeholder_prefix}\{at}_") &&
         indentation(tree, nodes[i].start) <= indentation(tree, node.start) {
@@ -569,24 +600,21 @@ fn build_pattern(
           offset=0,
         )
       }
-      if nodes[i].kind == calls.labeled_argument &&
-        children[i] is Tree(argument) &&
-        nodes[i].children.search_by(j => {
-          tree.nodes[j].kind_is(language, calls.label)
-        })
-        is Some(at) {
+      if children[i] is Tree(_) &&
+        tree.labeled_argument(language, node.children[i])
+        is Some({ label, value, optional, typed, .. }) {
         labeled.push(LabeledPattern::{
-          label: argument.children[at],
-          value: argument_value(argument.children, at),
-          typed: at > 1,
-          optional: tree.nodes[nodes[i].children[0]].kind ==
-          calls.optional_marker,
+          label: build_pattern(language, lexed, tree, label),
+          value: value.map(j => build_pattern(language, lexed, tree, j)),
+          typed,
+          optional,
         })
       } else {
         positional.push(children[i])
       }
     }
     arguments = Some({
+      callee: children[:callee].to_owned(),
       positional,
       labeled,
       has_ellipsis: positional.iter().any(p => p.is_ellipsis()),
@@ -608,7 +636,7 @@ fn build_pattern(
     unordered,
     unordered_kind,
     arguments,
-    is_constructor: node.kind == calls.call &&
+    is_constructor: calls.calls.contains(node.kind) &&
     nodes.get(0) is Some(callee) &&
     calls.constructors.contains(callee.outer_kind),
   })
@@ -625,12 +653,27 @@ fn SyntaxNode::kind_is(
 }
 
 ///|
+/// Whether the node is of this kind, or was before it was reduced to its only
+/// child.
+fn SyntaxNode::was_kind(self : SyntaxNode, kind : String) -> Bool {
+  self.kind == kind || self.outer_kind == kind
+}
+
+///|
+/// The name standing for every `...` that needs more than a name.
+fn Lexed::item_name(self : Lexed) -> String? {
+  self.placeholders
+  .search_by(p => p is ItemDots)
+  .map(index => "\{placeholder_prefix}\{index}_")
+}
+
+///|
 /// Parse one reading of a pattern. `None` when it is not valid code.
 fn parse_reading(
   language : Language,
   lexed : Lexed,
   text : String,
-  select : String?,
+  context : PatternContext,
 ) -> PatternRoot? raise PatternError {
   guard SyntaxTree::parse(
       language,
@@ -640,7 +683,9 @@ fn parse_reading(
     is Some(tree) else {
     return None
   }
-  if !tree.errors.is_empty() || tree.nodes.is_empty() {
+  if !tree.errors.is_empty() ||
+    tree.nodes.is_empty() ||
+    language.foreign_kinds.iter().any(kind => tree.by_outer_kind.contains(kind)) {
     return None
   }
   if tree.nodes.length() > max_pattern_nodes {
@@ -649,14 +694,36 @@ fn parse_reading(
       offset=0,
     )
   }
-  let index = match select {
-    None => 0
-    Some(kind) => {
+  let index = match context.select {
+    Whole => 0
+    Body(kind) => {
+      // The pattern must not end the block and start something else.
+      guard tree.nodes[0].kind == kind &&
+        tree.nodes[0].children.last() is Some(block) else {
+        return None
+      }
+      let statements = tree.nodes[block].children.filter(i => {
+        tree.nodes[i].named
+      })
+      match statements {
+        [] => raise PatternError(message="the pattern is empty", offset=0)
+        [index] => index
+        _ =>
+          return Some(
+            pattern_window(
+              statements.map(i => build_pattern(language, lexed, tree, i)),
+              whole_file=false,
+            ),
+          )
+      }
+    }
+    Kind(kind) => {
       guard tree.nodes.search_by(node => node.kind == kind) is Some(index) else {
         return None
       }
       // Never leave out a part of the pattern.
-      if tree.nodes[index].end < tree.source.trimmed_length() {
+      if tree.nodes[index].end <
+        tree.source.trimmed_length() - @utf8.encode(context.suffix).length() {
         return None
       }
       index
@@ -673,27 +740,33 @@ fn parse_reading(
         offset=0,
       )
     Tree(root) if language.sequences.contains(root.kind) &&
-      node.children.iter().all(i => tree.nodes[i].named) => {
-      if root.children
-        .iter()
-        .all(child => child is (Ellipsis | EllipsisMetavariable(_))) {
-        raise PatternError(
-          message="a pattern cannot be just an ellipsis",
-          offset=0,
-        )
-      }
+      node.children.iter().all(i => tree.nodes[i].named) =>
       Some(
-        Window(root.children, whole_file=language.wrappers.contains(root.kind)),
+        pattern_window(
+          root.children,
+          whole_file=language.wrappers.contains(root.kind),
+        ),
       )
-    }
     root => Some(One(root))
   }
 }
 
 ///|
+fn pattern_window(
+  patterns : Array[PatternNode],
+  whole_file~ : Bool,
+) -> PatternRoot raise PatternError {
+  if patterns.iter().all(child => child.is_ellipsis()) {
+    raise PatternError(message="a pattern cannot be just an ellipsis", offset=0)
+  }
+  Window(patterns, whole_file~)
+}
+
+///|
 /// The offset in the pattern of the first thing the parser rejects.
 fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
-  let text = self.render([], 0, [])
+  let { prefix, suffix, .. } = language.contexts[0]
+  let text = prefix + self.render([], 0, []) + suffix
   guard SyntaxTree::parse(
       language,
       (language.pattern_grammar)(),
@@ -703,13 +776,18 @@ fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
     return 0
   }
   guard tree.errors.get(0) is Some((byte, _)) else { return 0 }
-  let mut remaining = tree.source.text(0, byte).length()
+  let mut remaining = tree.source.text(0, byte).length() - prefix.length()
+  if remaining < 0 {
+    return 0
+  }
   let mut offset = 0
   for piece in self.pieces {
     let (rendered, original) = match piece {
       Copied(s) => (s.length(), s.length())
       Text(index~, length~) =>
         ("\"\{placeholder_prefix}\{index}_\"".length(), length)
+      Item(index~, before~, after~) =>
+        ("\{before}\{placeholder_prefix}\{index}_\{after}".length(), 3)
       Placeholder(index~, readings~) => {
         let original = match self.placeholders[index] {
           Name(name) | EllipsisName(name) => name.length()
@@ -795,11 +873,7 @@ pub fn Pattern::compile(
     )
   }
   let roots = []
-  let contexts = [
-    { before: "", after: "", prefix: "", suffix: "", select: None, },
-    ..language.contexts,
-  ]
-  for context in contexts {
+  for context in language.contexts {
     if !ends_with_word(text, context.after) ||
       !text.trim_start().has_prefix(context.before) {
       continue
@@ -818,7 +892,7 @@ pub fn Pattern::compile(
       let reading = lexed.render(ambiguous, upper, [])
       if !seen.contains(reading) {
         seen.push(reading)
-        if parse_reading(language, lexed, reading, context.select) is Some(root) {
+        if parse_reading(language, lexed, reading, context) is Some(root) {
           roots.push(root)
         }
       }
@@ -833,8 +907,7 @@ pub fn Pattern::compile(
         for upper in 0..<(1 << ambiguous.length()) {
           let reading = lexed.render(ambiguous, upper, capitals)
           tried += reading.length()
-          if parse_reading(language, lexed, reading, context.select)
-            is Some(root) {
+          if parse_reading(language, lexed, reading, context) is Some(root) {
             roots.push(root)
           }
         }
@@ -888,7 +961,9 @@ fn PatternNode::required_texts(
   }
   if tree.arguments is Some(arguments) {
     // Without the `:` of labelled arguments: `~x` matches `~x:$X`.
-    tree.children[0].required_texts(texts)
+    for child in arguments.callee {
+      child.required_texts(texts)
+    }
     for argument in arguments.positional {
       argument.required_texts(texts)
     }

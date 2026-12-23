@@ -1,7 +1,7 @@
 name: Publish the linter to Mooncakes
 # Publishes moonbit-community/treesitter-lint, then moonbit-community/sgrep,
-# which depends on it. Run after the core and OCaml grammar modules they depend
-# on have been published. A version that is on the registry already is skipped.
+# which depends on it. Run after the core and grammar modules (OCaml, MoonBit)
+# they depend on have been published. A version that is on the registry already is skipped.
 on:
   workflow_dispatch:
 permissions:

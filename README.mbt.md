@@ -98,7 +98,9 @@ Module versions are the grammars' release versions. Mooncakes only accepts
 `0.x.y` versions for now, so a release `M.m.p` with `M >= 1` is published as
 `0.(100*M + m).p`: `tree-sitter-regex` 0.100.0 is regex 1.0.0,
 `tree-sitter-make` 0.101.1 is make 1.1.1, `tree-sitter-verilog` 0.100.3 is
-verilog 1.0.3 and `tree-sitter-zig` 0.101.2 is zig 1.1.2.
+verilog 1.0.3 and `tree-sitter-zig` 0.101.2 is zig 1.1.2. The MoonBit grammar
+([grammars/moonbit](grammars/moonbit)) has no releases: its module is pinned to
+a commit of [moonbitlang/tree-sitter-moonbit](https://github.com/moonbitlang/tree-sitter-moonbit).
 
 The repository root is a workspace ([moon.work](moon.work)) of the core module,
 the linter and the grammar modules, so `moon check` and `moon test` cover them all.
@@ -135,7 +137,7 @@ MoonBit cannot load compiled parsers, so:
 ## Linter
 
 [lint/](lint) is a separate module, `moonbit-community/treesitter-lint`: a
-syntactic linter for OCaml that runs rules in the format of Semgrep. See
+syntactic linter for OCaml and MoonBit that runs rules in the format of Semgrep. See
 [lint/README.mbt.md](lint/README.mbt.md), or try it
 [in the browser](https://moonbit-community.github.io/treesitter/).
 
@@ -152,7 +154,7 @@ moon test --target wasm                               # ported upstream test sui
 ```
 
 The oracle checks that the generator emits byte-identical `parser.c` and
-`node-types.json` for all 108 upstream test, fixture and additional grammars
+`node-types.json` for all 109 upstream test, fixture and additional grammars
 (including error messages for rejected grammars), that parse trees, incremental edits,
 changed ranges, parser logs, UTF-16 input and included ranges match the C
 runtime on every corpus input and random mutations and edits of them, and
@@ -163,4 +165,6 @@ that query matches and captures match `query.c`. The CLI comparison runs
 ## License
 
 MIT, preserving Tree-sitter attribution in [LICENSE](LICENSE) and [NOTICE](NOTICE).
-Unicode data has its own license in [licenses/UNICODE.txt](licenses/UNICODE.txt).
+Unicode data has its own license in [licenses/UNICODE.txt](licenses/UNICODE.txt),
+and the scanner of the MoonBit grammar is under the Apache License 2.0
+([licenses/APACHE-2.0.txt](licenses/APACHE-2.0.txt)).

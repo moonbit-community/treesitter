@@ -8,9 +8,16 @@ repository = "https://github.com/moonbit-community/treesitter"
 
 license = "MIT"
 
-keywords = [ "linter", "semgrep", "grep", "static-analysis", "ocaml" ]
+keywords = [
+  "linter",
+  "semgrep",
+  "grep",
+  "static-analysis",
+  "ocaml",
+  "moonbit",
+]
 
-description = "Search and lint OCaml code with Semgrep rules and patterns."
+description = "Search and lint OCaml and MoonBit code with Semgrep rules and patterns."
 
 import {
   "moonbit-community/treesitter-lint@0.2.0",

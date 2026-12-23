@@ -16,6 +16,7 @@ pub fn scanner_for(name : String) -> @runtime.ExternalScannerFactory? {
     "jsdoc" => Some(jsdoc_scanner)
     "julia" => Some(julia_scanner)
     "lua" => Some(lua_scanner)
+    "moonbit" => Some(moonbit_scanner)
     "ocaml" => Some(ocaml_scanner)
     "ocaml_interface" => Some(ocaml_interface_scanner)
     "ocaml_type" => Some(ocaml_type_scanner)

@@ -1,5 +1,6 @@
 import {
   "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/treesitter-lint/moonbit",
   "moonbit-community/treesitter-lint/ocaml",
   "moonbit-community/treesitter-lint/rules",
   "moonbitlang/core/argparse",

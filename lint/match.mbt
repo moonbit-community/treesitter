@@ -186,7 +186,7 @@ fn Matcher::node(
     // A labelled argument is not an expression.
     Metavariable(name) =>
       node.named &&
-      node.kind != self.language.calls.labeled_argument &&
+      !self.language.calls.labeled_arguments.contains(node.kind) &&
       self.bind(
         name,
         {
@@ -290,7 +290,7 @@ fn Matcher::subtree(
   if !pattern.ignored.is_empty() || !pattern.ignored_fields.is_empty() {
     children = children.filter(i => {
       let child = nodes[i]
-      !pattern.ignored.contains(child.kind) &&
+      !pattern.ignored.iter().any(kind => child.was_kind(kind)) &&
       !pattern.ignored_fields.contains(child.field)
     })
   }
@@ -475,35 +475,48 @@ priv struct LabeledArgument {
 }
 
 ///|
-/// What follows the label at `at`: the value of `~x:value`, or the type of
-/// `~(x : type)`, which ends with a parenthesis.
-fn[T] argument_value(children : Array[T], at : Int32) -> T? {
-  let last = children.length() - (if at > 1 { 2 } else { 1 })
-  if at < last {
-    Some(children[last])
-  } else {
-    None
-  }
-}
-
-///|
-/// A labelled argument in code.
-fn Matcher::labeled_argument(self : Matcher, index : Int32) -> LabeledArgument? {
-  let calls = self.language.calls
-  let nodes = self.tree.nodes
+/// The labelled argument that a node is, if it is one.
+fn SyntaxTree::labeled_argument(
+  self : SyntaxTree,
+  language : Language,
+  index : Int32,
+) -> LabeledArgument? {
+  let calls = language.calls
+  let nodes = self.nodes
   let node = nodes[index]
-  guard node.kind == calls.labeled_argument && !node.broken else { return None }
-  guard node.children.search_by(i => {
-      nodes[i].kind_is(self.language, calls.label)
-    })
-    is Some(at) else {
+  guard calls.labeled_arguments.contains(node.kind) && !node.broken else {
     return None
   }
+  // The label itself, or the node around it and a mark: `x?`.
+  fn label_in(i : Int32) -> Int32? {
+    let child = nodes[i]
+    if child.kind_is(language, calls.label) {
+      Some(i)
+    } else if child.kind == calls.optional_marker {
+      child.children.get(0)
+    } else {
+      None
+    }
+  }
+
+  let children = node.children
+  guard children.search_by(i => label_in(i) is Some(_)) is Some(at) &&
+    label_in(children[at]) is Some(label) else {
+    return None
+  }
+  // What follows the label: the value of `~x:value`, or the type of
+  // `~(x : type)`, which ends with a parenthesis.
+  let last = children.length() - (if at > 1 { 2 } else { 1 })
   Some({
     index,
-    label: node.children[at],
-    value: argument_value(node.children, at),
-    optional: nodes[node.children[0]].kind == calls.optional_marker,
+    label,
+    value: if at < last && nodes[children[last]].named {
+      Some(children[last])
+    } else {
+      None
+    },
+    optional: node.kind == calls.optional_marker ||
+    nodes[children[0]].kind == calls.optional_marker,
     typed: at > 1,
   })
 }
@@ -519,17 +532,21 @@ fn Matcher::call(
   end : Int32,
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
-  guard children is [callee, .. rest] else { return false }
+  let callee = arguments.callee
+  if children.length() < callee.length() {
+    return false
+  }
+  let rest = children[callee.length():]
   let nodes = self.tree.nodes
   let positional = []
   let labeled = []
   for index in rest {
     self.budget.step()
-    if nodes[index].kind == self.language.calls.labeled_argument &&
+    if self.language.calls.labeled_arguments.contains(nodes[index].kind) &&
       nodes[index].broken {
       return false
     }
-    match self.labeled_argument(index) {
+    match self.tree.labeled_argument(self.language, index) {
       Some(argument) => labeled.push(argument)
       None => positional.push(index)
     }
@@ -545,7 +562,8 @@ fn Matcher::call(
   if labeled.length() < arguments.labeled.length() {
     return false
   }
-  self.node(pattern.children[0], callee, () => {
+  let before = children[:callee.length()].to_owned()
+  self.siblings(callee, before, end, () => {
     let used = Array::make(labeled.length(), false)
     self.labels(arguments, 0, labeled, used, () => {
       if !arguments.records_rest {

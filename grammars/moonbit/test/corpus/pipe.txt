@@ -1,0 +1,340 @@
+================================================================================
+pipe
+================================================================================
+fn init {
+  let a = 4
+    |> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+pipe (left aligned)
+================================================================================
+fn init {
+  let a = 4
+|> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+pipe (multiple empty line)
+================================================================================
+fn init {
+  let a = 4
+
+
+
+|> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+pipe (multiple empty line with spaces)
+================================================================================
+fn init {
+  let a = 4  
+
+  
+
+|> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+pipe (comment)
+:language(moonbit)
+================================================================================
+fn init {
+  let a = 4 // a
+|> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (comment)
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+pipe (multi line with single line comment)
+:language(moonbit)
+================================================================================
+fn init {
+  let a = 4 // a
+
+// b
+
+// c
+|> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (comment)
+          (comment)
+          (comment)
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+reverse pipe
+================================================================================
+fn init {
+  let a = ignore <| 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (qualified_identifier
+            (lowercase_identifier))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+reverse pipe (line break before operator)
+================================================================================
+fn init {
+  let a = ignore
+    <| 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (qualified_identifier
+            (lowercase_identifier))
+          (atomic_expression
+            (literal
+              (integer_literal))))))))
+
+================================================================================
+reverse pipe with infix rhs
+================================================================================
+fn init {
+  let a = f <| x + 1
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (qualified_identifier
+            (lowercase_identifier))
+          (binary_expression
+            (qualified_identifier
+              (lowercase_identifier))
+            (atomic_expression
+              (literal
+                (integer_literal)))))))))
+
+================================================================================
+reverse pipe chain is invalid
+:error
+================================================================================
+fn init {
+  let a = f <| g <| x
+}
+--------------------------------------------------------------------------------
+
+================================================================================
+reverse pipe with arrow function
+================================================================================
+fn init {
+  let v = ignore <| x => { x + 1 }
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (qualified_identifier
+            (lowercase_identifier))
+          (pipe_arrow_function_expression
+            (lowercase_identifier)
+            (block_expression
+              (binary_expression
+                (qualified_identifier
+                  (lowercase_identifier))
+                (atomic_expression
+                  (literal
+                    (integer_literal)))))))))))
+
+================================================================================
+pipe with arrow function
+================================================================================
+fn init {
+  let v = 1
+    |> x => {
+      x + 1
+    }
+    |> Int::to_string()
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (binary_expression
+            (atomic_expression
+              (literal
+                (integer_literal)))
+            (pipe_arrow_function_expression
+              (lowercase_identifier)
+              (block_expression
+                (binary_expression
+                  (qualified_identifier
+                    (lowercase_identifier))
+                  (atomic_expression
+                    (literal
+                      (integer_literal)))))))
+          (apply_expression
+            (method_expression
+              (type_name
+                (qualified_type_identifier
+                  (identifier
+                    (uppercase_identifier))))
+              (lowercase_identifier))
+            (arguments)))))))
+
+================================================================================
+pipe (multi line with single line comment, not left aligned)
+:language(moonbit)
+================================================================================
+fn init {
+  let a = 4 // a
+
+// b
+
+// c
+  |> 3
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (let_expression
+        (lowercase_identifier)
+        (binary_expression
+          (atomic_expression
+            (literal
+              (integer_literal)))
+          (comment)
+          (comment)
+          (comment)
+          (atomic_expression
+            (literal
+              (integer_literal))))))))

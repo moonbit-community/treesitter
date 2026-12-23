@@ -2,8 +2,9 @@
 
 A linter that finds code by its syntax, with rules in the format of
 [Semgrep](https://semgrep.dev). It runs on the MoonBit port of
-[Tree-sitter](https://github.com/moonbit-community/treesitter). OCaml (`.ml`
-and `.mli`) is the only language so far.
+[Tree-sitter](https://github.com/moonbit-community/treesitter). It knows OCaml
+(`.ml` and `.mli`) and MoonBit (`.mbt`, `.mbti` and `.mbtx`). The examples here
+are in OCaml; [MoonBit](#moonbit) has a section of its own.
 
 It is syntactic only: there is no type checking, no typed metavariables, no
 name resolution, no taint tracking and no constant propagation.
@@ -24,6 +25,7 @@ about 2.6 times as long as natively.
 ```sh
 treesitter-lint scan --config rules/ src/          # rule files, or directories of them
 treesitter-lint scan -l ocaml -e 'List.length $X = 0' src/
+treesitter-lint scan -l moonbit -e '$X.length() == 0' src/
 treesitter-lint scan --config rules/ --json --output report.json src/
 treesitter-lint scan --config rules/ --exclude '*_test.ml' --exclude /bench .
 treesitter-lint scan --config rules/ --autofix src/
@@ -173,6 +175,57 @@ Matching `...` can take many steps. A rule that takes more than `--max-steps`
 (20,000,000) on a file is abandoned there and reported as an error. A
 pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
 
+## MoonBit
+
+A rule for MoonBit has `languages: [moonbit]` (or `mbt`). What is said above
+holds, with the syntax of MoonBit:
+
+```yaml
+rules:
+  - id: length-compared-with-zero
+    message: Use `is_empty`
+    severity: INFO
+    languages: [moonbit]
+    pattern: $X.length() == 0
+    fix: $X.is_empty()
+  - id: ignored-error
+    message: This handler hides every error
+    severity: ERROR
+    languages: [moonbit]
+    pattern: "$E catch { _ => () }"
+```
+
+A pattern is read as statements in a block, or else as definitions. So
+`let $X = $E` and `fn $F(...) { ... }` match both local and top-level ones.
+
+| Pattern | Matches |
+| --- | --- |
+| `f($X)`, `$X.f(...)`, `$T::f(...)` | calls of a function, of a method with a dot, and of `T::f` |
+| `$X.$F(...)`, `@$P.f(...)` | any method, any package; `$F` and `$P` are the names without `.` and `@` |
+| `f(l=$V, ...)` | `f(a, l=1)` and `f(l~)`, which is `f(l=l)` |
+| `match $X { A => $Y; ... }` | a `match` with this case, anywhere in it, and maybe others |
+| `struct $S { ...; $F : Int; ... }` | a structure with such a field |
+| `"..."`, `"$X"` | `"..."` and lines of `#\|`, but not `b"..."`, `re"..."` or strings with `\{...}` |
+
+- What a pattern does not have is ignored: visibility, attributes, `async`, type
+  parameters, result and error types, `mut` of `let`, `derive`, `else`,
+  `noraise`, `nobreak`, the names of tests and loop labels. `fn $F(...) -> $T`,
+  without a body, matches definitions and the declarations of `.mbti` files.
+- `if $C`, `while $C`, `for $X in $Y`, `match $X`, `fn $F(...)`, `struct $S` and
+  `Some($P) => $E` are accepted although they are not complete. `$P => $E` and
+  `_ => $E` are functions, not cases.
+- `fn $F(...) { ... }` does not match `impl T for S with f(...) { ... }`; that is
+  `impl $T for $S with $F(...) { ... }`.
+- `f(a, b)`, `a |> f(b)`, `a.f(b)` and `T::f(a, b)` are different code, and so
+  are `x => x` and `fn(x) { x }`.
+- `Some($X)` is an expression. It matches `Some(x)` in a `match` only within a
+  pattern that has the `match`, or as `Some($X) => ...`.
+- `...` in the code, for what is still to be written, only matches `$X`.
+- There cannot be metavariables in `\{...}` in a string.
+- After a `;` that ends a statement, the grammar loses the `f` or `fo` at the start
+  of a name, and the `#` of an attribute: in `a(); foo()` it reads `o()`. `moon fmt`
+  leaves no such `;`.
+
 ## Differences from Semgrep
 
 - `open M`, module aliases and `M.(...)` are not resolved: `open Printf` hides
@@ -206,8 +259,9 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
 
 ## Testing rules
 
-`treesitter-lint test` checks each `rules.yaml` against the `rules.ml` or
-`rules.mli` next to it. `ruleid: some-rule` in a comment says that the rule reports the next
+`treesitter-lint test` checks each `rules.yaml` against the files next to it with
+the same name and the extension of a known language, such as `rules.ml` or
+`rules.mbt`. `ruleid: some-rule` in a comment says that the rule reports the next
 line, and `ok: some-rule` that it does not; what is reported without annotation is
 a failure. `todoruleid` and `todook` mark known mistakes of a rule, which do
 not count. A `ruleid` for a rule that is not in the file is an error.
@@ -250,8 +304,8 @@ test {
 ```
 
 The packages are `treesitter-lint` (the engine, which knows no language),
-`treesitter-lint/ocaml`, `treesitter-lint/rules` (the YAML files) and
-`treesitter-lint/cli`. Only the last one is limited to some targets: native and
+`treesitter-lint/ocaml`, `treesitter-lint/moonbit`, `treesitter-lint/rules` (the
+YAML files) and `treesitter-lint/cli`. Only the last one is limited to some targets: native and
 `wasm`. A language is a value of `@lint.Language`: its grammars, and which nodes
 are calls, sequences, strings and so on.
 

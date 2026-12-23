@@ -1,11 +1,12 @@
 # sgrep
 
-Search and lint OCaml code by its syntax, with
+Search and lint OCaml and MoonBit code by its syntax, with
 [Semgrep](https://semgrep.dev) patterns and rules. It is an independent
 program, not made by Semgrep.
 
 ```sh
 moonx moonbit-community/sgrep scan -l ocaml -e 'List.length $X = 0' src/
+moonx moonbit-community/sgrep scan -l moonbit -e '$X.length() == 0' src/
 moonx moonbit-community/sgrep scan --config rules/ src/
 moonx moonbit-community/sgrep test rules/
 ```
