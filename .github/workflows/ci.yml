@@ -30,7 +30,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             files=$(git diff --name-only HEAD^1 HEAD)
             echo "$files"
-            if ! echo "$files" | grep -qvE '^(lint/|sgrep/|tools/lint/|[^/]*\.md$)'; then
+            if ! echo "$files" | grep -vE '^(lint/|sgrep/|tools/lint/|[^/]*\.md$)' > /dev/null; then
               core=false
             fi
           fi
@@ -39,6 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
       - name: Install MoonBit
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
@@ -54,10 +57,15 @@ jobs:
           moon info --target native
           git diff --exit-code -- '*.mbti'
   native:
-    # On macOS only: on Linux, the oracle runs the native tests.
+    # For a pull request on macOS only: the oracle runs the native tests on
+    # Linux. The rest is checked there on main.
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

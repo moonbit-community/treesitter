@@ -178,6 +178,9 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
   }
   printer.to_file = true
   let code = scan_files(matches)
+  if !printer.to_file {
+    return code
+  }
   write_output(path) catch {
     e => {
       print_err("\{path}: error: \{error_message(e)}\n")
@@ -210,6 +213,9 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     })
     if state.json {
       state.print_json()
+    } else {
+      // There are no results: leave the file of --output as it is.
+      printer.to_file = false
     }
     exit_error
   }

@@ -49,6 +49,18 @@ test "special characters of globs" {
   assert_false(glob("/a[/]b.ml", "a/b.ml"))
   assert_false(glob("/a[!x]b.ml", "a/b.ml"))
   assert_true(glob("/a[.-0]b.ml", "a.b.ml"))
+  // Characters that would mean something else in a regular expression.
+  assert_true(glob("<a>", "<a>"))
+  assert_false(glob("<a>", "a"))
+  assert_true(glob("[<>]", ">"))
+  assert_true(glob("a&&b~~c--d#e{1}", "a&&b~~c--d#e{1}"))
+  for c in ["+", "-", "a"] {
+    assert_true(glob("[#--a]", c))
+    assert_true(glob("[%--a]", c))
+  }
+  assert_true(glob("[a&&b]", "&"))
+  assert_true(glob("[+z-a]", "+"))
+  assert_false(glob("[+z-a]", "b"))
   assert_true(glob("a[[:digit:]_].ml", "a1.ml"))
   assert_true(glob("a[[:digit:]_].ml", "a_.ml"))
   assert_false(glob("a[[:digit:]_].ml", "ab.ml"))

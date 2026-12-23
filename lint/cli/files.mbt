@@ -122,7 +122,14 @@ async fn FileFilter::add_ignore_files(
         failed(path, "unknown directive `\{line.trim()}`")
         continue
       }
-      let included = included.trim().to_owned()
+      let included = match included.trim() {
+        ['.', '/', .. rest] => rest.to_owned()
+        [] => {
+          failed(path, "`:include` without a file")
+          continue
+        }
+        name => name.to_owned()
+      }
       let other = join_path(directory, included)
       // Common in these files, whether there is one or not.
       if included == ".gitignore" &&

@@ -650,6 +650,13 @@ test "code with a type" {
 }
 
 ///|
+test "deeply nested types" {
+  let depth = 20000
+  let code = "let _ = f \{"(".repeat(depth)}1\{" : t)".repeat(depth)}"
+  assert_eq(matches("f 1", code).length(), 1)
+}
+
+///|
 test "a metavariable for code with a type has all of it" {
   let tree = parse("let _ = g (f x : int)")
   let report = @lint.check_file(tree, [rule("g $X")])

@@ -22,6 +22,8 @@ case ${1:-all} in
     moon fmt --check examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx
     moon check --target all --deny-warn --warn-list +unnecessary_annotation
     moon test --target wasm --deny-warn
+    # The web page of the linter has no other target.
+    moon test --target js --deny-warn lint/demo
     sh tools/lint/check.sh wasm
     echo "check passed (wasm)"
     exit

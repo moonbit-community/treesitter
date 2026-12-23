@@ -172,12 +172,15 @@ fn Matcher::node(
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
   self.budget.step()
+  let mut inner = index
+  while self.constrained(pattern, self.tree.nodes[inner]) is Some(next) {
+    self.budget.step()
+    inner = next
+  }
+  let index = inner
   let node = self.tree.nodes[index]
   if node.error {
     return false
-  }
-  if self.constrained(pattern, node) is Some(inner) {
-    return self.node(pattern, inner, k)
   }
   match pattern {
     // A labelled argument is not an expression.

@@ -149,6 +149,9 @@ found repo/lib/a.ml repo/lib/b.ml
 printf 'b.ml\n' > repo/lib/.gitignore
 expect 1 scan -c rules.yaml repo/lib
 found repo/lib/a.ml
+printf ':include \n' > repo/lib/.semgrepignore
+expect 2 scan -c rules.yaml repo/lib
+contains err '`:include` without a file'
 rm repo/lib/.semgrepignore repo/lib/.gitignore repo/lib/b.ml
 
 # `paths` of rules are relative to the repository, wherever the scan starts.
@@ -178,6 +181,9 @@ contains report.json '"check_id": "append-singleton"'
 test ! -s out
 expect 1 scan -c rules.yaml -o report.txt src
 contains report.txt '[append-singleton]'
+cp report.txt before.txt
+expect 2 scan -c rules.yaml -o report.txt --exclude / src
+cmp report.txt before.txt
 expect 2 scan -c rules.yaml -o missing/report.txt src
 contains err 'missing/report.txt: error: No such file or directory'
 

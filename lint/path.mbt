@@ -56,7 +56,26 @@ fn glob_regex(glob : StringView) -> String {
 
 ///|
 fn write_literal(regex : StringBuilder, c : Char) -> Unit {
-  if c.is_ascii() && !(c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9' | '_' | '/')) {
+  // Not every other character can be escaped: `\<` is the start of a word.
+  if c
+    is ('\\'
+    | '.'
+    | '+'
+    | '*'
+    | '?'
+    | '('
+    | ')'
+    | '|'
+    | '['
+    | ']'
+    | '{'
+    | '}'
+    | '^'
+    | '$'
+    | '#'
+    | '&'
+    | '-'
+    | '~') {
     regex.write_char('\\')
   }
   regex.write_char(c)
@@ -81,38 +100,44 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
   } else {
     regex.write_string("[[^/]&&[")
   }
+  // The character at `at`, and where the next one is.
+  fn character(at : Int32) -> (Char, Int32)? {
+    match glob.clamped_view(start=at) {
+      ['\\', c, ..] => Some((c, at + 1 + c.utf16_len()))
+      [c, ..] => Some((c, at + c.utf16_len()))
+      [] => None
+    }
+  }
+
   let first = i
-  while i < glob.length() {
-    match glob.clamped_view(start=i) {
-      // `]` is an ordinary character at the start.
-      [']', ..] if i > first => {
-        regex.write_string("]]")
-        return Some((regex.to_string(), i + 1))
-      }
-      ['-', ..] => {
-        regex.write_string(
-          if i == first || glob.clamped_view(start=i + 1) is [']', ..] {
-            "\\-"
-          } else {
-            "-"
-          },
-        )
-        i += 1
-      }
-      ['[', ':', .. rest] if rest.find(":]") is Some(length) &&
-        posix_classes.contains(rest.clamped_view(end=length).to_owned()) => {
-        regex.write_string("[:\{rest.clamped_view(end=length)}:]")
-        i += length + 4
-      }
-      ['\\', c, ..] => {
+  while character(i) is Some((c, next)) {
+    let rest = glob.clamped_view(start=i)
+    // `]` is an ordinary character at the start.
+    if rest is [']', ..] && i > first {
+      regex.write_string("]]")
+      return Some((regex.to_string(), i + 1))
+    }
+    if rest is ['[', ':', .. name] &&
+      name.find(":]") is Some(length) &&
+      posix_classes.contains(name.clamped_view(end=length).to_owned()) {
+      regex.write_string("[:\{name.clamped_view(end=length)}:]")
+      i += length + 4
+      continue
+    }
+    i = next
+    // A `-` before the end is an ordinary character too.
+    if glob.clamped_view(start=i) is ['-', after, ..] &&
+      after != ']' &&
+      character(i + 1) is Some((last, next)) {
+      i = next
+      // As in Git, nothing is in a range that goes backwards.
+      if c <= last {
         write_literal(regex, c)
-        i += 1 + c.utf16_len()
+        regex.write_char('-')
+        write_literal(regex, last)
       }
-      [c, ..] => {
-        write_literal(regex, c)
-        i += c.utf16_len()
-      }
-      [] => break
+    } else {
+      write_literal(regex, c)
     }
   }
   None
