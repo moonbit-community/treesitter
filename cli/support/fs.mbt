@@ -37,6 +37,7 @@ pub async fn read_to_string(path : String) -> String {
 
 ///|
 /// A string as a NUL-terminated UTF-8 C string.
+#cfg(target="native")
 fn c_string(s : String) -> Bytes {
   @utf8.encode(s + "\u{0}")
 }

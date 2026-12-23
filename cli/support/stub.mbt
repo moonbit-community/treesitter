@@ -125,17 +125,6 @@ pub fn process_id() -> Int32 {
 }
 
 ///|
-/// The OS id of this thread, which Rust's panic messages show.
-#cfg(target="native")
-extern "C" fn thread_id() -> UInt64 = "ts_cli_thread_id"
-
-///|
-#cfg(target="wasm")
-fn thread_id() -> UInt64 {
-  1
-}
-
-///|
 /// The home directory in the account database, after a byte that is 1 when
 /// there is one. (`@env` only knows the environment variables.)
 #cfg(target="native")
@@ -145,32 +134,6 @@ extern "C" fn passwd_home() -> Bytes = "ts_cli_passwd_home"
 #cfg(target="wasm")
 fn passwd_home() -> Bytes {
   b"\x00"
-}
-
-///|
-/// The per-user temporary directory of macOS, or `/tmp`. (`@fs.tmpdir` makes
-/// a new directory, in `/tmp` when `TMPDIR` is not set.)
-#cfg(target="native")
-extern "C" fn default_temp_dir() -> Bytes = "ts_cli_default_temp_dir"
-
-///|
-#cfg(target="wasm")
-fn default_temp_dir() -> Bytes {
-  b"/tmp"
-}
-
-///|
-/// Whether `path` (NUL-terminated) is a regular file that somebody may
-/// execute. (`@fs.can_execute` is about the current user, and `@fs` does not
-/// give the mode of a file.)
-#cfg(target="native")
-#borrow(path)
-extern "C" fn has_execute_bit(path : Bytes) -> Int32 = "ts_cli_is_executable_file"
-
-///|
-#cfg(target="wasm")
-fn has_execute_bit(_path : Bytes) -> Int32 {
-  0
 }
 
 ///|
@@ -240,40 +203,4 @@ extern "C" fn close_fd(fd : Int32) -> Int32 = "close"
 #cfg(target="wasm")
 fn close_fd(_fd : Int32) -> Int32 {
   0
-}
-
-///|
-/// Open `url` (NUL-terminated) through Launch Services; see stub.c for the
-/// results. (No library opens a browser.)
-#cfg(target="native")
-#borrow(url)
-extern "C" fn macos_open(url : Bytes) -> Int32 = "ts_cli_macos_open"
-
-///|
-/// The status of the last `macos_open` that failed.
-#cfg(target="native")
-extern "C" fn macos_open_status() -> Int32 = "ts_cli_macos_open_status"
-
-///|
-/// The description of that status.
-#cfg(target="native")
-extern "C" fn macos_open_message() -> Bytes = "ts_cli_macos_open_message"
-
-///|
-/// Launch Services is not available.
-#cfg(target="wasm")
-fn macos_open(_url : Bytes) -> Int32 {
-  4
-}
-
-///|
-#cfg(target="wasm")
-fn macos_open_status() -> Int32 {
-  0
-}
-
-///|
-#cfg(target="wasm")
-fn macos_open_message() -> Bytes {
-  b""
 }
