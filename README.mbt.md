@@ -101,6 +101,8 @@ verilog 1.0.3 and `tree-sitter-zig` 0.101.2 is zig 1.1.2.
 
 The repository root is a workspace ([moon.work](moon.work)) of the core module,
 the linter and the grammar modules, so `moon check` and `moon test` cover them all.
+`sh tools/check.sh wasm` type-checks every backend and runs the tests on WebAssembly,
+without compiling any C; `sh tools/check.sh` adds the other backends and the CLI.
 `sh tools/grammars/update.sh` regenerates the modules from the pinned grammar
 checkouts, and `python3 tools/oracle/compare_modules.py` checks their tables
 against upstream's `parser.c`.
