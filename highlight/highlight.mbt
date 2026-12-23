@@ -129,18 +129,18 @@ priv struct LocalScope {
 
 ///|
 /// The iterator of highlight events returned by [`Highlighter::highlight`].
-pub struct HighlightIter {
-  priv source : Bytes
-  priv encoding : UInt32?
-  priv language_name : String
-  priv mut byte_offset : Int32
-  priv highlighter : Highlighter
-  priv injection_callback : (String) -> HighlightConfiguration?
-  priv cancellation_flag : Ref[Int32]?
-  priv layers : Array[HighlightIterLayer]
-  priv mut iter_count : Int32
-  priv mut next_event : HighlightEvent?
-  priv mut last_highlight_range : (Int32, Int32, Int32)?
+struct HighlightIter {
+  source : Bytes
+  encoding : UInt32?
+  language_name : String
+  mut byte_offset : Int32
+  highlighter : Highlighter
+  injection_callback : (String) -> HighlightConfiguration?
+  cancellation_flag : Ref[Int32]?
+  layers : Array[HighlightIterLayer]
+  mut iter_count : Int32
+  mut next_event : HighlightEvent?
+  mut last_highlight_range : (Int32, Int32, Int32)?
 }
 
 ///|

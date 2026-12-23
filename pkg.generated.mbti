@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter"
 
 import {
@@ -73,9 +73,7 @@ pub fn InputEdit::edit_point(Self, Point, Int32) -> (Point, Int32)
 pub fn InputEdit::edit_range(Self, Range) -> Range
 pub impl @debug.Debug for InputEdit
 
-pub struct Language {
-  // private fields
-}
+type Language
 pub fn Language::abi_version(Self) -> Int32
 pub fn Language::external_scanner(Self) -> (() -> @runtime.ExternalScanner)?
 pub fn Language::field_count(Self) -> Int32
@@ -114,9 +112,7 @@ pub(all) enum LogType {
   Lex
 }
 
-pub struct LookaheadIterator {
-  // private fields
-}
+type LookaheadIterator
 pub fn LookaheadIterator::current_symbol(Self) -> Int32?
 pub fn LookaheadIterator::current_symbol_name(Self) -> String?
 pub fn LookaheadIterator::iter(Self) -> Iter[Int32]
@@ -126,16 +122,12 @@ pub fn LookaheadIterator::next(Self) -> Int32?
 pub fn LookaheadIterator::reset(Self, Language, Int32) -> Bool
 pub fn LookaheadIterator::reset_state(Self, Int32) -> Bool
 
-pub struct LossyUtf8 {
-  // private fields
-}
+type LossyUtf8
 pub fn LossyUtf8::iter(Self) -> Iter[String]
 pub fn LossyUtf8::new(BytesView) -> Self
 pub fn LossyUtf8::next(Self) -> String?
 
-pub struct Node {
-  // private fields
-}
+type Node
 pub fn Node::byte_range(Self) -> (Int32, Int32)
 pub fn Node::child(Self, Int32) -> Self?
 pub fn Node::child_by_field_id(Self, Int32) -> Self?
@@ -197,15 +189,11 @@ pub(all) struct ParseOptions {
 }
 pub fn ParseOptions::new(progress_callback? : (ParseState) -> ControlFlow) -> Self
 
-pub struct ParseState {
-  // private fields
-}
+type ParseState
 pub fn ParseState::current_byte_offset(Self) -> Int32
 pub fn ParseState::has_error(Self) -> Bool
 
-pub struct Parser {
-  // private fields
-}
+type Parser
 pub fn Parser::delete(Self) -> Unit
 pub fn Parser::included_ranges(Self) -> Array[Range]
 pub fn Parser::language(Self) -> Language?
@@ -235,9 +223,7 @@ pub fn Point::new(Int32, Int32) -> Self
 pub impl Show for Point
 pub impl @debug.Debug for Point
 
-pub struct Query {
-  // private fields
-}
+type Query
 pub fn Query::capture_index_for_name(Self, StringView) -> Int32?
 pub fn Query::capture_names(Self) -> ArrayView[String]
 pub fn Query::capture_quantifiers(Self, Int32) -> ArrayView[CaptureQuantifier]
@@ -264,17 +250,13 @@ pub(all) struct QueryCapture {
 }
 pub impl @debug.Debug for QueryCapture
 
-pub struct QueryCaptures[T] {
-  // private fields
-}
+type QueryCaptures[T]
 pub fn[T : TextProvider] QueryCaptures::iter(Self[T]) -> Iter[(QueryMatch, Int32)]
 pub fn[T : TextProvider] QueryCaptures::next(Self[T]) -> (QueryMatch, Int32)?
 pub fn[T] QueryCaptures::set_byte_range(Self[T], Int32, Int32) -> Unit
 pub fn[T] QueryCaptures::set_point_range(Self[T], Point, Point) -> Unit
 
-pub struct QueryCursor {
-  // private fields
-}
+type QueryCursor
 pub fn[T] QueryCursor::captures(Self, Query, Node, T) -> QueryCaptures[T]
 pub fn[T] QueryCursor::captures_with_options(Self, Query, Node, T, QueryCursorOptions) -> QueryCaptures[T]
 pub fn QueryCursor::did_exceed_match_limit(Self) -> Bool
@@ -294,9 +276,7 @@ pub(all) struct QueryCursorOptions {
 }
 pub fn QueryCursorOptions::new(progress_callback? : (QueryCursorState) -> ControlFlow) -> Self
 
-pub struct QueryCursorState {
-  // private fields
-}
+type QueryCursorState
 pub fn QueryCursorState::current_byte_offset(Self) -> Int32
 
 #derive(Eq, @debug.Debug)
@@ -321,9 +301,7 @@ pub fn QueryMatch::remove(Self) -> Unit
 pub fn[T : TextProvider] QueryMatch::satisfies_text_predicates(Self, Query, T) -> Bool
 pub impl @debug.Debug for QueryMatch
 
-pub struct QueryMatches[T] {
-  // private fields
-}
+type QueryMatches[T]
 pub fn[T : TextProvider] QueryMatches::iter(Self[T]) -> Iter[QueryMatch]
 pub fn[T : TextProvider] QueryMatches::next(Self[T]) -> QueryMatch?
 pub fn[T] QueryMatches::set_byte_range(Self[T], Int32, Int32) -> Unit
@@ -361,15 +339,11 @@ pub(all) struct Range {
 }
 pub impl @debug.Debug for Range
 
-pub struct TextCallback {
-  // private fields
-}
+type TextCallback
 pub fn TextCallback::new((Node) -> Iter[BytesView]) -> Self
 pub impl TextProvider for TextCallback
 
-pub struct Tree {
-  // private fields
-}
+type Tree
 pub fn Tree::changed_ranges(Self, Self) -> Array[Range]
 pub fn Tree::clone(Self) -> Self
 pub fn Tree::edit(Self, InputEdit) -> Unit
@@ -382,9 +356,7 @@ pub fn Tree::root_node_with_offset(Self, Int32, Point) -> Node
 pub fn Tree::walk(Self) -> TreeCursor
 pub impl @debug.Debug for Tree
 
-pub struct TreeCursor {
-  // private fields
-}
+type TreeCursor
 pub fn TreeCursor::clone(Self) -> Self
 pub fn TreeCursor::depth(Self) -> Int32
 pub fn TreeCursor::descendant_index(Self) -> Int32

@@ -290,7 +290,7 @@ def moon_mod(entry, version, description, keywords):
             f'description = {json.dumps(description)}\n'
             f'\n'
             f'import {{\n'
-            f'  "{CORE}@{CORE_VERSION}",\n'
+            f'  "{CORE}@{entry.get("core", CORE_VERSION)}",\n'
             f'  "moonbitlang/async@{ASYNC_VERSION}",\n'
             f'}}\n')
 
@@ -422,6 +422,8 @@ def corpus_test_file(entry, languages):
 def version_note(entry, version):
     if version == entry['tag'].lstrip('v'):
         return ''
+    if 'version' in entry:
+        return f'\nThe module version {version} packages the grammar\'s release {entry["tag"]}.\n'
     return (f'\nThe module version {version} stands for the grammar\'s release '
             f'{entry["tag"]}: Mooncakes\n'
             f'only accepts `0.x.y` versions for now, so releases `M.m.p` with `M >= 1`\n'
@@ -624,7 +626,9 @@ def module_version(tag):
 
 def generate_into(entry, repo, out):
     name = entry['name']
-    version = module_version(entry['tag'])
+    # "version" and "core" in grammars.json: a module published again for the
+    # same grammar release, and the core version it needs.
+    version = entry.get('version') or module_version(entry['tag'])
     tsj = repo / 'tree-sitter.json'
     tsj_data = json.loads(tsj.read_text()) if tsj.exists() else {}
     metadata = tsj_data.get('metadata', {})
@@ -756,8 +760,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         for name in pool.map(generate, entries):
             print(f'grammars/{name}')
-    # The workspace: the core module, the linter and every grammar module.
-    members = ['.', './lint'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
+    # The workspace: the core module, the linter, its command line and every grammar module.
+    members = ['.', './lint', './sgrep'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
     (ROOT / 'moon.work').write_text('members = [\n' + ''.join(f'  "{m}",\n' for m in members) + ']\n')
 
 

@@ -24,12 +24,12 @@
 /// `GlobError` is returned to express this.
 ///
 /// See the `glob` function for more details.
-pub struct Paths {
-  priv dir_patterns : Array[Pattern]
-  priv require_dir : Bool
-  priv options : MatchOptions
-  priv todo : Array[Result[(PathWrapper, Int32), GlobError]]
-  priv mut scope : PathWrapper?
+struct Paths {
+  dir_patterns : Array[Pattern]
+  require_dir : Bool
+  options : MatchOptions
+  todo : Array[Result[(PathWrapper, Int32), GlobError]]
+  mut scope : PathWrapper?
 }
 
 ///|
@@ -346,13 +346,13 @@ pub impl Show for PatternError with fn output(self, logger) {
 ///   character can be specified inside a character sequence pattern by placing
 ///   it at the start or the end, e.g. `[abc-]`.
 #derive(Eq, Debug)
-pub struct Pattern {
-  priv original : String
-  priv tokens : Array[PatternToken]
-  priv is_recursive : Bool
+struct Pattern {
+  original : String
+  tokens : Array[PatternToken]
+  is_recursive : Bool
   /// A bool value that indicates whether the pattern contains any metacharacters.
   /// We use this information for some fast path optimizations.
-  priv has_metachars : Bool
+  has_metachars : Bool
 }
 
 ///|

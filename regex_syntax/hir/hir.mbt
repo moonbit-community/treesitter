@@ -89,11 +89,11 @@ pub impl Show for ErrorKind with fn output(self, f) {
 /// a repetition, a look-around assertion, etc.), where as a `Properties`
 /// describes various facts about the regular expression.
 #derive(Eq, Debug)
-pub struct Hir {
+struct Hir {
   /// The underlying HIR kind.
-  priv kind : HirKind
+  kind : HirKind
   /// Analysis info about this HIR, computed bottom-up.
-  priv props : Properties
+  props : Properties
 }
 
 ///|
@@ -566,8 +566,8 @@ pub fn Class::literal(self : Class) -> Bytes? {
 ///|
 /// A set of characters represented by Unicode scalar values.
 #derive(Eq, Debug)
-pub struct ClassUnicode {
-  priv set : IntervalSet[ClassUnicodeRange]
+struct ClassUnicode {
+  set : IntervalSet[ClassUnicodeRange]
 }
 
 ///|
@@ -842,8 +842,8 @@ pub fn ClassUnicodeRange::len(self : ClassUnicodeRange) -> Int32 {
 ///
 /// Each byte corresponds to one character.
 #derive(Eq, Debug)
-pub struct ClassBytes {
-  priv set : IntervalSet[ClassBytesRange]
+struct ClassBytes {
+  set : IntervalSet[ClassBytesRange]
 }
 
 ///|
@@ -1369,19 +1369,19 @@ pub(all) enum Dot {
 /// computed inductively on an HIR value. Properties are defined for all
 /// HIR values.
 #derive(Eq, Debug)
-pub struct Properties {
-  priv minimum_len : UInt64?
-  priv maximum_len : UInt64?
-  priv look_set : LookSet
-  priv look_set_prefix : LookSet
-  priv look_set_suffix : LookSet
-  priv look_set_prefix_any : LookSet
-  priv look_set_suffix_any : LookSet
-  priv utf8 : Bool
-  priv explicit_captures_len : UInt64
-  priv static_explicit_captures_len : UInt64?
-  priv literal : Bool
-  priv alternation_literal : Bool
+struct Properties {
+  minimum_len : UInt64?
+  maximum_len : UInt64?
+  look_set : LookSet
+  look_set_prefix : LookSet
+  look_set_suffix : LookSet
+  look_set_prefix_any : LookSet
+  look_set_suffix_any : LookSet
+  utf8 : Bool
+  explicit_captures_len : UInt64
+  static_explicit_captures_len : UInt64?
+  literal : Bool
+  alternation_literal : Bool
 }
 
 ///|

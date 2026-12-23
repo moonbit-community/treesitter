@@ -63,40 +63,40 @@ pub fn ArgGroup::get_args(self : ArgGroup) -> Array[String] {
 
 ///|
 /// `clap::Command`.
-pub struct Command {
-  priv mut name : String
-  priv mut bin_name : String?
-  priv mut display_name : String?
-  priv mut usage_name : String?
-  priv mut author : String?
-  priv mut version : String?
-  priv mut about : String?
-  priv mut long_about : String?
-  priv mut before_help : String?
-  priv mut after_help : String?
-  priv mut help_template : String?
-  priv mut aliases : Array[(String, Bool)]
-  priv mut short_flag : Char?
-  priv mut long_flag : String?
-  priv mut args : Array[Arg]
-  priv mut groups : Array[ArgGroup]
-  priv mut subcommands : Array[Command]
-  priv mut subcommand_required : Bool
-  priv mut arg_required_else_help : Bool
-  priv mut disable_help_subcommand : Bool
+struct Command {
+  mut name : String
+  mut bin_name : String?
+  mut display_name : String?
+  mut usage_name : String?
+  mut author : String?
+  mut version : String?
+  mut about : String?
+  mut long_about : String?
+  mut before_help : String?
+  mut after_help : String?
+  mut help_template : String?
+  mut aliases : Array[(String, Bool)]
+  mut short_flag : Char?
+  mut long_flag : String?
+  mut args : Array[Arg]
+  mut groups : Array[ArgGroup]
+  mut subcommands : Array[Command]
+  mut subcommand_required : Bool
+  mut arg_required_else_help : Bool
+  mut disable_help_subcommand : Bool
   // `g_settings`: the global settings (only `DisableHelpSubcommand` is
   // modelled), propagated to subcommands by `_propagate`.
-  priv mut g_disable_help_subcommand : Bool
-  priv mut disable_help_flag : Bool
-  priv mut disable_version_flag : Bool
-  priv mut hide : Bool
-  priv mut disp_ord : Int32?
-  priv mut current_disp_ord : Int32
-  priv mut subcommand_value_name : String?
-  priv mut subcommand_help_heading : String?
-  priv mut long_help_exists : Bool
-  priv mut built : Bool
-  priv mut bin_names_built : Bool
+  mut g_disable_help_subcommand : Bool
+  mut disable_help_flag : Bool
+  mut disable_version_flag : Bool
+  mut hide : Bool
+  mut disp_ord : Int32?
+  mut current_disp_ord : Int32
+  mut subcommand_value_name : String?
+  mut subcommand_help_heading : String?
+  mut long_help_exists : Bool
+  mut built : Bool
+  mut bin_names_built : Bool
 }
 
 ///|

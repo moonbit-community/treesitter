@@ -157,11 +157,11 @@ pub fn Symbol::non_terminal_index(self : Symbol) -> Int32? {
 
 ///|
 /// A set of terminal, external and end tokens.
-pub struct TokenSet {
-  priv terminal_bits : BitVec
-  priv external_bits : BitVec
-  priv mut eof : Bool
-  priv mut end_of_nonterminal_extra : Bool
+struct TokenSet {
+  terminal_bits : BitVec
+  external_bits : BitVec
+  mut eof : Bool
+  mut end_of_nonterminal_extra : Bool
 }
 
 ///|

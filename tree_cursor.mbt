@@ -2,9 +2,9 @@
 
 ///|
 /// A stateful object for walking a syntax [`Tree`] efficiently.
-pub struct TreeCursor {
-  priv raw : @runtime.TreeCursor
-  priv mut language : Language
+struct TreeCursor {
+  raw : @runtime.TreeCursor
+  mut language : Language
 }
 
 ///|

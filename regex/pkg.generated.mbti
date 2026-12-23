@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/regex"
 
 import {
@@ -16,9 +16,7 @@ pub(all) suberror RegexError {
 pub impl Show for RegexError
 
 // Types and methods
-pub struct Regex {
-  // private fields
-}
+type Regex
 pub fn Regex::as_str(Self) -> String
 pub fn Regex::find(Self, BytesView) -> (Int32, Int32)?
 pub fn Regex::find_at(Self, BytesView, Int32) -> (Int32, Int32)?

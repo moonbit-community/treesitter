@@ -11,8 +11,8 @@ pub(all) suberror BudgetExceeded {
 
 ///|
 /// The number of steps left.
-pub struct Budget {
-  priv mut steps : Int32
+struct Budget {
+  mut steps : Int32
 }
 
 ///|

@@ -39,18 +39,18 @@ pub impl Show for RegexError with fn output(self, logger) {
 
 ///|
 /// A compiled regular expression that can be searched against byte strings.
-pub struct Regex {
-  priv pattern : String
-  priv hir : @hir.Hir
+struct Regex {
+  pattern : String
+  hir : @hir.Hir
   /// UTF-8 mode (`regex::Regex` rather than `regex::bytes::Regex`).
-  priv utf8 : Bool
+  utf8 : Bool
   /// The Aho-Corasick automaton that answers every search when the meta
   /// engine uses its literal-alternation strategy (aho_corasick.mbt).
-  priv literals : AhoCorasick?
+  literals : AhoCorasick?
   /// The NFA used by `is_match`, compiled on first use.
-  priv mut program : Program?
+  mut program : Program?
   /// The NFA used by `find`, compiled on first use (find.mbt).
-  priv mut find_program : FindProgram?
+  mut find_program : FindProgram?
 }
 
 ///|

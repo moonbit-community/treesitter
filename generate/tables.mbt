@@ -132,9 +132,9 @@ pub fn ActionListPool::canonicalize(
 ///|
 /// An insertion-ordered association list keyed by symbol. The symbols and the
 /// values are kept in parallel arrays, so that entries aren't boxed.
-pub struct ParseStateEntries[V] {
-  priv syms : Array[Symbol]
-  priv vals : Array[V]
+struct ParseStateEntries[V] {
+  syms : Array[Symbol]
+  vals : Array[V]
 }
 
 ///|

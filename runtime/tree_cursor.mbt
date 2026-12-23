@@ -26,12 +26,12 @@ priv struct TreeCursorNote {
 }
 
 ///|
-pub struct TreeCursor {
-  priv mut tree : Tree?
-  priv mut stack : Array[TreeCursorEntry]
+struct TreeCursor {
+  mut tree : Tree?
+  mut stack : Array[TreeCursorEntry]
   /// Parallel to `stack`.
-  priv mut notes : Array[TreeCursorNote]
-  priv mut root_alias_symbol : Int32
+  mut notes : Array[TreeCursorNote]
+  mut root_alias_symbol : Int32
 }
 
 ///|

@@ -9,9 +9,9 @@
 /// `data[words_in_use..capacity] == 0`). Bits of the last word in use beyond
 /// `len` are not necessarily zero: upstream's `resize` does not clear them when
 /// shrinking within a word, and `insert_all` ORs them in.
-pub struct BitVec {
-  priv words : Array[UInt64]
-  priv mut len : Int32
+struct BitVec {
+  words : Array[UInt64]
+  mut len : Int32
 }
 
 ///|

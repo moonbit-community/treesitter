@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter-lint"
 
 import {
@@ -53,9 +53,7 @@ pub struct Binding {
   // private fields
 }
 
-pub struct Budget {
-  // private fields
-}
+type Budget
 pub fn Budget::new(Int32) -> Self
 
 pub(all) struct CallSyntax {

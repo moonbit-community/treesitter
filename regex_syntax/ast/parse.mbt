@@ -100,11 +100,11 @@ fn is_capture_char(c : Char, first : Bool) -> Bool {
 /// A builder for a regular expression parser.
 ///
 /// This builder permits modifying configuration options for the parser.
-pub struct ParserBuilder {
-  priv mut ignore_whitespace : Bool
-  priv mut nest_limit : UInt32
-  priv mut octal : Bool
-  priv mut empty_min_range : Bool
+struct ParserBuilder {
+  mut ignore_whitespace : Bool
+  mut nest_limit : UInt32
+  mut octal : Bool
+  mut empty_min_range : Bool
 }
 
 ///|
@@ -179,34 +179,34 @@ pub fn ParserBuilder::empty_min_range(
 /// This parses a string representation of a regular expression into an
 /// abstract syntax tree. The size of the tree is proportional to the length
 /// of the regular expression pattern.
-pub struct Parser {
+struct Parser {
   /// The current position of the parser.
-  priv mut pos : Position
+  mut pos : Position
   /// The current capture index.
-  priv mut capture_index : UInt32
+  mut capture_index : UInt32
   /// The maximum number of open parens/brackets allowed.
-  priv nest_limit : UInt32
+  nest_limit : UInt32
   /// Whether to support octal syntax or not.
-  priv octal : Bool
+  octal : Bool
   /// The initial setting for `ignore_whitespace` as provided by
   /// `ParserBuilder`. It is used when resetting the parser's state.
-  priv initial_ignore_whitespace : Bool
+  initial_ignore_whitespace : Bool
   /// Whether the parser supports `{,n}` repetitions as an equivalent to
   /// `{0,n}.`
-  priv empty_min_range : Bool
+  empty_min_range : Bool
   /// Whether whitespace should be ignored. When enabled, comments are
   /// also permitted.
-  priv mut ignore_whitespace : Bool
+  mut ignore_whitespace : Bool
   /// A list of comments, in order of appearance.
-  priv comments : Array[Comment]
+  comments : Array[Comment]
   /// A stack of grouped sub-expressions, including alternations.
-  priv stack_group : Array[GroupState]
+  stack_group : Array[GroupState]
   /// A stack of nested character classes. This is only non-empty when
   /// parsing a class.
-  priv stack_class : Array[ClassState]
+  stack_class : Array[ClassState]
   /// A sorted sequence of capture names. This is used to detect duplicate
   /// capture names and report an error if one is detected.
-  priv capture_names : Array[CaptureName]
+  capture_names : Array[CaptureName]
 }
 
 ///|

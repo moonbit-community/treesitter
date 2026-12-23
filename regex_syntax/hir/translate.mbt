@@ -4,10 +4,10 @@
 
 ///|
 /// A builder for constructing an AST->HIR translator.
-pub struct TranslatorBuilder {
-  priv mut utf8 : Bool
-  priv mut line_terminator : Byte
-  priv mut flags : Flags
+struct TranslatorBuilder {
+  mut utf8 : Bool
+  mut line_terminator : Byte
+  mut flags : Flags
 }
 
 ///|
@@ -149,15 +149,15 @@ pub fn TranslatorBuilder::unicode(
 /// A translator may be benefit from reuse. That is, a translator can translate
 /// many abstract syntax trees. Like upstream, its stack and active flags
 /// persist across calls to `translate`.
-pub struct Translator {
+struct Translator {
   /// Our call stack, but on the heap.
-  priv stack : Array[HirFrame]
+  stack : Array[HirFrame]
   /// The current flag settings.
-  priv mut flags : Flags
+  mut flags : Flags
   /// Whether we're allowed to produce HIR that can match arbitrary bytes.
-  priv utf8 : Bool
+  utf8 : Bool
   /// The line terminator to use for `.`.
-  priv line_terminator : Byte
+  line_terminator : Byte
 }
 
 ///|

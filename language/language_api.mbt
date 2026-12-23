@@ -129,18 +129,18 @@ priv enum LookaheadPhase {
 ///|
 /// Iterate over all of the symbols that are valid in the given state
 /// (`LookaheadIterator`).
-pub struct LookaheadIterator {
-  priv mut language : Language
-  priv mut data : Int32
-  priv mut group_end : Int32
-  priv mut table_value : Int32
-  priv mut group_count : Int32
-  priv mut is_small_state : Bool
-  priv mut phase : LookaheadPhase
-  priv mut actions_start : Int32
-  priv mut symbol : Int32
-  priv mut next_state : Int32
-  priv mut action_count : Int32
+struct LookaheadIterator {
+  mut language : Language
+  mut data : Int32
+  mut group_end : Int32
+  mut table_value : Int32
+  mut group_count : Int32
+  mut is_small_state : Bool
+  mut phase : LookaheadPhase
+  mut actions_start : Int32
+  mut symbol : Int32
+  mut next_state : Int32
+  mut action_count : Int32
 }
 
 ///|

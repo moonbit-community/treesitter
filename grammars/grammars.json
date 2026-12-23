@@ -20,7 +20,7 @@
     {"name": "css", "repo": "tree-sitter/tree-sitter-css", "tag": "v0.25.0"},
     {"name": "haskell", "repo": "tree-sitter/tree-sitter-haskell", "tag": "v0.24.1"},
     {"name": "julia", "repo": "tree-sitter/tree-sitter-julia", "tag": "v0.25.0"},
-    {"name": "ocaml", "repo": "tree-sitter/tree-sitter-ocaml", "tag": "v0.26.0"},
+    {"name": "ocaml", "repo": "tree-sitter/tree-sitter-ocaml", "tag": "v0.26.0", "version": "0.26.1", "core": "0.1.1"},
     {"name": "regex", "repo": "tree-sitter/tree-sitter-regex", "tag": "v1.0.0"},
     {"name": "scala", "repo": "tree-sitter/tree-sitter-scala", "tag": "v0.26.3"},
     {"name": "verilog", "repo": "tree-sitter/tree-sitter-verilog", "tag": "v1.0.3"},

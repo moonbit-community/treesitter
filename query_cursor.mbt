@@ -29,8 +29,8 @@ pub impl TextProvider for BytesView with fn text(self, node) {
 ///|
 /// A [`TextProvider`] backed by a function from a node to its text chunks
 /// (upstream implements `TextProvider` for such closures directly).
-pub struct TextCallback {
-  priv f : (Node) -> Iter[BytesView]
+struct TextCallback {
+  f : (Node) -> Iter[BytesView]
 }
 
 ///|
@@ -46,8 +46,8 @@ pub impl TextProvider for TextCallback with fn text(self, node) {
 
 ///|
 /// The state of a query cursor passed to a query progress callback.
-pub struct QueryCursorState {
-  priv current_byte_offset : Int32
+struct QueryCursorState {
+  current_byte_offset : Int32
 }
 
 ///|
@@ -264,8 +264,8 @@ pub impl Debug for QueryMatch with fn to_repr(self) {
 
 ///|
 /// A stateful object for executing a [`Query`] on a syntax [`Tree`].
-pub struct QueryCursor {
-  priv raw : @query.QueryCursor
+struct QueryCursor {
+  raw : @query.QueryCursor
 }
 
 ///|
@@ -476,11 +476,11 @@ pub fn QueryCursor::set_max_start_depth(
 
 ///|
 /// A sequence of [`QueryMatch`]es associated with a given [`QueryCursor`].
-pub struct QueryMatches[T] {
-  priv cursor : @query.QueryCursor
-  priv query : Query
-  priv text_provider : T
-  priv language : Language
+struct QueryMatches[T] {
+  cursor : @query.QueryCursor
+  query : Query
+  text_provider : T
+  language : Language
 }
 
 ///|
@@ -532,13 +532,13 @@ pub fn[T] QueryMatches::set_point_range(
 ///
 /// Each element contains a [`QueryMatch`] and the index of the new capture
 /// within [`QueryMatch::captures`].
-pub struct QueryCaptures[T] {
-  priv cursor : @query.QueryCursor
-  priv query : Query
-  priv text_provider : T
+struct QueryCaptures[T] {
+  cursor : @query.QueryCursor
+  query : Query
+  text_provider : T
   // The converted captures of the pending matches, shared by the captures of
   // a match (upstream's `QueryMatch` borrows the C capture list).
-  priv converted : @query.CaptureConversionCache[QueryCapture]
+  converted : @query.CaptureConversionCache[QueryCapture]
 }
 
 ///|

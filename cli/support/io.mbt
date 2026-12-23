@@ -134,11 +134,11 @@ priv enum Inner {
 
 ///|
 /// `std::io::BufWriter`.
-pub struct BufWriter {
-  priv buf : FixedArray[Byte]
-  priv mut len : Int32
-  priv inner : Inner
-  priv mut live : Bool
+struct BufWriter {
+  buf : FixedArray[Byte]
+  mut len : Int32
+  inner : Inner
+  mut live : Bool
 }
 
 ///|

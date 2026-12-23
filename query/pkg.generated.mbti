@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/query"
 
 import {
@@ -16,9 +16,7 @@ pub suberror QueryError {
 }
 
 // Types and methods
-pub struct CaptureConversionCache[T] {
-  // private fields
-}
+type CaptureConversionCache[T]
 pub fn[T] CaptureConversionCache::clear(Self[T]) -> Unit
 pub fn[T] CaptureConversionCache::convert(Self[T], QueryMatch) -> ArrayView[T]
 pub fn[T] CaptureConversionCache::new((QueryCapture) -> T) -> Self[T]
@@ -32,9 +30,7 @@ pub(all) enum Quantifier {
   OneOrMore
 }
 
-pub struct Query {
-  // private fields
-}
+type Query
 pub fn Query::capture_count(Self) -> Int32
 pub fn Query::capture_name_bytes_for_id(Self, Int32) -> Bytes
 pub fn Query::capture_name_for_id(Self, Int32) -> String
@@ -60,9 +56,7 @@ pub(all) struct QueryCapture {
   index : Int32
 }
 
-pub struct QueryCursor {
-  // private fields
-}
+type QueryCursor
 pub fn QueryCursor::did_exceed_match_limit(Self) -> Bool
 pub fn QueryCursor::exec(Self, Query, @runtime.Node) -> Unit
 pub fn QueryCursor::exec_with_options(Self, Query, @runtime.Node, QueryCursorOptions?) -> Unit

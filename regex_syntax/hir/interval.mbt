@@ -17,9 +17,9 @@
 // `Interval` as the static `bound_*` methods; bounds are `Int`s.
 
 ///|
-pub struct IntervalSet[I] {
+struct IntervalSet[I] {
   /// A sorted set of non-overlapping ranges.
-  priv ranges : Array[I]
+  ranges : Array[I]
   /// While not required at all for correctness, we keep track of whether an
   /// interval set has been case folded or not. This helps us avoid doing
   /// redundant work if, for example, a set has already been cased folded.
@@ -32,7 +32,7 @@ pub struct IntervalSet[I] {
   /// folded. But when it's false, the set *may* be case folded.
   ///
   /// Bottom line: this is a performance optimization.
-  priv mut folded : Bool
+  mut folded : Bool
 }
 
 ///|

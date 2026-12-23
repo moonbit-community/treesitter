@@ -46,19 +46,19 @@ pub impl Show for CaseFoldError with fn output(_self, f) {
 /// `SimpleCaseFolder::mapping` by calling it with codepoints in strictly
 /// increasing order. For example, calling it on `b` and then on `a` is illegal
 /// and will result in a panic.
-pub struct SimpleCaseFolder {
+struct SimpleCaseFolder {
   /// The simple case fold table. It's a sorted association list, where the
   /// keys are Unicode scalar values and the values are the corresponding
   /// equivalence class (not including the key) of the "simple" case folded
   /// Unicode scalar values.
-  priv keys : FixedArray[Int32]
-  priv values : FixedArray[FixedArray[Int32]]
+  keys : FixedArray[Int32]
+  values : FixedArray[FixedArray[Int32]]
   /// The last codepoint that was used for a lookup.
-  priv mut last : Int32?
+  mut last : Int32?
   /// The index to the entry in `table` corresponding to the smallest key `k`
   /// such that `k > k0`, where `k0` is the most recent key lookup. Note that
   /// in particular, `k0` may not be in the table!
-  priv mut next : Int32
+  mut next : Int32
 }
 
 ///|

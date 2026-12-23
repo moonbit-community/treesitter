@@ -35,9 +35,9 @@ priv struct MatchedArg {
 
 ///|
 /// `clap::ArgMatches`.
-pub struct ArgMatches {
-  priv args : Map[String, MatchedArg]
-  priv mut subcommand : (String, ArgMatches)?
+struct ArgMatches {
+  args : Map[String, MatchedArg]
+  mut subcommand : (String, ArgMatches)?
 }
 
 ///|
