@@ -1161,33 +1161,89 @@ pub fn Look::reversed(self : Look) -> Look {
   }
 }
 
+// The bit of each look-around assertion in a `LookSet`, shared by
+// `Look::as_repr` and `Look::from_repr`.
+
+///|
+const LOOK_START : UInt32 = 0b00_0000_0000_0000_0001
+
+///|
+const LOOK_END : UInt32 = 0b00_0000_0000_0000_0010
+
+///|
+const LOOK_START_LF : UInt32 = 0b00_0000_0000_0000_0100
+
+///|
+const LOOK_END_LF : UInt32 = 0b00_0000_0000_0000_1000
+
+///|
+const LOOK_START_CRLF : UInt32 = 0b00_0000_0000_0001_0000
+
+///|
+const LOOK_END_CRLF : UInt32 = 0b00_0000_0000_0010_0000
+
+///|
+const LOOK_WORD_ASCII : UInt32 = 0b00_0000_0000_0100_0000
+
+///|
+const LOOK_WORD_ASCII_NEGATE : UInt32 = 0b00_0000_0000_1000_0000
+
+///|
+const LOOK_WORD_UNICODE : UInt32 = 0b00_0000_0001_0000_0000
+
+///|
+const LOOK_WORD_UNICODE_NEGATE : UInt32 = 0b00_0000_0010_0000_0000
+
+///|
+const LOOK_WORD_START_ASCII : UInt32 = 0b00_0000_0100_0000_0000
+
+///|
+const LOOK_WORD_END_ASCII : UInt32 = 0b00_0000_1000_0000_0000
+
+///|
+const LOOK_WORD_START_UNICODE : UInt32 = 0b00_0001_0000_0000_0000
+
+///|
+const LOOK_WORD_END_UNICODE : UInt32 = 0b00_0010_0000_0000_0000
+
+///|
+const LOOK_WORD_START_HALF_ASCII : UInt32 = 0b00_0100_0000_0000_0000
+
+///|
+const LOOK_WORD_END_HALF_ASCII : UInt32 = 0b00_1000_0000_0000_0000
+
+///|
+const LOOK_WORD_START_HALF_UNICODE : UInt32 = 0b01_0000_0000_0000_0000
+
+///|
+const LOOK_WORD_END_HALF_UNICODE : UInt32 = 0b10_0000_0000_0000_0000
+
 ///|
 /// Return the underlying representation of this look-around enumeration
 /// as an integer. Giving the return value to the [`Look::from_repr`]
 /// constructor is guaranteed to return the same look-around variant that
 /// one started with within a semver compatible release of this crate.
 pub fn Look::as_repr(self : Look) -> UInt32 {
-  let bit = match self {
-    Start => 0
-    End => 1
-    StartLF => 2
-    EndLF => 3
-    StartCRLF => 4
-    EndCRLF => 5
-    WordAscii => 6
-    WordAsciiNegate => 7
-    WordUnicode => 8
-    WordUnicodeNegate => 9
-    WordStartAscii => 10
-    WordEndAscii => 11
-    WordStartUnicode => 12
-    WordEndUnicode => 13
-    WordStartHalfAscii => 14
-    WordEndHalfAscii => 15
-    WordStartHalfUnicode => 16
-    WordEndHalfUnicode => 17
+  match self {
+    Start => LOOK_START
+    End => LOOK_END
+    StartLF => LOOK_START_LF
+    EndLF => LOOK_END_LF
+    StartCRLF => LOOK_START_CRLF
+    EndCRLF => LOOK_END_CRLF
+    WordAscii => LOOK_WORD_ASCII
+    WordAsciiNegate => LOOK_WORD_ASCII_NEGATE
+    WordUnicode => LOOK_WORD_UNICODE
+    WordUnicodeNegate => LOOK_WORD_UNICODE_NEGATE
+    WordStartAscii => LOOK_WORD_START_ASCII
+    WordEndAscii => LOOK_WORD_END_ASCII
+    WordStartUnicode => LOOK_WORD_START_UNICODE
+    WordEndUnicode => LOOK_WORD_END_UNICODE
+    WordStartHalfAscii => LOOK_WORD_START_HALF_ASCII
+    WordEndHalfAscii => LOOK_WORD_END_HALF_ASCII
+    WordStartHalfUnicode => LOOK_WORD_START_HALF_UNICODE
+    WordEndHalfUnicode => LOOK_WORD_END_HALF_UNICODE
   }
-  1U << bit
 }
 
 ///|
@@ -1196,24 +1252,24 @@ pub fn Look::as_repr(self : Look) -> UInt32 {
 /// `None` is returned.
 pub fn Look::from_repr(repr : UInt32) -> Look? {
   match repr {
-    0b00_0000_0000_0000_0001 => Some(Start)
-    0b00_0000_0000_0000_0010 => Some(End)
-    0b00_0000_0000_0000_0100 => Some(StartLF)
-    0b00_0000_0000_0000_1000 => Some(EndLF)
-    0b00_0000_0000_0001_0000 => Some(StartCRLF)
-    0b00_0000_0000_0010_0000 => Some(EndCRLF)
-    0b00_0000_0000_0100_0000 => Some(WordAscii)
-    0b00_0000_0000_1000_0000 => Some(WordAsciiNegate)
-    0b00_0000_0001_0000_0000 => Some(WordUnicode)
-    0b00_0000_0010_0000_0000 => Some(WordUnicodeNegate)
-    0b00_0000_0100_0000_0000 => Some(WordStartAscii)
-    0b00_0000_1000_0000_0000 => Some(WordEndAscii)
-    0b00_0001_0000_0000_0000 => Some(WordStartUnicode)
-    0b00_0010_0000_0000_0000 => Some(WordEndUnicode)
-    0b00_0100_0000_0000_0000 => Some(WordStartHalfAscii)
-    0b00_1000_0000_0000_0000 => Some(WordEndHalfAscii)
-    0b01_0000_0000_0000_0000 => Some(WordStartHalfUnicode)
-    0b10_0000_0000_0000_0000 => Some(WordEndHalfUnicode)
+    LOOK_START => Some(Start)
+    LOOK_END => Some(End)
+    LOOK_START_LF => Some(StartLF)
+    LOOK_END_LF => Some(EndLF)
+    LOOK_START_CRLF => Some(StartCRLF)
+    LOOK_END_CRLF => Some(EndCRLF)
+    LOOK_WORD_ASCII => Some(WordAscii)
+    LOOK_WORD_ASCII_NEGATE => Some(WordAsciiNegate)
+    LOOK_WORD_UNICODE => Some(WordUnicode)
+    LOOK_WORD_UNICODE_NEGATE => Some(WordUnicodeNegate)
+    LOOK_WORD_START_ASCII => Some(WordStartAscii)
+    LOOK_WORD_END_ASCII => Some(WordEndAscii)
+    LOOK_WORD_START_UNICODE => Some(WordStartUnicode)
+    LOOK_WORD_END_UNICODE => Some(WordEndUnicode)
+    LOOK_WORD_START_HALF_ASCII => Some(WordStartHalfAscii)
+    LOOK_WORD_END_HALF_ASCII => Some(WordEndHalfAscii)
+    LOOK_WORD_START_HALF_UNICODE => Some(WordStartHalfUnicode)
+    LOOK_WORD_END_HALF_UNICODE => Some(WordEndHalfUnicode)
     _ => None
   }
 }
