@@ -3,20 +3,22 @@
 # examples. The differential checks against upstream are separate
 # (tools/oracle/oracle_setup.sh, tools/oracle/oracle.sh, tools/oracle/diff_cli.sh).
 #
-# Usage: sh tools/check.sh [wasm|native]
+# Usage: sh tools/check.sh [wasm|js|native]
 #   wasm    what needs no C compiler: formatting, types on every backend, and
 #           the tests (the CLI's, the loader's and the ported upstream suites
 #           too) and the linter on WebAssembly. It is the one to run while
 #           working on anything; `moon test --target wasm PACKAGE` takes a
 #           second or two.
-#   native  the rest: the other backends, the native CLI on the examples and
-#           the native linter. The few tests that only run natively say why.
-# Without an argument, both.
+#   js      the tests on JavaScript and Wasm GC.
+#   native  the native tests, the native CLI on the examples and the native
+#           linter. The few tests that only run natively say why.
+# Without an argument, all of them.
 set -eu
 cd "$(dirname "$0")/.."
 case ${1:-all} in
   all)
     sh tools/check.sh wasm
+    sh tools/check.sh js
     exec sh tools/check.sh native
     ;;
   wasm)
@@ -30,15 +32,19 @@ case ${1:-all} in
     echo "check passed (wasm)"
     exit
     ;;
+  js)
+    moon test --target js --deny-warn
+    moon test --target wasm-gc --deny-warn
+    echo "check passed (js)"
+    exit
+    ;;
   native) ;;
   *)
-    echo "usage: check.sh [wasm|native]" >&2
+    echo "usage: check.sh [wasm|js|native]" >&2
     exit 2
     ;;
 esac
 moon test --target native --deny-warn
-moon test --target js --deny-warn
-moon test --target wasm-gc --deny-warn
 moon build --target native --release cmd/treesitter
 ts=$PWD/_build/native/release/build/moonbit-community/treesitter/cmd/treesitter/treesitter.exe
 

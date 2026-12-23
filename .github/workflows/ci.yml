@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   changes:
-    # The linter has no part in the native checks and the oracle, which take
+    # The linter has no part in the other backends and the oracle, which take
     # most of the time: a pull request about it, or about documentation, needs
     # only the `wasm` job. On main everything runs.
     runs-on: ubuntu-latest
@@ -57,31 +57,25 @@ jobs:
           moon info
           moon info --target native
           git diff --exit-code -- '*.mbti'
-  native:
-    # For a pull request on macOS only: the oracle runs the native tests on
-    # Linux. The rest is checked there on main.
+  js:
+    # The native tests run in the oracle, and every night on macOS too (nightly.yml).
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Install MoonBit
-        shell: bash
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
           bash "$RUNNER_TEMP/install-moon.sh"
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon update
-      - name: Check the other backends and the native CLI
-        run: sh tools/check.sh native
+      - name: Test on JavaScript and Wasm GC
+        run: sh tools/check.sh js
   oracle:
     # Differential test against the pinned upstream Tree-sitter: generator
     # output, runtime trees (all modes), query results, CLI output and the
