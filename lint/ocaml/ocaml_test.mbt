@@ -651,7 +651,7 @@ test "code with a type" {
 
 ///|
 test "a type in a labelled argument" {
-  for pattern in ["f ~x", "f ~x:x"] {
+  for pattern in ["f ~x", "f ~x:x", "f ~$X"] {
     assert_eq(matches(pattern, "let _ = f ~x:(x : int)").length(), 1)
     assert_eq(matches(pattern, "let _ = f ~x:(y : int)").length(), 0)
   }

@@ -110,6 +110,11 @@ async fn FileFilter::add_ignore_files(
     if !(@fs.exists(path) catch { _ => false }) {
       continue
     }
+    // Git does not follow links here.
+    if name == ".gitignore" &&
+      (@fs.kind(path, follow_symlink=false) catch { _ => Unknown }) is SymLink {
+      continue
+    }
     let text = read_ignore_file(path) catch {
       e => {
         failed(path, error_message(e))
@@ -143,8 +148,9 @@ async fn FileFilter::add_ignore_files(
         name => name.to_owned()
       }
       let other = join_path(directory, included)
+      let is_git_ignore = split_path(included).1 == ".gitignore"
       // Common in these files, whether there is one or not.
-      if included == ".gitignore" &&
+      if is_git_ignore &&
         (!self.git_ignore || !(@fs.exists(other) catch { _ => false })) {
         continue
       }
@@ -156,7 +162,7 @@ async fn FileFilter::add_ignore_files(
       }
       for line in text.split("\n") {
         // `:` is nothing special to Git.
-        if line is [':', ..] && included != ".gitignore" {
+        if line is [':', ..] && !is_git_ignore {
           failed(other, "an included file cannot have directives")
         } else {
           patterns.push(line.to_owned())

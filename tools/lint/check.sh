@@ -165,6 +165,18 @@ done
 rm repo/lib/.semgrepignore pipe
 printf ':include ../../../../../../../../../../../../dev/zero\n' > repo/lib/.semgrepignore
 expect 2 scan -c rules.yaml repo/lib
+# --no-git-ignore is also about a .gitignore somewhere else.
+printf ':include ../lib/.gitignore\n' > repo/lib/.semgrepignore
+printf 'b.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml --no-git-ignore repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+# Git does not read a .gitignore that is a link.
+mv repo/lib/.gitignore repo/lib/patterns
+ln -s patterns repo/lib/.gitignore
+: > repo/lib/.semgrepignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+rm repo/lib/.gitignore repo/lib/patterns
 # A byte order mark is not part of the first pattern.
 for file in .gitignore .semgrepignore; do
   rm repo/lib/.semgrepignore

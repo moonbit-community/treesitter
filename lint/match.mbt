@@ -234,13 +234,19 @@ fn Matcher::constrained(
   pattern : PatternNode,
   node : SyntaxNode,
 ) -> Int32? {
-  if node.broken || !self.language.type_constraints.contains(node.kind) {
-    return None
-  }
   match pattern {
     Tree(tree) if tree.kind != node.kind => ()
     AnyString | StringRegex(_) | StringMetavariable(_) => ()
     _ => return None
+  }
+  self.without_type(node)
+}
+
+///|
+/// The code `e` in `(e : t)`.
+fn Matcher::without_type(self : Matcher, node : SyntaxNode) -> Int32? {
+  if node.broken || !self.language.type_constraints.contains(node.kind) {
+    return None
   }
   node.children.iter().find_first(i => self.tree.nodes[i].named)
 }
@@ -623,8 +629,7 @@ fn Matcher::labels(
         (Some(pattern), None) => self.node(pattern, label, next)
         (None, Some(value)) => {
           let mut value = value
-          while self.constrained(pattern.label, self.tree.nodes[value])
-                is Some(inner) {
+          while self.without_type(self.tree.nodes[value]) is Some(inner) {
             self.budget.step()
             value = inner
           }
