@@ -326,7 +326,7 @@ fn join(base : String, rel : String) -> String {
 
 ///|
 /// `fs::read_to_string(path)?` inside an `anyhow::Result` function.
-fn read_file(path : String) -> String raise InitError {
+async fn read_file(path : String) -> String raise InitError {
   read_to_string(path) catch {
     IoError(e) => raise anyhow(e)
   }
@@ -1116,7 +1116,7 @@ async fn update_grammar_js(path : String) -> Unit {
 }
 
 ///|
-fn update_gitignore(path : String) -> Unit raise {
+async fn update_gitignore(path : String) -> Unit {
   // NOTE: this modifies `contents` but never calls `write_file` (pre-existing bug)
   let contents = read_file(path)
   if !contents.contains("Zig artifacts") {
@@ -1933,13 +1933,8 @@ fn remove_block(
 ///|
 /// `rand::rng().random_range(1u32..0xFFFF_FFFFu32)`.
 fn random_id() -> UInt32 {
-  let seed = FixedArray::make(32, b'\x00')
-  let mut t = @support.now_ns().reinterpret_as_uint64()
-  for i in 0..<8 {
-    seed[i] = (t & 0xFF).to_byte()
-    t = t >> 8
-  }
-  let rng = @random.Rand::chacha8(seed=Bytes::from_array(seed))
+  let seed = @env.rand(32).unwrap()
+  let rng = @random.Rand::chacha8(seed~)
   rng.uint(limit=0xFFFF_FFFEU) + 1
 }
 

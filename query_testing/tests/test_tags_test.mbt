@@ -81,7 +81,7 @@ async test "fixture grammar assertion tests" {
     ] {
     let (name, kind, file) = case
     guard @fixtures.get_language(name) is Some(_) else { return }
-    let source = @fs.read_file("\{grammars}/\{name}/test/\{kind}/\{file}").binary()
+    let source = @fs.read_binary("\{grammars}/\{name}/test/\{kind}/\{file}")
     let result = if kind == "highlight" {
       guard @fixtures.get_highlight_config(name, None, names) is Some(config) else {
         return

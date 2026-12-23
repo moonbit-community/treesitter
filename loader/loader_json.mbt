@@ -883,7 +883,7 @@ pub fn TreeSitterJSON::to_json(self : TreeSitterJSON) -> Json {
 
 ///|
 /// `TreeSitterJSON::from_file`: read `<path>/tree-sitter.json`.
-pub fn TreeSitterJSON::from_file(
+pub async fn TreeSitterJSON::from_file(
   path : String,
 ) -> TreeSitterJSON raise LoaderError {
   let path = @support.path_join(path, "tree-sitter.json")

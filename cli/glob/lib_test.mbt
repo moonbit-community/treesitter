@@ -76,7 +76,7 @@ async test "test_glob_errors" {
 /// plays the part of `/root`.
 async test "test_iteration_errors" {
   let dir = @fs.tmpdir(prefix="glob-test-")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let root = dir + "/root"
   @fs.mkdir(root)
   @fs.chmod(root, 0)
@@ -413,7 +413,7 @@ async fn make_tree() -> String {
       "d/Z.json", "d/_.json", "d/a.json", "d/é.json", "d/B.json", "d/\u{1F600}.json",
       "d/\u{FF5E}.json", "p/ok.json", "p/locked/q.json",
     ] {
-    @fs.write_file(dir + "/" + f, "1\n", create_mode=CreateOrTruncate)
+    @fs.write_text(dir + "/" + f, "1\n", create_mode=CreateOrTruncate)
   }
   @fs.symlink(target="a/b", dir + "/lnk")
   @fs.symlink(target="nowhere", dir + "/dangling")
@@ -475,7 +475,7 @@ let traversal_cases : Array[(String, String)] = [
 ///|
 async test "glob traversal" {
   let dir = make_tree()
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   for case in traversal_cases {
     let (pattern, expected) = case
     assert_eq((pattern, glob_in(dir, pattern)), (pattern, expected))
@@ -501,7 +501,7 @@ let unreadable_cases : Array[(String, String)] = [
 ///|
 async test "glob unreadable directory" {
   let dir = make_tree()
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   @fs.chmod(dir + "/p/locked", 0)
   defer @async.protect_from_cancel(() => {
     @fs.chmod(dir + "/p/locked", 0o755) catch {

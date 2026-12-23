@@ -6,7 +6,7 @@ import {
   "moonbit-community/treesitter/regex",
   "moonbit-community/treesitter/scanners",
   "moonbit-community/treesitter/tags",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

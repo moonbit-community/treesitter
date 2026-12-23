@@ -85,7 +85,7 @@ async fn read_all_stdin() -> Bytes {
   let buffer = @buffer.Buffer()
   let chunk = FixedArray::make(1024, b'\x00')
   for ;; {
-    let n = @stdio.stdin.read(chunk) catch { _ => 0 }
+    let n = @stdio.stdin.read_into(chunk.mut_view()) catch { _ => 0 }
     if n <= 0 {
       break
     }
@@ -139,7 +139,7 @@ pub fn get_test_info(
 /// Writes `contents` to a temporary file and returns the path to that file.
 pub async fn get_tmp_source_file(contents : Bytes) -> String {
   let parse_path = @support.path_join(@support.temp_dir(), ".tree-sitter-temp")
-  @fs.write_file(
+  @fs.write_binary(
     parse_path,
     contents,
     create_mode=CreateOrTruncate,

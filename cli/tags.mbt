@@ -14,13 +14,13 @@ fn left(s : String, width : Int32) -> String {
 }
 
 ///|
-pub fn generate_tags(
+pub async fn generate_tags(
   path : String,
   name : String,
   config : @tags.TagsConfiguration,
   indent : Bool,
   opts : TagsOptions,
-) -> Unit raise {
+) -> Unit {
   let context = @tags.TagsContext::new()
   let stdout = @support.stdout_lock()
   let indent_str = if indent {

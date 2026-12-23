@@ -14,5 +14,4 @@ description = "regex grammar for tree-sitter (tree-sitter/tree-sitter-regex v1.0
 
 import {
   "moonbit-community/treesitter@0.1.0",
-  "moonbitlang/async@0.22.9",
 }

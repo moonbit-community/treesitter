@@ -24,10 +24,8 @@ async fn main {
       continue
     }
     total += 1
-    let expected = @json.parse(@fs.read_file("\{dir}/\{name}").text())
-    let actual = dump_results(
-      load_prepared_inputs(@fs.read_file(input_path).text()),
-    )
+    let expected = @json.parse(@fs.read_text("\{dir}/\{name}"))
+    let actual = dump_results(load_prepared_inputs(@fs.read_text(input_path)))
     let expected_str = expected.stringify()
     let actual_str = actual.stringify()
     if expected_str == actual_str {
@@ -50,7 +48,7 @@ async fn main {
       let ref_path = "\{ref_dir}/\{base}/src/node-types.json"
       if @fs.exists(ref_path) {
         ref_total += 1
-        let reference = @fs.read_file(ref_path).text()
+        let reference = @fs.read_text(ref_path)
         if actual is Object(a) &&
           a.get("node_types") is Some(Object(nt)) &&
           nt.get("ok") is Some(String(text)) &&

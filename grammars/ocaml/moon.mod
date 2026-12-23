@@ -21,5 +21,4 @@ description = "OCaml grammar for tree-sitter (tree-sitter/tree-sitter-ocaml v0.2
 
 import {
   "moonbit-community/treesitter@0.1.1",
-  "moonbitlang/async@0.22.9",
 }

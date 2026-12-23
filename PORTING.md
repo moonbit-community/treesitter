@@ -40,7 +40,7 @@ Packages:
   the format of a Rust harness over the pinned `tree-sitter-highlight` and
   `tree-sitter-tags` crates, for differential checks.
 - `fixtures`: test helpers (upstream's `helpers/fixtures.rs`) for the
-  native-only test packages of the three packages above.
+  test packages of the three packages above (native and WebAssembly).
 - `cli` (+ `cli/commands`, `cli/support`, `cli/init`, `cli/glob` = glob
   0.3.4),
   `loader`, `config`, `cmd/treesitter`: port of
@@ -74,8 +74,8 @@ Packages:
     terminal UI in `init` (replaced by line prompts) are not available;
     clap output is never colored.
 - the root package: port of the Rust binding `lib/binding_rust/lib.rs`, the
-  public API. Tests that need fixture languages live in the native-only
-  `tests` package; expected outputs of the adapted tests come from
+  public API. Tests that need fixture languages live in the
+  `tests` package (native and WebAssembly); expected outputs of the adapted tests come from
   tools/oracle/api_harness (the upstream binding).
 - `grammars/<name>`: one module per grammar repository of
   `grammars/grammars.json` (members of the `moon.work` workspace), generated

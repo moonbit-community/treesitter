@@ -1,6 +1,6 @@
 ///|
 async fn write_bytes(path : String, bytes : Bytes) -> Unit {
-  @fs.write_file(path, bytes, create_mode=CreateOrTruncate)
+  @fs.write_binary(path, bytes, create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -13,7 +13,7 @@ async fn grammar_json_name_result(path : String) -> String {
 ///|
 async test "grammar_json_name reads only the first three lines strictly" {
   let dir = @fs.tmpdir(prefix="ts-loader-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let path = dir + "/grammar.json"
   // Invalid UTF-8 after the third line is never read.
   write_bytes(path, b"{\r\n  \"name\": \"x\",\r\n  \"word\": 1,\n\xff\xfe\n")
@@ -52,7 +52,7 @@ async fn first_line_result(loader : @loader.Loader, path : String) -> String {
 ///|
 async test "first-line detection reads the first line strictly" {
   let dir = @fs.tmpdir(prefix="ts-loader-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let grammar = dir + "/tree-sitter-x"
   @fs.mkdir(grammar)
   @fs.mkdir(grammar + "/src")
@@ -84,7 +84,7 @@ async test "first-line detection reads the first line strictly" {
 ///|
 async test "grammar paths are compared as Rust paths" {
   let dir = @fs.tmpdir(prefix="ts-loader-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let root = dir + "/tree-sitter-g"
   @fs.mkdir(root)
   write_bytes(

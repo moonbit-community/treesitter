@@ -5,33 +5,27 @@
 // output.
 
 ///|
-extern "C" fn ts_cli_now_ns() -> Int64 = "ts_cli_now_ns"
+let clock_start : @bench.Timestamp = @bench.monotonic_clock_start()
 
 ///|
-extern "C" fn ts_cli_isatty(fd : Int32) -> Int32 = "ts_cli_isatty"
-
-///|
-extern "C" fn ts_cli_strerror(err : Int32) -> Bytes = "ts_cli_strerror"
-
-///|
-/// Nanoseconds from a monotonic clock (`Instant`).
+/// Nanoseconds from a monotonic clock (`Instant`) that starts with the program.
 pub fn now_ns() -> Int64 {
-  ts_cli_now_ns()
+  (@bench.monotonic_clock_end(clock_start) * 1000).to_int64()
 }
 
 ///|
 pub fn is_terminal(fd : Int32) -> Bool {
-  ts_cli_isatty(fd) != 0
+  isatty(fd) != 0
 }
 
 ///|
 /// Rust's `Display for std::io::Error` of an OS error:
 /// `"<strerror> (os error <errno>)"`; other errors are shown as they are.
 pub fn io_error_message(err : Error) -> String {
-  match err {
-    @os_error.OSError(errno, ..) =>
-      "\{@utf8.decode_lossy(ts_cli_strerror(errno))} (os error \{errno})"
-    _ => "\{err}"
+  match io_error_cause(err) {
+    @os_error.OsError(_, raw_code~, ..) =>
+      "\{strerror(raw_code)} (os error \{raw_code})"
+    err => "\{err}"
   }
 }
 
@@ -47,10 +41,7 @@ pub fn io_error_with_path(err : Error, path : String?) -> String {
 
 ///|
 pub fn is_not_found(err : Error) -> Bool {
-  match err {
-    @os_error.OSError(_) as e => e.is_ENOENT()
-    _ => false
-  }
+  io_error_cause(err) is @os_error.OsError(NotFound, ..)
 }
 
 // Paths (`std::path::Path`, Unix semantics).
@@ -158,9 +149,6 @@ pub fn path_starts_with(path : String, prefix : String) -> Bool {
 }
 
 ///|
-extern "C" fn ts_cli_passwd_home() -> Bytes = "ts_cli_passwd_home"
-
-///|
 /// `etcetera::home_dir`, i.e. `std::env::home_dir`: `HOME` when it is set
 /// and not empty, otherwise the home directory of the current user in the
 /// account database (`getpwuid_r`).
@@ -168,7 +156,7 @@ pub fn home_dir() -> String? {
   match @env.get_env_var("HOME") {
     Some(home) if !home.is_empty() => Some(home)
     _ => {
-      let entry = ts_cli_passwd_home()
+      let entry = passwd_home()
       if entry[0] == 1 {
         Some(@utf8.decode_lossy(entry[1:]))
       } else {
@@ -197,9 +185,6 @@ pub fn cache_dir() -> String? {
 }
 
 ///|
-extern "C" fn ts_cli_default_temp_dir() -> Bytes = "ts_cli_default_temp_dir"
-
-///|
 /// `std::env::temp_dir`: `TMPDIR` when it is set (also when it is empty,
 /// which makes temporary paths relative to the current directory), else the
 /// per-user temporary directory on macOS (`_CS_DARWIN_USER_TEMP_DIR`) or
@@ -207,7 +192,7 @@ extern "C" fn ts_cli_default_temp_dir() -> Bytes = "ts_cli_default_temp_dir"
 pub fn temp_dir() -> String {
   match @env.get_env_var("TMPDIR") {
     Some(dir) => dir
-    None => utf8_lossy(ts_cli_default_temp_dir())
+    None => utf8_lossy(default_temp_dir())
   }
 }
 
@@ -259,8 +244,7 @@ pub fn char_count(s : String) -> Int32 {
 }
 
 ///|
-/// `std::env::consts::OS`. (Taken from the C compiler's target macros:
-/// `#cfg(platform=...)` conditions are not set by every build of moon.)
+/// `std::env::consts::OS`.
 pub let current_os : String = target_os()
 
 ///|

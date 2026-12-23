@@ -4,11 +4,11 @@ import {
   "moonbit-community/treesitter/highlight",
   "moonbit-community/treesitter/query_testing",
   "moonbit-community/treesitter/tags",
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/utf8",
 } for "test"
 
-supported_targets = "+native"
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"

@@ -10,47 +10,12 @@
 //   `BufWriter`s and exits with status 101;
 // - `std::process::exit` and returning from `main` flush standard output,
 //   ignoring errors;
-// - `SIGPIPE` is ignored, so writes to a closed pipe fail with `EPIPE`.
+// - `SIGPIPE` is ignored, so writes to a closed pipe fail with `EPIPE` (the
+//   event loop of `moonbitlang/core/async` ignores it before `main` runs).
 //
 // Writes are all-or-error: a write to a blocking descriptor that succeeds
 // writes the whole buffer, as it does for the terminals, files and pipes the
 // CLI writes to.
-
-///|
-#borrow(data)
-extern "C" fn ts_cli_write(
-  fd : Int32,
-  data : Bytes,
-  offset : Int32,
-  len : Int32,
-) -> Int32 = "ts_cli_write"
-
-///|
-#borrow(data)
-extern "C" fn ts_cli_write_buf(
-  fd : Int32,
-  data : FixedArray[Byte],
-  offset : Int32,
-  len : Int32,
-) -> Int32 = "ts_cli_write"
-
-///|
-extern "C" fn ts_cli_flush() = "ts_cli_flush"
-
-///|
-extern "C" fn ts_cli_exit(code : Int32) = "ts_cli_exit"
-
-///|
-extern "C" fn ts_cli_errno_kind(err : Int32) -> Bytes = "ts_cli_errno_kind"
-
-///|
-extern "C" fn ts_cli_epipe() -> Int32 = "ts_cli_epipe"
-
-///|
-extern "C" fn ts_cli_ignore_sigpipe() = "ts_cli_ignore_sigpipe"
-
-///|
-extern "C" fn ts_cli_thread_id() -> UInt64 = "ts_cli_thread_id"
 
 ///|
 /// An `std::io::Error` that is not an OS error: `io::Error::new(kind, msg)`
@@ -66,10 +31,125 @@ pub impl Show for IoError with fn output(self, logger) {
 }
 
 ///|
+/// The error of the operating system in an error of `moonbitlang/core/async`,
+/// whose readers and writers wrap it.
+fn io_error_cause(err : Error) -> Error {
+  match err {
+    @io.ReaderError::TransportError(e, ..)
+    | @io.WriterError::TransportError(e, ..) => io_error_cause(e)
+    @io.ReaderError::MalformedText =>
+      Custom(kind="InvalidData", error="stream did not contain valid UTF-8")
+    _ => err
+  }
+}
+
+///|
+/// The error code of an error of the operating system
+/// (`io::Error::raw_os_error`).
+pub fn raw_os_error(err : Error) -> Int32? {
+  match io_error_cause(err) {
+    @os_error.OsError(_, raw_code~, ..) => Some(raw_code)
+    _ => None
+  }
+}
+
+///|
+/// `strerror`.
+fn strerror(errno : Int32) -> String {
+  // An `OsError` is shown as "<context>: <strerror>".
+  let shown = @os_error.from_errno(errno, context="").to_string()
+  shown.strip_prefix(": ").unwrap_or(shown).to_owned()
+}
+
+///|
+/// The `ErrorKind` of an OS error code
+/// (`std::sys::pal::unix::decode_error_kind`).
+fn errno_kind(errno : Int32) -> String {
+  match errno {
+    1 | 13 => "PermissionDenied" // EPERM, EACCES
+    2 => "NotFound" // ENOENT
+    4 => "Interrupted" // EINTR
+    7 => "ArgumentListTooLong" // E2BIG
+    12 => "OutOfMemory" // ENOMEM
+    16 => "ResourceBusy" // EBUSY
+    17 => "AlreadyExists" // EEXIST
+    18 => "CrossesDevices" // EXDEV
+    20 => "NotADirectory" // ENOTDIR
+    21 => "IsADirectory" // EISDIR
+    22 => "InvalidInput" // EINVAL
+    26 => "ExecutableFileBusy" // ETXTBSY
+    27 => "FileTooLarge" // EFBIG
+    28 => "StorageFull" // ENOSPC
+    29 => "NotSeekable" // ESPIPE
+    30 => "ReadOnlyFilesystem" // EROFS
+    31 => "TooManyLinks" // EMLINK
+    32 => "BrokenPipe" // EPIPE
+    _ =>
+      if @async.platform is Linux {
+        linux_errno_kind(errno)
+      } else {
+        macos_errno_kind(errno)
+      }
+  }
+}
+
+///|
+fn linux_errno_kind(errno : Int32) -> String {
+  match errno {
+    11 => "WouldBlock" // EAGAIN
+    35 => "Deadlock" // EDEADLK
+    36 => "InvalidFilename" // ENAMETOOLONG
+    38 => "Unsupported" // ENOSYS
+    39 => "DirectoryNotEmpty" // ENOTEMPTY
+    40 => "FilesystemLoop" // ELOOP
+    98 => "AddrInUse" // EADDRINUSE
+    99 => "AddrNotAvailable" // EADDRNOTAVAIL
+    100 => "NetworkDown" // ENETDOWN
+    101 => "NetworkUnreachable" // ENETUNREACH
+    103 => "ConnectionAborted" // ECONNABORTED
+    104 => "ConnectionReset" // ECONNRESET
+    107 => "NotConnected" // ENOTCONN
+    110 => "TimedOut" // ETIMEDOUT
+    111 => "ConnectionRefused" // ECONNREFUSED
+    113 => "HostUnreachable" // EHOSTUNREACH
+    115 => "InProgress" // EINPROGRESS
+    116 => "StaleNetworkFileHandle" // ESTALE
+    122 => "QuotaExceeded" // EDQUOT
+    _ => "Uncategorized"
+  }
+}
+
+///|
+fn macos_errno_kind(errno : Int32) -> String {
+  match errno {
+    11 => "Deadlock" // EDEADLK
+    35 => "WouldBlock" // EAGAIN
+    36 => "InProgress" // EINPROGRESS
+    48 => "AddrInUse" // EADDRINUSE
+    49 => "AddrNotAvailable" // EADDRNOTAVAIL
+    50 => "NetworkDown" // ENETDOWN
+    51 => "NetworkUnreachable" // ENETUNREACH
+    53 => "ConnectionAborted" // ECONNABORTED
+    54 => "ConnectionReset" // ECONNRESET
+    57 => "NotConnected" // ENOTCONN
+    60 => "TimedOut" // ETIMEDOUT
+    61 => "ConnectionRefused" // ECONNREFUSED
+    62 => "FilesystemLoop" // ELOOP
+    63 => "InvalidFilename" // ENAMETOOLONG
+    65 => "HostUnreachable" // EHOSTUNREACH
+    66 => "DirectoryNotEmpty" // ENOTEMPTY
+    69 => "QuotaExceeded" // EDQUOT
+    70 => "StaleNetworkFileHandle" // ESTALE
+    78 => "Unsupported" // ENOSYS
+    _ => "Uncategorized"
+  }
+}
+
+///|
 /// The `ErrorKind` of an I/O error (`io::Error::kind`).
 pub fn io_error_kind(err : Error) -> String {
-  match err {
-    @os_error.OSError(errno, ..) => @utf8.decode_lossy(ts_cli_errno_kind(errno))
+  match io_error_cause(err) {
+    @os_error.OsError(_, raw_code~, ..) => errno_kind(raw_code)
     Custom(kind~, ..) => kind
     _ => "Other"
   }
@@ -80,25 +160,19 @@ pub fn io_error_kind(err : Error) -> String {
 /// `Os { code: 32, kind: BrokenPipe, message: "Broken pipe" }` or
 /// `Custom { kind: NotFound, error: "..." }`.
 pub fn io_error_debug(err : Error) -> String {
-  match err {
-    @os_error.OSError(errno, ..) => {
-      let message = @utf8.decode_lossy(ts_cli_strerror(errno))
-      "Os { code: \{errno}, kind: \{io_error_kind(err)}, message: \{rust_debug_str(message)} }"
-    }
+  match io_error_cause(err) {
+    @os_error.OsError(_, raw_code~, ..) =>
+      "Os { code: \{raw_code}, kind: \{errno_kind(raw_code)}, message: \{rust_debug_str(strerror(raw_code))} }"
     Custom(kind~, error~) =>
       "Custom { kind: \{kind}, error: \{rust_debug_str(error)} }"
-    _ => "Custom { kind: Other, error: \{rust_debug_str(err.to_string())} }"
+    err => "Custom { kind: Other, error: \{rust_debug_str(err.to_string())} }"
   }
 }
 
 ///|
 /// Whether an error is an I/O error of kind `BrokenPipe`.
 pub fn is_broken_pipe(err : Error) -> Bool {
-  match err {
-    @os_error.OSError(errno, ..) => errno == ts_cli_epipe()
-    Custom(kind="BrokenPipe", ..) => true
-    _ => false
-  }
+  io_error_kind(err) == "BrokenPipe"
 }
 
 ///|
@@ -107,7 +181,7 @@ fn write_error(code : Int32) -> Error {
   if code < 0 {
     Custom(kind="WriteZero", error="failed to write whole buffer")
   } else {
-    @os_error.OSError(code, context="write")
+    @os_error.from_errno(code, context="write")
   }
 }
 
@@ -117,7 +191,7 @@ fn raw_write_all(fd : Int32, data : BytesView) -> Unit raise {
   if data.is_empty() {
     return
   }
-  let code = ts_cli_write(fd, data.data(), data.start_offset(), data.length())
+  let code = write_fd(fd, data.data(), data.start_offset(), data.length())
   if code != 0 {
     raise write_error(code)
   }
@@ -155,12 +229,8 @@ fn BufWriter::flush_buf(self : BufWriter) -> Unit raise {
   }
   let len = self.len
   match self.inner {
-    RawStdout => {
-      let code = ts_cli_write_buf(1, self.buf, 0, len)
-      if code != 0 {
-        raise write_error(code)
-      }
-    }
+    RawStdout =>
+      raw_write_all(1, Bytes::from_array(self.buf.exact_view(end=len)))
     LineStdout => {
       // `BufWriter::flush_buf` writes with `write`, which `LineWriterShim`
       // may only partly accept.
@@ -440,19 +510,12 @@ pub fn write_stderr_bytes(data : BytesView) -> Unit {
 }
 
 ///|
-/// Flush standard output (and C stdio), ignoring errors: before handing the
-/// terminal to a child process or a prompt.
+/// Flush standard output, ignoring errors: before handing the terminal to a
+/// child process or a prompt.
 pub fn flush() -> Unit {
   line_writer_flush() catch {
     _ => ()
   }
-  ts_cli_flush()
-}
-
-///|
-/// `rt::init`: what the Rust runtime does before `main` (ignore `SIGPIPE`).
-pub fn runtime_init() -> Unit {
-  ts_cli_ignore_sigpipe()
 }
 
 ///|
@@ -460,7 +523,7 @@ pub fn runtime_init() -> Unit {
 /// ignoring errors, and exit.
 pub fn exit(code : Int32) -> Unit {
   flush()
-  ts_cli_exit(code)
+  @env.exit(code)
 }
 
 ///|
@@ -495,7 +558,7 @@ pub fn[T] rust_panic(message : String, location : String) -> T {
   }
   write_stderr_bytes(
     @utf8.encode(
-      "\nthread 'main' (\{ts_cli_thread_id()}) panicked at \{location}:\n\{message}\n\{backtrace_note}",
+      "\nthread 'main' (\{thread_id()}) panicked at \{location}:\n\{message}\n\{backtrace_note}",
     ),
   )
   while live_writers.pop() is Some(writer) {
@@ -504,22 +567,4 @@ pub fn[T] rust_panic(message : String, location : String) -> T {
   }
   exit(101)
   panic()
-}
-
-///|
-#borrow(data)
-extern "C" fn ts_cli_write_fd_blocking(
-  fd : Int32,
-  data : Bytes,
-  offset : Int32,
-  len : Int32,
-) = "ts_cli_write_fd_blocking"
-
-///|
-/// Write all of `data` to the file descriptor `fd` (which may be
-/// non-blocking), waiting until it is writable and ignoring errors: the C
-/// library's writes of dot graphs to the file `ts_parser_print_dot_graphs`
-/// was given.
-pub fn write_fd_blocking(fd : Int32, data : BytesView) -> Unit {
-  ts_cli_write_fd_blocking(fd, data.data(), data.start_offset(), data.length())
 }

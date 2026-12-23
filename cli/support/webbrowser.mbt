@@ -14,16 +14,6 @@
 // Errors are `std::io::Error`s (`IoError` or OS errors).
 
 ///|
-#borrow(url)
-extern "C" fn ts_cli_macos_open(url : Bytes) -> Int32 = "ts_cli_macos_open"
-
-///|
-extern "C" fn ts_cli_macos_open_status() -> Int32 = "ts_cli_macos_open_status"
-
-///|
-extern "C" fn ts_cli_macos_open_message() -> Bytes = "ts_cli_macos_open_message"
-
-///|
 /// `webbrowser::open`: open `url` (a URL, or a path to a local file) in the
 /// default browser.
 pub async fn webbrowser_open(url : String) -> Unit {
@@ -113,7 +103,7 @@ fn url_special_path_segment_encodes(byte : Byte) -> Bool {
 ///|
 /// `macos::open_browser_internal` for `Browser::Default`.
 fn macos_open_browser_internal(target : String) -> Unit raise {
-  let result = ts_cli_macos_open(c_string(target))
+  let result = macos_open(c_string(target))
   if (result & 16) != 0 {
     log_error("failed to get default browser, falling back to Safari")
   }
@@ -123,12 +113,12 @@ fn macos_open_browser_internal(target : String) -> Unit raise {
     2 => raise Custom(kind="Other", error="failed to create target NSURL")
     3 => {
       // map_launch_error
-      let kind = match ts_cli_macos_open_status() {
+      let kind = match macos_open_status() {
         -43 | -10814 => "NotFound"
         -10826 => "PermissionDenied"
         _ => "Other"
       }
-      raise Custom(kind~, error=@utf8.decode_lossy(ts_cli_macos_open_message()))
+      raise Custom(kind~, error=@utf8.decode_lossy(macos_open_message()))
     }
     _ => raise Custom(kind="NotFound", error="unsupported platform")
   }
@@ -177,14 +167,14 @@ async fn unix_open_browser_default(target : String) -> Unit {
 ///|
 /// `try_browser!`: run `name` (found as `for_matching_path` does) with
 /// `args`; whether that succeeded.
-fn try_browser(name : String, args : Array[String]) -> Bool {
+async fn try_browser(name : String, args : Array[String]) -> Bool {
   guard for_matching_path(name) is Some(pb) else { return false }
   run_command(pb, args, !is_text_browser(pb))
 }
 
 ///|
 /// `try_with_browser_env`.
-fn try_with_browser_env(url : String) -> Bool {
+async fn try_with_browser_env(url : String) -> Bool {
   let browser = @env.get_env_var("BROWSER").unwrap_or("")
   for browser_env in browser.split(":") {
     let browser_env = browser_env.to_owned()
@@ -255,7 +245,7 @@ fn split_ascii_whitespace(s : String) -> Array[String] {
 
 ///|
 /// `is_wsl`.
-fn is_wsl() -> Bool {
+async fn is_wsl() -> Bool {
   if current_os != "linux" {
     return false
   }
@@ -275,7 +265,7 @@ fn is_flatpak() -> Bool {
 
 ///|
 /// `guess_desktop_env`.
-fn guess_desktop_env() -> String {
+async fn guess_desktop_env() -> String {
   let unknown = "unknown"
   let xcd = @env.get_env_var("XDG_CURRENT_DESKTOP")
     .unwrap_or(unknown)
@@ -308,7 +298,7 @@ fn guess_desktop_env() -> String {
 /// `try_wsl`: http(s) URLs through the Windows shell; local files (which
 /// upstream opens with the browser that PowerShell reports) are not
 /// supported.
-fn try_wsl(target : String) -> Bool {
+async fn try_wsl(target : String) -> Bool {
   if target.has_prefix("http:") || target.has_prefix("https:") {
     let url = target
     try_browser("cmd.exe", [
@@ -383,7 +373,7 @@ priv enum XdgResult {
 ///|
 /// `open_using_xdg_config`: run the `Exec` line of the `[Desktop Entry]`
 /// group of a desktop file.
-fn open_using_xdg_config(config_path : String, url : String) -> XdgResult {
+async fn open_using_xdg_config(config_path : String, url : String) -> XdgResult {
   let contents = read_file(config_path) catch {
     e if is_not_found(e) => return XdgNotFound
     _ => return XdgFailed
@@ -532,34 +522,42 @@ fn for_matching_path(name : String) -> String? {
 }
 
 ///|
-#borrow(path)
-extern "C" fn ts_cli_is_executable_file(path : Bytes) -> Int32 = "ts_cli_is_executable_file"
-
-///|
 /// `metadata.is_file() && metadata.permissions().mode() & 0o111 != 0`.
 fn is_executable_file(path : String) -> Bool {
-  ts_cli_is_executable_file(c_string(path)) != 0
+  has_execute_bit(c_string(path)) != 0
 }
 
 ///|
 /// `common::run_command` with the default options: a GUI browser runs in
 /// the background with its output suppressed, a text browser in the
 /// foreground. Whether it could be run.
-fn run_command(
+async fn run_command(
   program : String,
   args : Array[String],
   background : Bool,
 ) -> Bool {
   if background {
     // `Stdio::null()` for all three streams; the child is not waited for.
-    try {
-      ignore(spawn(program, args, stdin=Null, stdout=Null, stderr=Null))
-      true
-    } catch {
+    try
+      @process.spawn_orphan(
+        program,
+        args,
+        stdin=Empty,
+        stdout=Discard,
+        stderr=Discard,
+      )
+    catch {
       _ => false
+    } noraise {
+      child => {
+        child.close()
+        true
+      }
     }
   } else {
     // `cmd.status()`: a process ended by a signal did not succeed.
-    (command_status(program, args) catch { _ => None }) == Some(0)
+    (@process.run(program, args).exit_code == 0) catch {
+      _ => false
+    }
   }
 }

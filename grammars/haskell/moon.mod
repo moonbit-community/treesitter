@@ -14,5 +14,4 @@ description = "Haskell grammar for tree-sitter (tree-sitter/tree-sitter-haskell 
 
 import {
   "moonbit-community/treesitter@0.1.0",
-  "moonbitlang/async@0.22.9",
 }

@@ -22,8 +22,8 @@ async fn test_targets(path : String) -> Array[String] {
 }
 
 ///|
-async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
-  let as_json = matches.get_flag("json")
+async fn test_rules(matches : @argparse.Matches) -> Int32 {
+  let as_json = has_flag(matches, "json")
   let mut errors = 0
   let messages : Array[String] = []
   fn say(message : String) {
@@ -47,7 +47,7 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
   }
 
   let files = Map([])
-  for path in matches.get_many("paths").unwrap_or(["."]) {
+  for path in values(matches, "paths") {
     find_files(path, is_rule_file, files, (path, message) => {
       failed(file_problem(path, message))
     })

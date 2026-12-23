@@ -159,14 +159,14 @@ async fn main {
   if args[1] == "nfa" {
     for path in args[2:] {
       println("GRAMMAR \{path}")
-      let dump = nfa_run(@fs.read_file(path).text())
+      let dump = nfa_run(@fs.read_text(path))
       if dump.length() > 0 {
         println(dump.clamped_view(end=dump.length() - 1))
       }
     }
     return
   }
-  let text = @fs.read_file(args[1]).text()
+  let text = @fs.read_text(args[1])
   for line in text.split("\n") {
     if line.is_empty() {
       continue

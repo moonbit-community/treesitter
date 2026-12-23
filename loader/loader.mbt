@@ -547,10 +547,10 @@ pub async fn Loader::load_language_at_path(
 
 ///|
 async fn mtime(path : String) -> Int64 {
-  let (sec, nsec) = @fs.mtime(path) catch {
+  let time = @fs.mtime(path) catch {
     e => raise IO(@support.io_error_with_path(e, Some(path)))
   }
-  sec * 1000000000L + nsec.to_int64()
+  time.sec() * 1000000000 + time.subsec_nanos().to_int64()
 }
 
 ///|
@@ -601,7 +601,7 @@ fn to_loader_error(e : Error) -> LoaderError {
 
 ///|
 async fn read_language_json(path : String) -> @language.Language {
-  let text = @fs.read_file(path).text() catch {
+  let text = @fs.read_text(path) catch {
     e => raise IO(@support.io_error_with_path(e, Some(path)))
   }
   (@json.from_json(@json.parse(text)) : @language.Language) catch {
@@ -695,7 +695,7 @@ async fn generate_language_tables(
   output_path : String,
 ) -> @language.Language {
   let grammar_path = @support.path_join(src_path, "grammar.json")
-  let grammar_json = @fs.read_file(grammar_path).text() catch {
+  let grammar_json = @fs.read_text(grammar_path) catch {
     e => raise IO(@support.io_error_with_path(e, Some(grammar_path)))
   }
   let repo_path = @support.parent(src_path).unwrap_or(".")
@@ -713,7 +713,7 @@ async fn generate_language_tables(
   // Write to a temporary path, then atomically rename into place. This
   // ensures loaders never see a half-written language file.
   let temp_output = temp_path(output_path)
-  @fs.write_file(
+  @fs.write_text(
     temp_output,
     ToJson::to_json(language).stringify(),
     create_mode=CreateOrTruncate,

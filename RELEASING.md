@@ -19,7 +19,8 @@ the remaining porting work.
    --dry-run` also validates the extracted package and authenticates with
    Mooncakes; it needs credentials for the module's namespace.
 4. Run the requested Codex CLI ultra release review, resolve actionable
-   findings, push the release commit, and wait for all hosted CI jobs to pass.
+   findings, push the release commit, and wait for all hosted CI jobs to pass,
+   and for the native checks (`gh workflow run nightly.yml`).
 
 ## Publish
 

@@ -2,11 +2,11 @@ import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/fixtures",
   "moonbit-community/treesitter/highlight",
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/hashset",
 } for "test"
 
-supported_targets = "+native"
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"

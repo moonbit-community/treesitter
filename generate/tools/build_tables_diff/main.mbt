@@ -65,11 +65,11 @@ async fn main {
   let mut total = 0
   for name in names {
     let dir = "\{root}/\{name}"
-    let inputs_text = @fs.read_file("\{dir}/inputs.json").text() catch {
+    let inputs_text = @fs.read_text("\{dir}/inputs.json") catch {
       _ => continue
     }
-    let expected = @fs.read_file("\{dir}/tables.txt").text()
-    let upstream_us = @fs.read_file("\{dir}/time_us").text().trim()
+    let expected = @fs.read_text("\{dir}/tables.txt")
+    let upstream_us = @fs.read_text("\{dir}/time_us").trim()
     let mut best = -1L
     let mut actual = ""
     for _ in 0..<repeat {
@@ -89,7 +89,7 @@ async fn main {
       matched += 1
       "OK"
     } else {
-      @fs.write_file(
+      @fs.write_text(
         "\{dir}/mbt_tables.txt",
         actual,
         create_mode=CreateOrTruncate,

@@ -403,7 +403,7 @@ async test "feature_corpus_files" {
     }
     let grammar_path = "\{test_path}/src/grammar.json"
     let error_message_path = "\{test_path}/expected_error.txt"
-    let grammar_json = @fs.read_file(grammar_path).text()
+    let grammar_json = @fs.read_text(grammar_path)
     let generate_result : Result[(String, @generate.GeneratedParser), Error] = Ok(
       generate_parser(grammar_json),
     ) catch {
@@ -415,9 +415,10 @@ async test "feature_corpus_files" {
         continue
       }
       println("test language: \{rust_debug_str(language_name)}")
-      let expected_message = @fs.read_file(error_message_path)
-        .text()
-        .replace_all(old="\r\n", new="\n")
+      let expected_message = @fs.read_text(error_message_path).replace_all(
+        old="\r\n",
+        new="\n",
+      )
       match generate_result {
         Err(e) => {
           let actual_message = e.to_string().replace_all(old="\r\n", new="\n")

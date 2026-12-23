@@ -1,7 +1,7 @@
 ///|
 async test "Version::run bumps every versioned file" {
   let dir = @fs.tmpdir(prefix="ts-version-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let files = [
     (
       "tree-sitter.json", "{\n  \"grammars\": [{\"name\": \"foo\", \"scope\": \"source.foo\"}],\n  \"metadata\": {\n    \"version\": \"0.4.2\"\n  }\n}",
@@ -18,13 +18,13 @@ async test "Version::run bumps every versioned file" {
     ("build.zig.zon", ".{\n    .version = \"0.4.2\",\n}"),
   ]
   for file in files {
-    @fs.write_file(dir + "/" + file.0, file.1, create_mode=CreateOrTruncate)
+    @fs.write_text(dir + "/" + file.0, file.1, create_mode=CreateOrTruncate)
   }
   @init.Version::new(None, dir, Some(Minor)).run()
   let out = StringBuilder()
   for file in files {
     out.write_string("== \{file.0}\n")
-    out.write_string(@fs.read_file(dir + "/" + file.0).text())
+    out.write_string(@fs.read_text(dir + "/" + file.0))
   }
   inspect(
     out.to_string(),
@@ -63,7 +63,7 @@ async test "Version::run bumps every versioned file" {
   )
   @init.Version::new(Some(@loader.SemverVersion::new(1, 0, 0)), dir, None).run()
   inspect(
-    @fs.read_file(dir + "/Cargo.toml").text(),
+    @fs.read_text(dir + "/Cargo.toml"),
     content=(
       #|[package]
       #|version = "1.0.0"
@@ -75,7 +75,7 @@ async test "Version::run bumps every versioned file" {
 ///|
 async test "Version errors" {
   let dir = @fs.tmpdir(prefix="ts-version-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   try @init.Version::new(None, dir, Some(Patch)).run() catch {
     e => inspect(e, content="No such file or directory (os error 2)")
   } noraise {

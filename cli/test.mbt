@@ -877,7 +877,7 @@ async fn write_tests(
       "\{header}\n\{entry.name}\n\{attributes}\{header}\n\{entry.input}\n\{"-".repeat(entry.divider_delim_len)}\n\n\{entry.output.trim()}\n",
     )
   }
-  @fs.write_file(
+  @fs.write_text(
     file_path,
     buffer.to_string(),
     create_mode=CreateOrTruncate,

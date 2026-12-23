@@ -76,7 +76,7 @@ fn injection_file(name : String) -> String? {
 ///|
 async fn read_text(path : String) -> String? {
   if @fs.exists(path) {
-    Some(@fs.read_file(path).text())
+    Some(@fs.read_text(path))
   } else {
     None
   }
@@ -349,15 +349,15 @@ fn regex_find(source : String) -> Unit {
 async fn main {
   let args = @env.args()
   match args[1] {
-    "graphemes" => graphemes(@fs.read_file(args[2]).binary())
-    "regex" => regex_find(@fs.read_file(args[2]).text())
+    "graphemes" => graphemes(@fs.read_binary(args[2]))
+    "regex" => regex_find(@fs.read_text(args[2]))
     mode => {
       let name = args[2]
       if mode != "tags" {
         load_configs()
       }
       for path in args[3:] {
-        let source = @fs.read_file(path).binary()
+        let source = @fs.read_binary(path)
         println("FILE \{path}")
         match mode {
           "highlight" => highlight(name, source)

@@ -1,0 +1,29 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/fixtures"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/highlight",
+  "moonbit-community/treesitter/tags",
+}
+
+// Values
+pub async fn get_highlight_config(String, String?, ArrayView[String]) -> @highlight.HighlightConfiguration?
+
+pub async fn get_language(String) -> @treesitter.Language?
+
+pub async fn get_language_queries_path(String) -> String?
+
+pub async fn get_tags_config(String) -> @tags.TagsConfiguration?
+
+pub let ported_scanners : Array[String]
+
+pub async fn read_query(String, String) -> String?
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

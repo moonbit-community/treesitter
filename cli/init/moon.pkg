@@ -1,15 +1,16 @@
 import {
   "moonbit-community/treesitter/cli/support",
   "moonbit-community/treesitter/loader",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
   "moonbitlang/core/random",
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
 } for "test"
 
-supported_targets = "+native"
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"

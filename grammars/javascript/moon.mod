@@ -14,5 +14,4 @@ description = "JavaScript grammar for tree-sitter (tree-sitter/tree-sitter-javas
 
 import {
   "moonbit-community/treesitter@0.1.0",
-  "moonbitlang/async@0.22.9",
 }

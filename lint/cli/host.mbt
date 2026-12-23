@@ -36,14 +36,14 @@ async fn flush() -> Unit {
   if !printer.err.is_empty() {
     let text = printer.err.to_string()
     printer.err.reset()
-    @stdio.stderr.write(text) catch {
+    @stdio.stderr.text.write(text) catch {
       _ => ()
     }
   }
   if !printer.out.is_empty() && !printer.to_file {
     let text = printer.out.to_string()
     printer.out.reset()
-    @stdio.stdout.write(text) catch {
+    @stdio.stdout.text.write(text) catch {
       _ => ()
     }
   }
@@ -55,12 +55,12 @@ async fn write_output(path : String) -> Unit {
   let text = printer.out.to_string()
   printer.out.reset()
   printer.to_file = false
-  @fs.write_file(path, text, create_mode=CreateOrTruncate)
+  @fs.write_text(path, text, create_mode=CreateOrTruncate)
 }
 
 ///|
 async fn read_file(path : String) -> Bytes {
-  @fs.read_file(path).binary()
+  @fs.read_binary(path)
 }
 
 ///|
@@ -89,10 +89,15 @@ fn json_text(value : Json) -> String {
 
 ///|
 /// What went wrong with a file, without its path, which is printed next to it.
-#warnings("-alert_internal")
 fn error_message(error : Error) -> String {
   match error {
-    @os_error.OSError(errno, ..) => @os_error.errno_to_string(errno)
+    @io.ReaderError::TransportError(error, ..)
+    | @io.WriterError::TransportError(error, ..) => error_message(error)
+    @os_error.OsError(_, raw_code~, ..) => {
+      // An `OsError` is shown as "<context>: <strerror>".
+      let shown = @os_error.from_errno(raw_code, context="").to_string()
+      shown.strip_prefix(": ").unwrap_or(shown).to_owned()
+    }
     NotText => "the file is not valid UTF-8"
     NotRegular => "not a regular file"
     _ => "\{error}"

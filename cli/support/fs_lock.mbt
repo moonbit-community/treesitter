@@ -3,37 +3,20 @@
 // and its removal of the legacy macOS cache directory (`fs::remove_dir_all`).
 
 ///|
-extern "C" fn ts_cli_process_id() -> Int32 = "ts_cli_process_id"
-
-///|
-/// `std::process::id()`.
-pub fn process_id() -> Int32 {
-  ts_cli_process_id()
-}
-
-///|
-extern "C" fn ts_cli_target_os() -> Int32 = "ts_cli_target_os"
-
-///|
-/// `std::env::consts::OS` of the platform the program was compiled for, as
-/// the C compiler sees it (`#cfg(platform=...)` conditions are not set by
-/// every build of moon).
+/// `std::env::consts::OS` (`moonrun` tells the platform it runs on).
 pub fn target_os() -> String {
-  match ts_cli_target_os() {
-    1 => "macos"
-    2 => "linux"
-    3 => "windows"
-    _ => "unknown"
+  match @async.platform {
+    MacOS => "macos"
+    Linux => "linux"
+    Windows => "windows"
+    @types.Platform::.. => "unknown"
   }
 }
 
 ///|
 /// `e.kind() == std::io::ErrorKind::AlreadyExists`.
 pub fn is_already_exists(err : Error) -> Bool {
-  match err {
-    @os_error.OSError(_) as e => e.is_EEXIST()
-    _ => false
-  }
+  io_error_cause(err) is @os_error.OsError(AlreadyExists, ..)
 }
 
 ///|
@@ -64,10 +47,6 @@ pub async fn is_dir(path : String) -> Bool {
 /// `fs::remove_dir_all`: remove a directory and everything in it. A symbolic
 /// link is removed itself, never followed.
 pub async fn remove_dir_all(path : String) -> Unit {
-  let kind = @fs.kind(path, follow_symlink=false)
-  if kind is Directory {
-    @fs.rmdir(path, recursive=true)
-  } else {
-    @fs.remove(path)
-  }
+  let is_dir = @fs.kind(path, follow_symlink=false) is Directory
+  @fs.remove(path, recursive=is_dir)
 }

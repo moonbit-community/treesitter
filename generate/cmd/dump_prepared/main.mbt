@@ -5,7 +5,7 @@
 async fn main {
   let args = @env.args()
   for i in 1..<args.length() {
-    let json = @fs.read_file(args[i]).text()
-    @stdio.stdout.write(@generate.dump_grammar_json(json))
+    let json = @fs.read_text(args[i])
+    @stdio.stdout.text.write(@generate.dump_grammar_json(json))
   }
 }

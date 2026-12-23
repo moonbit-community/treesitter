@@ -70,11 +70,12 @@ test "generate a grammar, parse and query" {
 | `highlight`, `tags` | `crates/highlight`, `crates/tags` |
 | `scanners` | the C external scanners of the upstream fixture and test grammars and of the grammars in `grammars/` |
 | `query_testing`, `cli_test` | the CLI's assertion and corpus testing |
-| `cli`, `loader`, `config`, `clap`, `clap_complete`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config`, and the clap subset they use (native only) |
+| `cli`, `loader`, `config`, `clap`, `clap_complete`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config`, and the clap subset they use |
 | `grammar` | a MoonBit DSL producing `grammar.json` (no upstream equivalent; stands in for `grammar.js`) |
 
 The runtime, query, generator, highlight and tags packages build for native,
-JavaScript and Wasm GC. The CLI, loader and config are native only.
+JavaScript, Wasm GC and WebAssembly. The CLI, loader and config build for native
+and WebAssembly, where only their tests run: the executable is native.
 
 ## Grammar modules
 
@@ -103,6 +104,7 @@ The repository root is a workspace ([moon.work](moon.work)) of the core module,
 the linter and the grammar modules, so `moon check` and `moon test` cover them all.
 `sh tools/check.sh wasm` type-checks every backend and runs the tests on WebAssembly,
 without compiling any C; `sh tools/check.sh` adds the other backends and the CLI.
+For one package, `moon test --target wasm PACKAGE` takes a second or two.
 `sh tools/grammars/update.sh` regenerates the modules from the pinned grammar
 checkouts, and `python3 tools/oracle/compare_modules.py` checks their tables
 against upstream's `parser.c`.
@@ -146,7 +148,7 @@ CARGO="cargo +1.97.1" sh tools/oracle/oracle_setup.sh  # pinned upstream + refer
 sh tools/oracle/oracle.sh                               # generator, runtime, queries
 bash tools/oracle/diff_cli.sh                           # CLI commands
 python3 tools/oracle/compare_modules.py                 # grammar modules' tables
-moon test --target native                             # ported upstream test suites
+moon test --target wasm                               # ported upstream test suites
 ```
 
 The oracle checks that the generator emits byte-identical `parser.c` and
