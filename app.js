@@ -21,17 +21,18 @@ function element(tag, className, text) {
   return node;
 }
 
-// The worker
+// The worker: one request at a time, and only the newest one waits.
 
+const limit = 20000;
 let worker;
 let busy = 0;
+let running = null;
+let waiting = null;
 
 function startWorker() {
   worker = new Worker('worker.js', { type: 'module' });
   worker.onmessage = ({ data }) => {
-    if (data.ready || data.id !== latest) return;
-    clearTimeout(busy);
-    render(data.result, data.time);
+    if (!data.ready) finish(data.result, data.time);
   };
   worker.onerror = () => {
     clearTimeout(busy);
@@ -39,27 +40,56 @@ function startWorker() {
   };
 }
 
-function run() {
-  clearTimeout(timer);
-  clearTimeout(busy);
-  latest += 1;
-  worker.postMessage({ id: latest, kind, code: code.value, query: fields[kind].value });
+function send(request) {
+  running = request;
+  waiting = null;
+  worker.postMessage(request);
   busy = setTimeout(() => {
     worker.terminate();
     startWorker();
-    render({ errors: [{ message: 'This took more than 20 seconds and was stopped.' }], findings: [], syntaxErrors: [], total: 0, fixes: 0 }, 20000);
-  }, 20000);
+    finish({ errors: [{ message: `This took more than ${limit / 1000} seconds and was stopped.` }], findings: [], syntaxErrors: [], total: 0, fixes: 0 }, limit);
+  }, limit);
+}
+
+function finish(result, time) {
+  clearTimeout(busy);
+  const { id } = running;
+  running = null;
+  if (id === latest) render(result, time);
+  if (waiting) send(waiting);
+}
+
+function run() {
+  outdate();
+  const request = { id: latest, kind, code: code.value, query: fields[kind].value };
+  if (running) waiting = request;
+  else send(request);
+}
+
+// The results, shown or still to come, are for an older text or query.
+function outdate() {
+  clearTimeout(timer);
+  latest += 1;
+  waiting = null;
+  shown = null;
 }
 
 function runSoon() {
+  outdate();
   // Marks of the old text would be in the wrong place.
-  shown = null;
   drawCode();
-  clearTimeout(timer);
   timer = setTimeout(run, 150);
 }
 
 // The code, with the matches behind it
+
+// Where to draw an error: something missing has no width of its own.
+function visible(text, { from, to }) {
+  if (from < to) return { from, to };
+  if (from < text.length && text[from] !== '\n') return { from, to: from + 1 };
+  const end = text.slice(0, from).trimEnd().length;
+  return { from: Math.max(0, end - 1), to: end };
+}
 
 function drawCode() {
   const text = code.value;
@@ -69,7 +99,7 @@ function drawCode() {
   marks.replaceChildren();
   const ranges = [];
   if (shown) {
-    shown.syntaxErrors.forEach(e => ranges.push({ from: e.from, to: Math.max(e.to, e.from + 1), name: 'broken' }));
+    shown.syntaxErrors.forEach(e => ranges.push({ ...visible(text, e), name: 'broken' }));
     shown.findings.forEach((f, i) => ranges.push({ from: f.from, to: f.to, name: i === active ? 'active' : 'match' }));
   }
   // Ranges can be nested: cut the text wherever one starts or ends.
@@ -98,6 +128,7 @@ function syncScroll() {
 }
 
 function select(index) {
+  if (!shown) return;
   active = index;
   drawCode();
   document.querySelectorAll('#findings button').forEach((b, i) => b.classList.toggle('active', i === index));
@@ -107,6 +138,11 @@ function select(index) {
 }
 
 // The results
+
+function shorten(text) {
+  // Not between the two halves of a character.
+  return text.length > 240 ? text.slice(0, 240).replace(/[\uD800-\uDBFF]$/, '') + '…' : text;
+}
 
 function render(result, time) {
   shown = result;
@@ -140,8 +176,7 @@ function render(result, time) {
     }
     button.append(head);
     if (finding.message) button.append(element('span', 'message', finding.message));
-    const excerpt = code.value.slice(finding.from, finding.to);
-    button.append(element('span', 'excerpt', excerpt.length > 240 ? excerpt.slice(0, 240) + '…' : excerpt));
+    button.append(element('span', 'excerpt', shorten(code.value.slice(finding.from, finding.to))));
     if (kind === 'pattern' && finding.captures.length) {
       const captures = element('span', 'captures');
       finding.captures.forEach((c, j) => captures.append(j ? '   ' : '', element('b', '', c.name), ` = ${c.text}`));
@@ -195,7 +230,7 @@ $('example').addEventListener('change', event => {
   run();
 });
 $('fix').addEventListener('click', () => {
-  if (!shown?.fixed) return;
+  if (shown?.fixed === undefined) return;
   code.value = shown.fixed;
   runSoon();
 });
