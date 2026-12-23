@@ -38,7 +38,7 @@ fn Scan::problem(self : Scan, problem : Problem) -> Unit {
       None => ""
     }
     let separator = if place == "" { "" } else { ": " }
-    @support.print_err(
+    print_err(
       "\{place}\{separator}\{problem.level}: \{problem.message}\{rule}\n",
     )
   }
@@ -96,13 +96,16 @@ async fn load_rules(
 }
 
 ///|
-fn read_rules(path : String, failed : (Problem) -> Unit) -> @rules.RuleFile {
-  let text = @support.read_to_string(path) catch {
+async fn read_rules(
+  path : String,
+  failed : (Problem) -> Unit,
+) -> @rules.RuleFile {
+  let text = read_text(path) catch {
     e => {
       failed({
         level: "error",
         kind: "Config error",
-        message: @support.io_error_message(e),
+        message: error_message(e),
         path,
         rule_id: None,
         position: None,
@@ -249,6 +252,7 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
   }
   for path in files {
     state.file(path, rules, options)
+    flush()
   }
   if state.json {
     state.print_json()
@@ -268,7 +272,7 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
 
 ///|
 fn Scan::print_json(self : Scan) -> Unit {
-  @support.print_out(@support.to_string_pretty(self.to_json_report()) + "\n")
+  print_out(json_text(self.to_json_report()))
 }
 
 ///|
@@ -310,9 +314,9 @@ async fn Scan::file(
     self.skipped.push((path, "larger than \{options.max_bytes} bytes"))
     return
   }
-  let bytes = @support.read_file(path) catch {
+  let bytes = read_file(path) catch {
     e => {
-      self.problem(file_problem(path, @support.io_error_message(e)))
+      self.problem(file_problem(path, error_message(e)))
       return
     }
   }
@@ -352,7 +356,7 @@ async fn Scan::file(
     if self.json {
       self.findings.push(finding_json(path, tree.source, finding))
     } else {
-      @support.print_out(finding_text(path, tree.source, finding))
+      print_out(finding_text(path, tree.source, finding))
     }
   }
   if options.fix {
@@ -366,7 +370,7 @@ async fn Scan::file(
       if !options.dry_run {
         @fs.write_file(path, fixed) catch {
           e => {
-            self.problem(file_problem(path, @support.io_error_message(e)))
+            self.problem(file_problem(path, error_message(e)))
             return
           }
         }
@@ -408,8 +412,8 @@ fn Scan::summary(self : Scan, rules : Int32, options : ScanOptions) -> Unit {
       },
     )
   }
-  @support.print_err("\{text}\n")
+  print_err("\{text}\n")
   for entry in self.skipped {
-    @support.print_err("skipped \{entry.0}: \{entry.1}\n")
+    print_err("skipped \{entry.0}: \{entry.1}\n")
   }
 }

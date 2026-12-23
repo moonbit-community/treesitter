@@ -3,9 +3,9 @@
 
 ///|
 /// A single node within a syntax [`Tree`].
-pub struct Node {
-  priv raw : @runtime.Node
-  priv language : Language
+struct Node {
+  raw : @runtime.Node
+  language : Language
 }
 
 ///|

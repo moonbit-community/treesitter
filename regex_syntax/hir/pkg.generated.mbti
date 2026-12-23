@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/regex_syntax/hir"
 
 import {
@@ -80,9 +80,7 @@ pub fn Class::negate(Self) -> Unit
 pub fn Class::try_case_fold_simple(Self) -> Unit raise CaseFoldError
 
 #derive(Eq, @debug.Debug)
-pub struct ClassBytes {
-  // private fields
-}
+type ClassBytes
 pub fn ClassBytes::case_fold_simple(Self) -> Unit
 pub fn ClassBytes::copy(Self) -> Self
 pub fn ClassBytes::difference(Self, Self) -> Unit
@@ -120,9 +118,7 @@ pub(all) enum ClassQuery {
 }
 
 #derive(Eq, @debug.Debug)
-pub struct ClassUnicode {
-  // private fields
-}
+type ClassUnicode
 pub fn ClassUnicode::case_fold_simple(Self) -> Unit
 pub fn ClassUnicode::copy(Self) -> Self
 pub fn ClassUnicode::difference(Self, Self) -> Unit
@@ -178,9 +174,7 @@ pub(all) enum ErrorKind {
 pub impl Show for ErrorKind
 
 #derive(Eq, @debug.Debug)
-pub struct Hir {
-  // private fields
-}
+type Hir
 pub fn Hir::alternation(Array[Self]) -> Self
 pub fn Hir::capture(Capture) -> Self
 pub fn Hir::class(Class) -> Self
@@ -208,9 +202,7 @@ pub(all) enum HirKind {
 }
 pub fn HirKind::subs(Self) -> Array[Hir]
 
-pub struct IntervalSet[I] {
-  // private fields
-}
+type IntervalSet[I]
 pub fn[I : Interval] IntervalSet::case_fold_simple(Self[I]) -> Unit raise CaseFoldError
 pub fn[I] IntervalSet::copy(Self[I]) -> Self[I]
 pub fn[I : Interval] IntervalSet::difference(Self[I], Self[I]) -> Unit
@@ -271,9 +263,7 @@ pub fn LookSet::subtract(Self, Self) -> Self
 pub fn LookSet::union(Self, Self) -> Self
 
 #derive(Eq, @debug.Debug)
-pub struct Properties {
-  // private fields
-}
+type Properties
 pub fn Properties::explicit_captures_len(Self) -> UInt64
 pub fn Properties::is_alternation_literal(Self) -> Bool
 pub fn Properties::is_literal(Self) -> Bool
@@ -297,22 +287,16 @@ pub(all) struct Repetition {
 }
 pub fn Repetition::with_sub(Self, Hir) -> Self
 
-pub struct SimpleCaseFolder {
-  // private fields
-}
+type SimpleCaseFolder
 pub fn SimpleCaseFolder::mapping(Self, Int32) -> FixedArray[Int32]
 pub fn SimpleCaseFolder::new() -> Self raise CaseFoldError
 pub fn SimpleCaseFolder::overlaps(Self, Int32, Int32) -> Bool
 
-pub struct Translator {
-  // private fields
-}
+type Translator
 pub fn Translator::new() -> Self
 pub fn Translator::translate(Self, String, @ast.Ast) -> Hir raise HirError
 
-pub struct TranslatorBuilder {
-  // private fields
-}
+type TranslatorBuilder
 pub fn TranslatorBuilder::build(Self) -> Translator
 pub fn TranslatorBuilder::case_insensitive(Self, Bool) -> Self
 pub fn TranslatorBuilder::crlf(Self, Bool) -> Self

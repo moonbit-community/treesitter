@@ -20,11 +20,11 @@ pub enum Deserializer {
 
 ///|
 /// `serde::de::SeqAccess` of either deserializer.
-pub struct SeqAccess {
-  priv de : JsonDeserializer?
-  priv first : Ref[Bool]
-  priv items : Array[Value]
-  priv mut pos : Int32
+struct SeqAccess {
+  de : JsonDeserializer?
+  first : Ref[Bool]
+  items : Array[Value]
+  mut pos : Int32
 }
 
 ///|
@@ -79,12 +79,12 @@ pub fn[T] SeqAccess::next_field(
 
 ///|
 /// `serde::de::MapAccess` of either deserializer.
-pub struct MapAccess {
-  priv de : JsonDeserializer?
-  priv first : Ref[Bool]
-  priv entries : Array[(String, Value)]
-  priv mut pos : Int32
-  priv mut value : Value?
+struct MapAccess {
+  de : JsonDeserializer?
+  first : Ref[Bool]
+  entries : Array[(String, Value)]
+  mut pos : Int32
+  mut value : Value?
 }
 
 ///|
@@ -412,9 +412,9 @@ pub fn compare_str(a : String, b : String) -> Int32 {
 
 ///|
 /// The `Option<T>` slot of a field in a derived `visit_map`.
-pub struct StructField[T] {
-  priv name : String
-  priv mut value : T?
+struct StructField[T] {
+  name : String
+  mut value : T?
 }
 
 ///|

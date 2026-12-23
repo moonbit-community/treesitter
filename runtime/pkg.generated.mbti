@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/runtime"
 
 import {
@@ -169,9 +169,7 @@ pub(all) enum LogType {
   Lex
 }
 
-pub struct Node {
-  // private fields
-}
+type Node
 pub fn Node::alias(Self) -> Int32
 pub fn Node::child(Self, UInt32) -> Self
 pub fn Node::child_by_field_id(Self, Int32) -> Self
@@ -232,9 +230,7 @@ pub(all) struct ParseState {
   has_error : Bool
 }
 
-pub struct Parser {
-  // private fields
-}
+type Parser
 pub fn Parser::delete(Self) -> Unit
 pub fn Parser::included_ranges(Self) -> Array[Range]
 pub fn Parser::language(Self) -> @language.Language?
@@ -265,9 +261,7 @@ pub(all) struct Range {
 }
 pub fn Range::edit(Self, InputEdit) -> Self
 
-pub struct Stack {
-  // private fields
-}
+type Stack
 pub fn Stack::can_merge(Self, Int32, Int32) -> Bool
 pub fn Stack::clear(Self) -> Unit
 pub fn Stack::copy_version(Self, Int32) -> Int32
@@ -458,9 +452,7 @@ pub fn Tree::root(Self) -> Subtree
 pub fn Tree::root_node(Self) -> Node
 pub fn Tree::root_node_with_offset(Self, UInt32, Point) -> Node
 
-pub struct TreeCursor {
-  // private fields
-}
+type TreeCursor
 pub fn TreeCursor::copy(Self) -> Self
 pub fn TreeCursor::current_depth(Self) -> UInt32
 pub fn TreeCursor::current_descendant_index(Self) -> UInt32

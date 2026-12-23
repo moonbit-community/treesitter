@@ -34,39 +34,39 @@ priv struct AdvanceOut {
 }
 
 ///|
-pub struct Parser {
-  priv lexer : Lexer
-  priv stack : Stack
-  priv mut language : @language.Language?
-  priv mut scanner_factory : ExternalScannerFactory?
-  priv reduce_actions : Array[ReduceAction]
-  priv mut finished_tree : Subtree
-  priv mut trailing_extras : Array[Subtree]
-  priv mut trailing_extras2 : Array[Subtree]
-  priv token_cache : TokenCache
-  priv reusable_node : ReusableNode
-  priv mut external_scanner_payload : ExternalScanner?
-  priv scanner_buffer : FixedArray[Byte]
-  priv mut dot_graph_file : ((Bytes) -> Unit)?
-  priv mut accept_count : Int32
-  priv mut operation_count : Int32
-  priv mut old_tree : Subtree
-  priv included_range_differences : Array[Range]
-  priv mut parse_options : ParseOptions
-  priv mut parse_state : ParseState
-  priv mut included_range_difference_index : Int32
-  priv mut has_scanner_error : Bool
-  priv mut canceled_balancing : Bool
-  priv mut has_error : Bool
+struct Parser {
+  lexer : Lexer
+  stack : Stack
+  mut language : @language.Language?
+  mut scanner_factory : ExternalScannerFactory?
+  reduce_actions : Array[ReduceAction]
+  mut finished_tree : Subtree
+  mut trailing_extras : Array[Subtree]
+  mut trailing_extras2 : Array[Subtree]
+  token_cache : TokenCache
+  reusable_node : ReusableNode
+  mut external_scanner_payload : ExternalScanner?
+  scanner_buffer : FixedArray[Byte]
+  mut dot_graph_file : ((Bytes) -> Unit)?
+  mut accept_count : Int32
+  mut operation_count : Int32
+  mut old_tree : Subtree
+  included_range_differences : Array[Range]
+  mut parse_options : ParseOptions
+  mut parse_state : ParseState
+  mut included_range_difference_index : Int32
+  mut has_scanner_error : Bool
+  mut canceled_balancing : Bool
+  mut has_error : Bool
   /// `tree_pool.tree_stack`, used by subtree balancing.
-  priv balance_stack : Array[Subtree]
+  balance_stack : Array[Subtree]
   /// The language's `lex_fn` and `keyword_lex_fn`, compiled once in
   /// `set_language`.
-  priv mut lex_program : CompiledLexProgram?
-  priv mut keyword_lex_program : CompiledLexProgram?
-  priv advance_out : AdvanceOut
+  mut lex_program : CompiledLexProgram?
+  mut keyword_lex_program : CompiledLexProgram?
+  advance_out : AdvanceOut
   /// See `Parser::lookup`.
-  priv lookup_cache : FixedArray[UInt64]
+  lookup_cache : FixedArray[UInt64]
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/serde_json"
 
 import {
@@ -75,9 +75,7 @@ pub fn[T] Content::deserialize_struct(Self, String, Array[String], (Int32, Self)
 pub fn[T] Content::deserialize_vec(Self, (Self) -> T raise JsonError) -> Array[T] raise JsonError
 pub fn Content::unexpected(Self) -> Unexpected
 
-pub struct Deserializer {
-  // private fields
-}
+type Deserializer
 pub fn[T] Deserializer::deserialize_any(Self, Visitor[T]) -> T raise JsonError
 pub fn[T] Deserializer::deserialize_bool(Self, Visitor[T]) -> T raise JsonError
 pub fn Deserializer::deserialize_content(Self) -> Content raise JsonError
@@ -130,9 +128,7 @@ pub(all) enum ErrorCode {
 }
 pub impl Show for ErrorCode
 
-pub struct MapAccess {
-  // private fields
-}
+type MapAccess
 pub fn[T] MapAccess::next_key(Self, (String) -> T raise JsonError) -> T? raise JsonError
 pub fn[T] MapAccess::next_value(Self, (Deserializer) -> T raise JsonError) -> T raise JsonError
 
@@ -150,9 +146,7 @@ pub(all) enum ParserNumber {
   I64(Int64)
 }
 
-pub struct SeqAccess {
-  // private fields
-}
+type SeqAccess
 pub fn[T] SeqAccess::next_element(Self, (Deserializer) -> T raise JsonError) -> T? raise JsonError
 
 #derive(Eq, @debug.Debug)

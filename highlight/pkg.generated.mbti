@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/highlight"
 
 import {
@@ -46,9 +46,7 @@ pub(all) enum HighlightEvent {
   HighlightEnd
 }
 
-pub struct HighlightIter {
-  // private fields
-}
+type HighlightIter
 pub fn HighlightIter::iter(Self) -> Iter[Result[HighlightEvent, HighlightError]]
 pub fn HighlightIter::next(Self) -> Result[HighlightEvent, HighlightError]?
 

@@ -2,9 +2,9 @@
 
 ///|
 /// A tree that represents the syntactic structure of a source code file.
-pub struct Tree {
-  priv raw : @runtime.Tree
-  priv language : Language
+struct Tree {
+  raw : @runtime.Tree
+  language : Language
 }
 
 ///|

@@ -1,0 +1,53 @@
+name: Publish the linter to Mooncakes
+# Publishes moonbit-community/treesitter-lint, then moonbit-community/sgrep,
+# which depends on it. Run after the core and OCaml grammar modules they depend
+# on have been published. A version that is on the registry already is skipped.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-mooncakes
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install MoonBit
+        run: |
+          curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - run: moon version --all
+      - run: moon update
+      - name: Validate release
+        run: sh tools/lint/check.sh
+      - name: Publish
+        env:
+          MOONCAKES_CREDENTIALS: ${{ secrets.MOONCAKES_MOONBIT_COMMUNITY_TOKEN || secrets.MOONCAKES_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$MOONCAKES_CREDENTIALS" || { echo 'Mooncakes community credentials are required'; exit 1; }
+          umask 077
+          mkdir -p "$HOME/.moon"
+          trap 'rm -f "$HOME/.moon/credentials.json"' EXIT
+          printf '%s' "$MOONCAKES_CREDENTIALS" > "$HOME/.moon/credentials.json"
+          # Outside the workspace, so that every dependency comes from the registry.
+          for m in lint sgrep; do
+            name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$m/moon.mod")
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$m/moon.mod")
+            if grep -q -F "\"version\":\"$version\"" "$HOME/.moon/registry/index/user/$name.index" 2>/dev/null; then
+              echo "$name@$version is on the registry already"
+              continue
+            fi
+            cp -R "$m" "$RUNNER_TEMP/$m"
+            (cd "$RUNNER_TEMP/$m" && moon publish --dry-run && moon publish)
+            moon update
+          done
+      - name: Verify with moonx
+        run: |
+          moon update
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' sgrep/moon.mod)
+          moonx "moonbit-community/sgrep@$version" test lint/tests

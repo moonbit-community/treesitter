@@ -89,20 +89,20 @@ priv struct StackHead {
 }
 
 ///|
-pub struct Stack {
-  priv heads : Array[StackHead]
-  priv slices : Array[StackSlice]
-  priv iterators : Array[StackIterator]
-  priv base_node : StackNode
+struct Stack {
+  heads : Array[StackHead]
+  slices : Array[StackSlice]
+  iterators : Array[StackIterator]
+  base_node : StackNode
   /// Released nodes kept for reuse (`node_pool`), at most
   /// `max_node_pool_size`.
-  priv node_pool : Array[StackNode]
+  node_pool : Array[StackNode]
   /// Head and iterator records no longer in `heads`/`iterators`, kept for
   /// reuse. Upstream stores both by value in its arrays; reusing the records
   /// avoids allocating one per version and per pop.
-  priv head_pool : Array[StackHead]
-  priv iterator_pool : Array[StackIterator]
-  priv mut next_node_id : Int32
+  head_pool : Array[StackHead]
+  iterator_pool : Array[StackIterator]
+  mut next_node_id : Int32
 }
 
 ///|

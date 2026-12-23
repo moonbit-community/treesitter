@@ -17,6 +17,10 @@ Try it in the browser: <https://moonbit-community.github.io/treesitter/>.
 moon build --target native --release lint/cmd/treesitter-lint
 ```
 
+The [sgrep](../sgrep) package is the same program, for `moonx` and
+`moon run --release --target wasm sgrep -- scan ...`. On WebAssembly it takes
+about 2.6 times as long as natively.
+
 ```sh
 treesitter-lint scan --config rules/ src/          # rule files, or directories of them
 treesitter-lint scan -l ocaml -e 'List.length $X = 0' src/
@@ -205,9 +209,9 @@ test {
 
 The packages are `treesitter-lint` (the engine, which knows no language),
 `treesitter-lint/ocaml`, `treesitter-lint/rules` (the YAML files) and
-`treesitter-lint/cli`. Only the last one needs the native backend. A language is
-a value of `@lint.Language`: its grammars, and which nodes are calls, sequences,
-strings and so on.
+`treesitter-lint/cli`. Only the last one is limited to some targets: native and
+`wasm`. A language is a value of `@lint.Language`: its grammars, and which nodes
+are calls, sequences, strings and so on.
 
 ## License
 

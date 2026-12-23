@@ -35,30 +35,30 @@ let max_range : @runtime.Range = {
 
 ///|
 /// TSQueryCursor - A stateful struct used to execute a query on a tree.
-pub struct QueryCursor {
-  priv mut query : Query?
-  priv mut cursor : @runtime.TreeCursor?
-  priv states : Array[QueryState]
-  priv finished_states : Array[QueryState]
+struct QueryCursor {
+  mut query : Query?
+  mut cursor : @runtime.TreeCursor?
+  states : Array[QueryState]
+  finished_states : Array[QueryState]
   // Tracks how much of finished_states is in heap order. Elements at indices
   // < this value satisfy the min-heap property; elements >= this value are
   // newly pushed and need to be sifted into place. Only used by
   // `next_capture`.
-  priv mut finished_states_heap_size : Int32
-  priv capture_list_pool : CaptureListPool
-  priv mut depth : UInt32
-  priv mut max_start_depth : UInt32
-  priv mut included_range : @runtime.Range
-  priv mut containing_range : @runtime.Range
-  priv mut next_state_id : UInt32
-  priv mut next_finished_state_id : UInt32
-  priv mut query_options : QueryCursorOptions?
-  priv mut query_state : QueryCursorState
-  priv mut work_count : Int32
-  priv mut on_visible_node : Bool
-  priv mut ascending : Bool
-  priv mut halted : Bool
-  priv mut did_exceed_match_limit : Bool
+  mut finished_states_heap_size : Int32
+  capture_list_pool : CaptureListPool
+  mut depth : UInt32
+  mut max_start_depth : UInt32
+  mut included_range : @runtime.Range
+  mut containing_range : @runtime.Range
+  mut next_state_id : UInt32
+  mut next_finished_state_id : UInt32
+  mut query_options : QueryCursorOptions?
+  mut query_state : QueryCursorState
+  mut work_count : Int32
+  mut on_visible_node : Bool
+  mut ascending : Bool
+  mut halted : Bool
+  mut did_exceed_match_limit : Bool
 }
 
 ///|
@@ -1373,9 +1373,9 @@ pub fn QueryCursor::next_capture(self : QueryCursor) -> (QueryMatch, Int32)? {
 /// match's capture list for each of its captures, so iterating over the
 /// captures of a match must not convert the whole list for each of them.
 /// Like the views it returns, a cache belongs to one cursor.
-pub struct CaptureConversionCache[T] {
-  priv convert : (QueryCapture) -> T
-  priv lists : Array[ConvertedCaptureList[T]?]
+struct CaptureConversionCache[T] {
+  convert : (QueryCapture) -> T
+  lists : Array[ConvertedCaptureList[T]?]
 }
 
 ///|

@@ -21,9 +21,9 @@ pub let min_compatible_language_version : Int32 = @runtime.min_compatible_langua
 /// parse tables (`@language.Language`, the equivalent of `TSLanguage`) plus,
 /// for grammars with external tokens, the factory for their external scanner
 /// (the equivalent of the scanner functions linked into a C parser).
-pub struct Language {
-  priv raw : @language.Language
-  priv external_scanner : @runtime.ExternalScannerFactory?
+struct Language {
+  raw : @language.Language
+  external_scanner : @runtime.ExternalScannerFactory?
 }
 
 ///|
@@ -302,9 +302,9 @@ pub impl Show for LanguageError with fn output(self, logger) {
 ///|
 /// A stateful object that is used to look up symbols valid in a specific
 /// parse state.
-pub struct LookaheadIterator {
-  priv raw : @language.LookaheadIterator
-  priv mut language : Language
+struct LookaheadIterator {
+  raw : @language.LookaheadIterator
+  mut language : Language
 }
 
 ///|

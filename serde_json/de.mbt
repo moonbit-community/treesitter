@@ -6,11 +6,11 @@
 
 ///|
 /// `serde_json::Deserializer<StrRead>`.
-pub struct Deserializer {
-  priv slice : Bytes
-  priv mut index : Int32
-  priv scratch : @buffer.Buffer
-  priv mut remaining_depth : Int32
+struct Deserializer {
+  slice : Bytes
+  mut index : Int32
+  scratch : @buffer.Buffer
+  mut remaining_depth : Int32
 }
 
 ///|
@@ -673,9 +673,9 @@ fn Deserializer::ignore_exponent(self : Deserializer) -> Unit raise JsonError {
 
 ///|
 /// serde_json's `SeqAccess`.
-pub struct SeqAccess {
-  priv de : Deserializer
-  priv mut first : Bool
+struct SeqAccess {
+  de : Deserializer
+  mut first : Bool
 }
 
 ///|
@@ -715,9 +715,9 @@ pub fn[T] SeqAccess::next_element(
 
 ///|
 /// serde_json's `MapAccess`.
-pub struct MapAccess {
-  priv de : Deserializer
-  priv mut first : Bool
+struct MapAccess {
+  de : Deserializer
+  mut first : Bool
 }
 
 ///|

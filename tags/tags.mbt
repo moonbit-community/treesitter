@@ -104,16 +104,16 @@ priv struct LocalScope {
 
 ///|
 /// The iterator of tags returned by [`TagsContext::generate_tags`].
-pub struct TagsIter {
-  priv matches : @treesitter.QueryMatches[Bytes]
-  priv tree : @treesitter.Tree
-  priv source : Bytes
-  priv mut prev_line_info : LineInfo?
-  priv config : TagsConfiguration
-  priv cancellation_flag : Ref[Int32]?
-  priv mut iter_count : Int32
-  priv tag_queue : Array[(Tag, Int32)]
-  priv scopes : Array[LocalScope]
+struct TagsIter {
+  matches : @treesitter.QueryMatches[Bytes]
+  tree : @treesitter.Tree
+  source : Bytes
+  mut prev_line_info : LineInfo?
+  config : TagsConfiguration
+  cancellation_flag : Ref[Int32]?
+  mut iter_count : Int32
+  tag_queue : Array[(Tag, Int32)]
+  scopes : Array[LocalScope]
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/generate"
 
 import {
@@ -266,9 +266,7 @@ pub(all) enum Associativity {
   Right
 }
 
-pub struct BitVec {
-  // private fields
-}
+type BitVec
 pub fn BitVec::at(Self, Int32) -> Bool
 pub fn BitVec::copy(Self) -> Self
 pub fn BitVec::get(Self, Int32) -> Bool?
@@ -294,9 +292,7 @@ pub(all) struct CharRange {
 }
 
 #derive(Eq, Hash)
-pub struct CharacterSet {
-  // private fields
-}
+type CharacterSet
 pub fn CharacterSet::add(Self, Self) -> Self
 pub fn CharacterSet::add_char(Self, Int32) -> Self
 pub fn CharacterSet::add_char_in_place(Self, Int32) -> Unit
@@ -580,9 +576,7 @@ pub fn ParseState::new() -> Self
 pub fn ParseState::referenced_states(Self, ActionListPool) -> Array[Int32]
 pub fn ParseState::update_nonterminal_references(Self, (Int32, Self) -> Int32) -> Unit
 
-pub struct ParseStateEntries[V] {
-  // private fields
-}
+type ParseStateEntries[V]
 pub fn[V] ParseStateEntries::clear(Self[V]) -> Unit
 pub fn[V] ParseStateEntries::contains_key(Self[V], Symbol) -> Bool
 pub fn[V] ParseStateEntries::copy(Self[V]) -> Self[V]
@@ -835,9 +829,7 @@ pub(all) struct StrId(Int32)
 pub fn StrId::index(Self) -> Int32
 pub fn StrId::raw(Self) -> Int32
 
-pub struct StrPool {
-  // private fields
-}
+type StrPool
 pub fn StrPool::get(Self, String) -> StrId?
 pub fn StrPool::intern(Self, StringView) -> StrId
 pub fn StrPool::new() -> Self
@@ -901,9 +893,7 @@ pub(all) struct Tables {
   large_character_sets : Array[(Symbol?, CharacterSet)]
 }
 
-pub struct TokenSet {
-  // private fields
-}
+type TokenSet
 pub fn TokenSet::contains(Self, Symbol) -> Bool
 pub fn TokenSet::contains_terminal(Self, Int32) -> Bool
 pub fn TokenSet::copy(Self) -> Self

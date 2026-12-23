@@ -4,9 +4,9 @@
 ///|
 /// An iterator over the UTF-8 decoded chunks of a byte string, yielding
 /// `"\u{FFFD}"` for each invalid sequence.
-pub struct LossyUtf8 {
-  priv mut bytes : BytesView
-  priv mut in_replacement : Bool
+struct LossyUtf8 {
+  mut bytes : BytesView
+  mut in_replacement : Bool
 }
 
 ///|

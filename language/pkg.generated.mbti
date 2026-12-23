@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/language"
 
 import {
@@ -165,9 +165,7 @@ pub(all) struct LexTransition {
   skip : Bool
 }
 
-pub struct LookaheadIterator {
-  // private fields
-}
+type LookaheadIterator
 pub fn LookaheadIterator::actions(Self) -> ArrayView[ParseActionEntry]
 pub fn LookaheadIterator::current_symbol(Self) -> Int32
 pub fn LookaheadIterator::current_symbol_name(Self) -> String?

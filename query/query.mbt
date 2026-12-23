@@ -74,20 +74,20 @@ pub suberror QueryError {
 /// TSQuery - A tree query, compiled from a string of S-expressions. The query
 /// itself is immutable. The mutable state used in the process of executing the
 /// query is stored in a `QueryCursor`.
-pub struct Query {
-  priv captures : SymbolTable
-  priv predicate_values : SymbolTable
-  priv capture_quantifiers : Array[Array[Quantifier]]
-  priv steps : Array[QueryStep]
-  priv pattern_map : Array[PatternEntry]
-  priv predicate_steps : Array[QueryPredicateStep]
-  priv patterns : Array[QueryPattern]
-  priv step_offsets : Array[StepOffset]
-  priv negated_fields : Array[Int32]
-  priv mut string_buffer : Array[Byte]
-  priv repeat_symbols_with_rootless_patterns : Array[Int32]
-  priv language : @language.Language
-  priv mut wildcard_root_pattern_count : Int32
+struct Query {
+  captures : SymbolTable
+  predicate_values : SymbolTable
+  capture_quantifiers : Array[Array[Quantifier]]
+  steps : Array[QueryStep]
+  pattern_map : Array[PatternEntry]
+  predicate_steps : Array[QueryPredicateStep]
+  patterns : Array[QueryPattern]
+  step_offsets : Array[StepOffset]
+  negated_fields : Array[Int32]
+  mut string_buffer : Array[Byte]
+  repeat_symbols_with_rootless_patterns : Array[Int32]
+  language : @language.Language
+  mut wildcard_root_pattern_count : Int32
 }
 
 ///|

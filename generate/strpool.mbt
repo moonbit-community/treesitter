@@ -18,11 +18,11 @@ pub fn StrId::raw(self : StrId) -> Int32 {
 ///|
 /// An append-only pool of strings. Ids are assigned in intern order, which is
 /// observable through `StrId` comparisons and must therefore match upstream.
-pub struct StrPool {
-  priv strings : Array[String]
-  priv ids : Map[String, StrId]
+struct StrPool {
+  strings : Array[String]
+  ids : Map[String, StrId]
   /// The length of upstream's `buf`: the UTF-8 bytes of all the strings.
-  priv mut buf_len : Int64
+  mut buf_len : Int64
 }
 
 ///|

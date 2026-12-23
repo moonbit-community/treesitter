@@ -16,9 +16,9 @@ pub(all) enum ControlFlow {
 
 ///|
 /// The state of the parser that is passed to a parse progress callback.
-pub struct ParseState {
-  priv current_byte_offset : Int32
-  priv has_error : Bool
+struct ParseState {
+  current_byte_offset : Int32
+  has_error : Bool
 }
 
 ///|
@@ -82,10 +82,10 @@ pub impl Show for IncludedRangesError with fn output(self, logger) {
 ///|
 /// A stateful object that is used to produce a [`Tree`] based on some
 /// source code.
-pub struct Parser {
-  priv raw : @runtime.Parser
-  priv mut language : Language?
-  priv mut logger : Logger?
+struct Parser {
+  raw : @runtime.Parser
+  mut language : Language?
+  mut logger : Logger?
 }
 
 ///|

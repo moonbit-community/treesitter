@@ -7,9 +7,9 @@
 
 ///|
 /// `serde_json::Deserializer<StrRead>`.
-pub struct JsonDeserializer {
-  priv read : SliceRead
-  priv mut remaining_depth : Int32
+struct JsonDeserializer {
+  read : SliceRead
+  mut remaining_depth : Int32
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbit-community/treesitter/clap"
 
 import {
@@ -119,9 +119,7 @@ pub fn ArgGroup::multiple(Self, Bool) -> Self
 pub fn ArgGroup::new(String) -> Self
 pub fn ArgGroup::required(Self, Bool) -> Self
 
-pub struct ArgMatches {
-  // private fields
-}
+type ArgMatches
 pub fn ArgMatches::contains_id(Self, String) -> Bool
 pub fn ArgMatches::get_flag(Self, String) -> Bool
 pub fn ArgMatches::get_many(Self, String) -> Array[String]?
@@ -129,9 +127,7 @@ pub fn ArgMatches::get_one(Self, String) -> String?
 pub fn ArgMatches::subcommand(Self) -> (String, Self)?
 pub fn ArgMatches::value_source(Self, String) -> ValueSource?
 
-pub struct Command {
-  // private fields
-}
+type Command
 pub fn Command::about(Self, String) -> Self
 pub fn Command::alias(Self, String) -> Self
 pub fn Command::arg(Self, Arg) -> Self

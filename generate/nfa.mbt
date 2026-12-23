@@ -11,8 +11,8 @@ pub(all) struct CharRange {
 ///|
 /// A set of characters represented as sorted, disjoint, non-adjacent ranges.
 #derive(Eq, Hash)
-pub struct CharacterSet {
-  priv ranges : Array[CharRange]
+struct CharacterSet {
+  ranges : Array[CharRange]
 }
 
 ///|

@@ -27,14 +27,14 @@ const CHACHA_BUFFER_SIZE : Int32 = 64
 
 ///|
 /// `rand::rngs::StdRng`.
-pub struct StdRng {
+struct StdRng {
   /// The ChaCha state (`ChaChaCore::state`).
-  priv state : FixedArray[UInt32]
+  state : FixedArray[UInt32]
   /// `BlockRng::results`.
-  priv results : FixedArray[UInt32]
+  results : FixedArray[UInt32]
   /// `BlockRng`'s index into `results` (upstream stores it in
   /// `results[0]`, which is only read before it is overwritten).
-  priv mut index : Int32
+  mut index : Int32
 }
 
 ///|

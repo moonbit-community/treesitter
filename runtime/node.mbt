@@ -6,13 +6,13 @@ let ts_node_max_recursive_search_depth : Int32 = 64
 ///|
 /// `TSNode`: `context` holds the start byte, start point and alias; `id` is
 /// the subtree slot (`None` for the null node).
-pub struct Node {
-  priv start_byte : UInt32
-  priv start_row : UInt32
-  priv start_column : UInt32
-  priv alias : Int32
-  priv id : SubtreeSlot?
-  priv tree : Tree?
+struct Node {
+  start_byte : UInt32
+  start_row : UInt32
+  start_column : UInt32
+  alias : Int32
+  id : SubtreeSlot?
+  tree : Tree?
 }
 
 ///|

@@ -221,14 +221,14 @@ priv enum TextPredicateCapture {
 
 ///|
 /// A set of patterns that match nodes in a syntax tree.
-pub struct Query {
-  priv raw : @query.Query
-  priv capture_names : Array[String]
-  priv capture_quantifiers : Array[Array[CaptureQuantifier]]
-  priv text_predicates : Array[Array[TextPredicateCapture]]
-  priv property_settings : Array[Array[QueryProperty]]
-  priv property_predicates : Array[Array[(QueryProperty, Bool)]]
-  priv general_predicates : Array[Array[QueryPredicate]]
+struct Query {
+  raw : @query.Query
+  capture_names : Array[String]
+  capture_quantifiers : Array[Array[CaptureQuantifier]]
+  text_predicates : Array[Array[TextPredicateCapture]]
+  property_settings : Array[Array[QueryProperty]]
+  property_predicates : Array[Array[(QueryProperty, Bool)]]
+  general_predicates : Array[Array[QueryPredicate]]
 }
 
 ///|
