@@ -38,6 +38,11 @@ under the MIT license:
 - tree-sitter-haskell v0.24.1, Copyright (c) 2014 Max Brunsfeld (haskell.mbt,
   haskell_unicode.mbt from src/scanner.c and src/unicode.h)
 
+scanners/moonbit.mbt is a MoonBit translation of src/scanner.c of
+tree-sitter-moonbit (https://github.com/moonbitlang/tree-sitter-moonbit, commit
+98afc8a), by the MoonBit Language Team, distributed under the Apache License 2.0
+(licenses/APACHE-2.0.txt).
+
 Ported Rust crates, each dual-licensed MIT OR Apache-2.0 upstream and used
 here under the MIT license:
 - regex-syntax 0.8.11 (regex_syntax), and the matching semantics of

@@ -28,6 +28,7 @@ members = [
   "./grammars/lua",
   "./grammars/make",
   "./grammars/markdown",
+  "./grammars/moonbit",
   "./grammars/toml",
   "./grammars/yaml",
   "./grammars/zig",

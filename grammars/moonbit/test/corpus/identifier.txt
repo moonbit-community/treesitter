@@ -1,0 +1,20 @@
+================================================================================
+package identifier
+================================================================================
+fn main {
+  @pkg.A
+  @user/mod/pkg.A
+}
+--------------------------------------------------------------------------------
+
+(structure
+  (function_definition
+    (function_identifier
+      (lowercase_identifier))
+    (block_expression
+      (constructor_expression
+        (package_identifier)
+        (dot_uppercase_identifier))
+      (constructor_expression
+        (package_identifier)
+        (dot_uppercase_identifier)))))

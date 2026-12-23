@@ -10,23 +10,23 @@ intended to behave identically, and a difference is a bug.
 
 | Area | Check | Result |
 | --- | --- | --- |
-| Generator | `parser.c`, `node-types.json` and error text for the 74 upstream test grammars (12 of which upstream rejects), 17 fixture grammars and 17 additional languages | 108/108 byte-identical, warnings and errors compared in full |
-| Runtime | trees for every corpus input, plus 2 random mutations each | 13,800/13,800 |
-| Runtime | 3 random incremental edits per input: edited trees, changed ranges, fresh reparse | 13,800/13,800 |
-| Runtime | parser and lexer log streams | 9,200/9,200 |
-| Runtime | UTF-16LE, UTF-16BE, random included ranges | 4,600/4,600 each |
-| Queries | matches, captures and metadata of every grammar's query files and the test queries | 11,952/11,952 |
-| Grammar modules | embedded tables of the 34 languages vs upstream's `parser.c` | 34/34 identical |
+| Generator | `parser.c`, `node-types.json` and error text for the 74 upstream test grammars (12 of which upstream rejects), 17 fixture grammars and 18 additional languages | 109/109 byte-identical, warnings and errors compared in full |
+| Runtime | trees for every corpus input, plus 2 random mutations each | 14,751/14,751 |
+| Runtime | 3 random incremental edits per input: edited trees, changed ranges, fresh reparse | 14,751/14,751 |
+| Runtime | parser and lexer log streams | 9,834/9,834 |
+| Runtime | UTF-16LE, UTF-16BE, random included ranges | 4,917/4,917 each |
+| Queries | matches, captures and metadata of every grammar's query files and the test queries | 14,178/14,178 |
+| Grammar modules | embedded tables of the 35 languages vs upstream's `parser.c` | 35/35 identical |
 | Highlight, tags | event streams, HTML, tags of 10 fixture grammars | byte-identical |
 | Regex | `is_match`, `find`, `find_iter` (bytes and UTF-8 mode) and error messages vs the `regex` crate | 486,885 + 410,406 pairs identical |
 | Regex | compilation size limit at 316 boundary patterns | identical |
 | `grammar.json` reading | error messages for 3,001 malformed grammars (serde_json behaviour) | identical |
 | CLI | help, errors, completions, generate, parse, query, highlight, tags, test, fuzz, init, version | 1,774/1,774 command lines |
 
-The comparisons cover the upstream test and fixture grammars and the 14
+The comparisons cover the upstream test and fixture grammars and the 15
 further grammar repositories pinned in
 [grammars/grammars.json](grammars/grammars.json) (c-sharp, css, haskell,
-julia, ocaml, regex, scala, verilog, lua, make, markdown, toml, yaml, zig),
+julia, ocaml, regex, scala, verilog, lua, make, markdown, moonbit, toml, yaml, zig),
 including every external scanner: the scanners of all fixture, test and
 additional grammars are ported to MoonBit and compiled from their original
 C sources for the reference side. Corpus inputs are extracted with a port of upstream's corpus parser

@@ -2,7 +2,8 @@
 
 Fixture grammars live in the pinned upstream checkout (fetched by
 `cargo xtask fetch-fixtures`); the others are cloned at their pinned tags into
-.repos/grammars/<name> by `fetch`. `ref` generates their reference outputs
+.repos/grammars/<name> by `fetch` (or fetched at their pinned commits, for
+repositories without tags). `ref` generates their reference outputs
 with the pinned upstream CLI into _build/ref/extra_<language>, with a
 meta.json describing where their corpus, queries and scanner are, which
 diff_runtime.py and diff_query.py read.
@@ -33,14 +34,21 @@ def repo_dir(entry):
     return EXTRA / entry['name']
 
 
+def revision(entry):
+    """The pinned tag, or the short form of the pinned commit."""
+    return entry.get('tag') or entry['commit'][:7]
+
+
 def languages(entry):
-    """(language name, language directory) pairs of a grammar repository."""
+    """(language name, language directory) pairs of a grammar repository (only
+    those in the entry's "languages", if it has that)."""
     base = repo_dir(entry)
     config = base / 'tree-sitter.json'
     if config.exists():
         result = []
         for grammar in json.loads(config.read_text())['grammars']:
-            result.append((grammar['name'], base / grammar.get('path', '.')))
+            if grammar['name'] in entry.get('languages', [grammar['name']]):
+                result.append((grammar['name'], base / grammar.get('path', '.')))
         return result
     name = json.loads((base / 'src/grammar.json').read_text())['name']
     return [(name, base)]
@@ -60,11 +68,30 @@ def ref_name(language):
     return 'extra_' + language.replace('-', '_')
 
 
+def fetch_commit(entry, dest):
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=dest, check=True, capture_output=True, text=True).stdout.strip()
+
+    if (dest / '.git').exists() and git('rev-parse', 'HEAD') == entry['commit']:
+        return
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    git('init', '-q')
+    git('remote', 'add', 'origin', f"https://github.com/{entry['repo']}.git")
+    git('fetch', '-q', '--depth', '1', 'origin', entry['commit'])
+    git('checkout', '-q', '--detach', entry['commit'])
+    print(f"fetched {entry['name']} {revision(entry)}")
+
+
 def fetch():
     for entry in entries():
         if entry.get('fixture'):
             continue
         dest = repo_dir(entry)
+        if 'commit' in entry:
+            fetch_commit(entry, dest)
+            continue
         if dest.exists():
             tag = subprocess.run(['git', 'describe', '--tags', '--exact-match'], cwd=dest,
                                  capture_output=True, text=True).stdout.strip()

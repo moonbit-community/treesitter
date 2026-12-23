@@ -1,0 +1,359 @@
+================================================================================
+type
+================================================================================
+type X derive (A, B)
+--------------------------------------------------------------------------------
+
+(structure
+  (type_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+struct
+================================================================================
+struct A {
+} derive (C, D)
+--------------------------------------------------------------------------------
+
+(structure
+  (struct_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+enum
+================================================================================
+enum A {
+} derive (C, D)
+--------------------------------------------------------------------------------
+
+(structure
+  (enum_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+empty
+================================================================================
+enum A {
+} derive ()
+--------------------------------------------------------------------------------
+
+(structure
+  (enum_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive)))
+
+================================================================================
+one
+================================================================================
+enum A {
+} derive (C)
+--------------------------------------------------------------------------------
+
+(structure
+  (enum_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+multiple
+================================================================================
+enum A {
+} derive (A, B, C, D, E, F, G)
+--------------------------------------------------------------------------------
+
+(structure
+  (enum_definition
+    (identifier
+      (uppercase_identifier))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+derive arguments
+================================================================================
+struct JsonTest3 {
+  x : Int
+  y : Int
+} derive (
+  FromJson(fields(x(rename="renamedX"))),
+  ToJson(fields(x(rename="renamedX"))),
+  Eq,
+  Show,
+)
+
+enum JsonTest4 {
+  A(x~ : Int)
+  B(x~ : Int, y~ : Int)
+} derive (
+  FromJson(rename_fields="SCREAMING_SNAKE_CASE", repr(ext_tagged)),
+  ToJson(rename_fields="SCREAMING_SNAKE_CASE", repr(ext_tagged)),
+  Eq,
+  Show,
+)
+--------------------------------------------------------------------------------
+
+(structure
+  (struct_definition
+    (identifier
+      (uppercase_identifier))
+    (struct_field_declaration
+      (lowercase_identifier)
+      (qualified_type_identifier
+        (identifier
+          (uppercase_identifier))))
+    (struct_field_declaration
+      (lowercase_identifier)
+      (qualified_type_identifier
+        (identifier
+          (uppercase_identifier))))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))
+        (arguments
+          (argument
+            (apply_expression
+              (qualified_identifier
+                (lowercase_identifier))
+              (arguments
+                (argument
+                  (apply_expression
+                    (qualified_identifier
+                      (lowercase_identifier))
+                    (arguments
+                      (argument
+                        (labelled_argument
+                          (lowercase_identifier)
+                          (atomic_expression
+                            (literal
+                              (string_literal
+                                (string_fragment
+                                  (unescaped_string_fragment)))))))))))))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))
+        (arguments
+          (argument
+            (apply_expression
+              (qualified_identifier
+                (lowercase_identifier))
+              (arguments
+                (argument
+                  (apply_expression
+                    (qualified_identifier
+                      (lowercase_identifier))
+                    (arguments
+                      (argument
+                        (labelled_argument
+                          (lowercase_identifier)
+                          (atomic_expression
+                            (literal
+                              (string_literal
+                                (string_fragment
+                                  (unescaped_string_fragment)))))))))))))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))))
+  (enum_definition
+    (identifier
+      (uppercase_identifier))
+    (enum_constructor
+      (uppercase_identifier)
+      (enum_constructor_payload
+        (constructor_parameter
+          (label
+            (lowercase_identifier))
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))
+    (enum_constructor
+      (uppercase_identifier)
+      (enum_constructor_payload
+        (constructor_parameter
+          (label
+            (lowercase_identifier))
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))
+        (constructor_parameter
+          (label
+            (lowercase_identifier))
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))
+    (derive_directive
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))
+        (arguments
+          (argument
+            (labelled_argument
+              (lowercase_identifier)
+              (atomic_expression
+                (literal
+                  (string_literal
+                    (string_fragment
+                      (unescaped_string_fragment)))))))
+          (argument
+            (apply_expression
+              (qualified_identifier
+                (lowercase_identifier))
+              (arguments
+                (argument
+                  (qualified_identifier
+                    (lowercase_identifier))))))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))
+        (arguments
+          (argument
+            (labelled_argument
+              (lowercase_identifier)
+              (atomic_expression
+                (literal
+                  (string_literal
+                    (string_fragment
+                      (unescaped_string_fragment)))))))
+          (argument
+            (apply_expression
+              (qualified_identifier
+                (lowercase_identifier))
+              (arguments
+                (argument
+                  (qualified_identifier
+                    (lowercase_identifier))))))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier)))))
+      (derive_item
+        (type_name
+          (qualified_type_identifier
+            (identifier
+              (uppercase_identifier))))))))
+
+================================================================================
+derive attributes with qualified traits
+================================================================================
+#derive(@debug.Debug, @json.ToJson, Eq)
+struct Item(Int)
+--------------------------------------------------------------------------------
+
+(structure
+  (tuple_struct_definition
+    (attributes
+      (attribute
+        (attribute_expression
+          (lowercase_identifier)
+          (attribute_properties
+            (attribute_property
+              (attribute_expression
+                (package_identifier)
+                (dot_identifier
+                  (dot_uppercase_identifier))))
+            (attribute_property
+              (attribute_expression
+                (package_identifier)
+                (dot_identifier
+                  (dot_uppercase_identifier))))
+            (attribute_property
+              (attribute_expression
+                (uppercase_identifier)))))))
+    (identifier
+      (uppercase_identifier))
+    (qualified_type_identifier
+      (identifier
+        (uppercase_identifier)))))
