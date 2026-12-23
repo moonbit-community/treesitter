@@ -681,7 +681,7 @@ async test "query_matches_with_wildcard_at_root_intersecting_byte_range" {
       #|                        e
       #|        
     )
-    .trim(chars=" \t\n\r")
+    .trim()
     .to_owned()
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
@@ -1033,7 +1033,7 @@ async test "query_matches_with_captured_wildcard_at_root" {
       #|                print i
       #|        
     )
-    .trim(chars=" \t\n\r")
+    .trim()
     .to_owned()
   let parser = @treesitter.Parser::new()
   let cursor = @treesitter.QueryCursor::new()
@@ -1044,7 +1044,6 @@ async test "query_matches_with_captured_wildcard_at_root" {
   while match_iter.next() is Some(m) {
     let captures = m
       .captures()
-      .iter()
       .map(c => {
         (
           query.capture_names()[c.index],
@@ -1052,7 +1051,6 @@ async test "query_matches_with_captured_wildcard_at_root" {
           c.node.start_position().row,
         )
       })
-      .to_array()
     match_capture_names_and_rows.push(captures)
   }
   assert_eq(match_capture_names_and_rows, [

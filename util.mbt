@@ -18,7 +18,7 @@ pub fn LossyUtf8::new(bytes : BytesView) -> LossyUtf8 {
 ///|
 /// The next chunk: a maximal valid run of text, or a replacement character.
 pub fn LossyUtf8::next(self : LossyUtf8) -> String? {
-  if self.bytes.length() == 0 {
+  if self.bytes.is_empty() {
     return None
   }
   if self.in_replacement {
@@ -26,25 +26,21 @@ pub fn LossyUtf8::next(self : LossyUtf8) -> String? {
     return Some("\u{fffd}")
   }
   try @hir.from_utf8(self.bytes) catch {
-    Utf8Error(valid_up_to=error_start, error_len~) =>
-      match error_len {
-        Some(error_len) =>
-          if error_start > 0 {
-            let result = @utf8.decode_lossy(self.bytes[:error_start])
-            self.bytes = self.bytes[error_start + error_len:]
-            self.in_replacement = true
-            Some(result)
-          } else {
-            self.bytes = self.bytes[error_len:]
-            Some("\u{fffd}")
-          }
-        None => None
+    Utf8Error(valid_up_to=error_start, error_len=Some(error_len)) =>
+      if error_start > 0 {
+        let result = @utf8.decode_lossy(self.bytes[:error_start])
+        self.bytes = self.bytes[error_start + error_len:]
+        self.in_replacement = true
+        Some(result)
+      } else {
+        self.bytes = self.bytes[error_len:]
+        Some("\u{fffd}")
       }
+    Utf8Error(error_len=None, ..) => None
   } noraise {
-    _ => {
-      let valid = @utf8.decode_lossy(self.bytes)
+    chars => {
       self.bytes = b""[:]
-      Some(valid)
+      Some(String::from_array(chars))
     }
   }
 }
@@ -60,7 +56,7 @@ pub fn LossyUtf8::iter(self : LossyUtf8) -> Iter[String] {
 /// line, indenting nested nodes by two spaces per level starting at
 /// `initial_indent_level` (upstream's `{:#}` formatting of a node).
 pub fn format_sexp(sexp : String, initial_indent_level : Int32) -> String {
-  let chars = sexp.iter().to_array()
+  let chars = sexp.to_array()
   let mut pos = 0
   let mut indent_level = initial_indent_level
   let formatted = StringBuilder()
@@ -69,7 +65,6 @@ pub fn format_sexp(sexp : String, initial_indent_level : Int32) -> String {
   let mut saw_paren = false
   let mut did_last = false
   let scratch = StringBuilder()
-  let peek = () => if pos < chars.length() { Some(chars[pos]) } else { None }
   let fetch_next_str = () => {
     scratch.reset()
     while pos < chars.length() {
@@ -78,9 +73,9 @@ pub fn format_sexp(sexp : String, initial_indent_level : Int32) -> String {
       if c == '\'' || c == '"' {
         quote = c
       } else if c == ' ' || (c == ')' && quote != '\u{0}') {
-        if peek() is Some(next_c) && next_c == quote {
+        if chars.get(pos) == Some(quote) {
           scratch.write_char(c)
-          scratch.write_char(next_c)
+          scratch.write_char(quote)
           pos += 1
           quote = '\u{0}'
           continue
@@ -94,7 +89,7 @@ pub fn format_sexp(sexp : String, initial_indent_level : Int32) -> String {
       scratch.write_char(c)
     }
     // at the end
-    if peek() is None && scratch.is_empty() {
+    if pos >= chars.length() && scratch.is_empty() {
       if saw_paren {
         // but did we see a ) before ending?
         saw_paren = false

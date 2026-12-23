@@ -155,9 +155,9 @@ fn QueryCursor::holds_tree(self : QueryCursor) -> Bool {
   self.cursor is Some(_) ||
   self.states.length() > 0 ||
   self.finished_states.length() > 0 ||
-  self.capture_list_pool.list
-  .iter()
-  .any(list => list.items.iter().any(c => !physical_equal(c, null_capture)))
+  self.capture_list_pool.list.any(list => {
+    list.items.any(c => !physical_equal(c, null_capture))
+  })
 }
 
 ///|

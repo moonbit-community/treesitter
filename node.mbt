@@ -313,27 +313,10 @@ pub fn Node::children_by_field_name(
   field_name : StringView,
   cursor : TreeCursor,
 ) -> Iter[Node] {
-  let field_id = self.language.field_id_for_name(field_name)
-  let mut done = field_id is None
-  if !done {
-    cursor.reset(self)
-    ignore(cursor.goto_first_child())
+  match self.language.field_id_for_name(field_name) {
+    Some(id) => self.children_by_field_id(id, cursor)
+    None => Iter::empty()
   }
-  Iter(() => {
-    if !done {
-      while cursor.field_id() != field_id {
-        if !cursor.goto_next_sibling() {
-          return None
-        }
-      }
-      let result = cursor.node()
-      if !cursor.goto_next_sibling() {
-        done = true
-      }
-      return Some(result)
-    }
-    None
-  })
 }
 
 ///|

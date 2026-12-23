@@ -53,16 +53,16 @@ pub fn iterate_assertions(
       }
     }
     if !passed {
-      let expected = StringBuilder()
-      if negative {
-        expected.write_char('!')
+      let expected_highlight = if negative {
+        "!\{expected_highlight}"
+      } else {
+        expected_highlight
       }
-      expected.write_string(expected_highlight)
       raise HighlightFailure(
         row=position.row,
         column=end_column,
-        expected_highlight=expected.to_string(),
-        actual_highlights=actual_highlights.copy(),
+        expected_highlight~,
+        actual_highlights~,
       )
     }
   }

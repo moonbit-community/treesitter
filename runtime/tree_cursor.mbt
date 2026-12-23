@@ -257,9 +257,6 @@ pub fn TreeCursor::goto_last_child_internal(
   self : TreeCursor,
 ) -> TreeCursorStep {
   let iterator = self.iterate_children()
-  if iterator.parent.is_null() || iterator.parent.child_count() == 0 {
-    return StepNone
-  }
   let mut last_entry : TreeCursorEntry? = None
   let mut last_step = StepNone
   while iterator.next() is Some((entry, visible)) {
@@ -273,9 +270,8 @@ pub fn TreeCursor::goto_last_child_internal(
   }
   if last_entry is Some(entry) {
     self.stack.push(entry)
-    return last_step
   }
-  StepNone
+  last_step
 }
 
 ///|

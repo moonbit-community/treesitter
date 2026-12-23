@@ -1227,11 +1227,10 @@ async test "query progress callback (json)" {
   let cursor = @treesitter.QueryCursor::new()
   // A callback that stops after a few calls ends the query early, for good.
   let mut calls = 0
+  let mut valid_offsets = true
   let options = @treesitter.QueryCursorOptions::new(progress_callback=state => {
     calls += 1
-    assert_true(state.current_byte_offset() >= 0) catch {
-      _ => ()
-    }
+    valid_offsets = valid_offsets && state.current_byte_offset() >= 0
     if calls > 3 {
       Break
     } else {
@@ -1244,11 +1243,8 @@ async test "query progress callback (json)" {
     utf8(source),
     options,
   )
-  let mut found = 0
-  while matches.next() is Some(_) {
-    found += 1
-  }
-  assert_true(found < count)
+  assert_true(matches.iter().count() < count)
+  assert_true(valid_offsets)
   assert_true(matches.next() is None)
   // Without options, every match is found.
   let matches = cursor.matches(query, tree.root_node(), utf8(source))

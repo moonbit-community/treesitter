@@ -94,14 +94,7 @@ fn substr(source : Bytes, range : (Int32, Int32)) -> String {
 /// Upstream's `strip_whitespace`: drop the first line and remove up to
 /// `indent` leading bytes from each other line.
 fn strip_whitespace(indent : Int32, s : String) -> String {
-  let lines = s.split("\n").to_array()
-  let out = []
-  for i in 1..<lines.length() {
-    let line = lines[i]
-    let n = if line.length() < indent { line.length() } else { indent }
-    out.push(line[n:].to_owned())
-  }
-  out.join("\n")
+  s.split("\n").drop(1).map(line => line.clamped_view(start=indent)).join("\n")
 }
 
 ///|

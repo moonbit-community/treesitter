@@ -26,9 +26,7 @@ async fn test_with_seed(
           raise e
         }
         seed = @cli_test.new_seed()
-        if i < retry {
-          println("\nRetry \{i + 1}/\{retry} with a new seed \{seed}")
-        }
+        println("\nRetry \{i + 1}/\{retry} with a new seed \{seed}")
       }
     } noraise {
       _ => return
@@ -215,10 +213,9 @@ async fn test_language_corpus(
   tests.retain(t => {
     t.languages[0].is_empty() || t.languages.contains(language_dir)
   })
-  let skipped : Map[String, Int32]? = match skipped {
-    Some(names) => Some(Map::from_array(names.map(x => (x, 0))))
-    None => None
-  }
+  let skipped = skipped.map(names => {
+    Map::from_iter(names.iter().map(x => (x, 0)))
+  })
   let mut failure_count = 0
   let log_seed = @env.get_env_var("TREE_SITTER_LOG_SEED") is Some(_)
   if log_seed {
@@ -300,7 +297,7 @@ async fn corpus_trial(
   let tree = tree.clone()
   let input = test_case.input.to_array()
   if @cli_test.log_graph_enabled() {
-    println("\{@utf8.decode_lossy(Bytes::from_array(input))}\n")
+    println("\{@utf8.decode_lossy(test_case.input)}\n")
   }
 
   // Perform a random series of edits and reparse.
@@ -311,25 +308,25 @@ async fn corpus_trial(
     undo_stack.push(@cli_test.invert_edit(input, edit))
     ignore(@cli_test.perform_edit(tree, input, edit))
   }
+  let edited_input = Bytes::from_array(input)
   if log_seed {
     println(
       "   \{test_index}.\{@cli_test.pad_right(trial.to_string(), 2)} seed: \{seed}",
     )
   }
   if @cli_test.log_graph_enabled() {
-    println("\{@utf8.decode_lossy(Bytes::from_array(input))}\n")
+    println("\{@utf8.decode_lossy(edited_input)}\n")
   }
   @cli_test.set_included_ranges(
     parser,
-    Bytes::from_array(input),
+    edited_input,
     test_case.template_delimiters,
   )
-  let tree2 = parser.parse(Bytes::from_array(input), old_tree=tree).unwrap()
+  let tree2 = parser.parse(edited_input, old_tree=tree).unwrap()
 
   // Check that the new tree is consistent.
-  @cli_test.check_consistent_sizes(tree2, Bytes::from_array(input))
-  if @cli_test.check_changed_ranges(tree, tree2, Bytes::from_array(input))
-    is Err(message) {
+  @cli_test.check_consistent_sizes(tree2, edited_input)
+  if @cli_test.check_changed_ranges(tree, tree2, edited_input) is Err(message) {
     println(
       "\nUnexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",
     )
@@ -340,19 +337,20 @@ async fn corpus_trial(
   while undo_stack.pop() is Some(edit) {
     ignore(@cli_test.perform_edit(tree2, input, edit))
   }
+  let restored_input = Bytes::from_array(input)
   if @cli_test.log_graph_enabled() {
-    println("\{@utf8.decode_lossy(Bytes::from_array(input))}\n")
+    println("\{@utf8.decode_lossy(restored_input)}\n")
   }
   @cli_test.set_included_ranges(
     parser,
     test_case.input,
     test_case.template_delimiters,
   )
-  let tree3 = parser.parse(Bytes::from_array(input), old_tree=tree2).unwrap()
+  let tree3 = parser.parse(restored_input, old_tree=tree2).unwrap()
 
   // Verify that the final tree matches the expectation from the corpus.
   let actual_output = @cli_test.render_test_output(
-    Bytes::from_array(input),
+    restored_input,
     tree3,
     test_case.cst,
     test_case.has_fields,
@@ -368,8 +366,8 @@ async fn corpus_trial(
   }
 
   // Check that the edited tree is consistent.
-  @cli_test.check_consistent_sizes(tree3, Bytes::from_array(input))
-  if @cli_test.check_changed_ranges(tree2, tree3, Bytes::from_array(input))
+  @cli_test.check_consistent_sizes(tree3, restored_input)
+  if @cli_test.check_changed_ranges(tree2, tree3, restored_input)
     is Err(message) {
     println(
       "Unexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",

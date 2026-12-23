@@ -455,13 +455,7 @@ fn ruby_scan_operator(lexer : @runtime.Lexer) -> Bool {
 ///|
 /// `is_iden_char((char)c)`: `memchr` compares the low byte of `c`.
 fn ruby_is_iden_char(c : Int32) -> Bool {
-  let byte = c & 0xFF
-  for x in ruby_non_identifier_chars {
-    if x == byte {
-      return false
-    }
-  }
-  true
+  !ruby_non_identifier_chars.contains(c & 0xFF)
 }
 
 ///|
@@ -742,15 +736,7 @@ fn ruby_scan_heredoc_word(
 /// low byte of `c` and also finds the terminating NUL.
 fn ruby_strchr_short_interpolation(c : Int32) -> Bool {
   let byte = c & 0xFF
-  if byte == 0 {
-    return true
-  }
-  for x in "!@&`'+~=/\\,;.<>*$?:\"" {
-    if x.to_int() == byte {
-      return true
-    }
-  }
-  false
+  byte == 0 || "!@&`'+~=/\\,;.<>*$?:\"".contains_char(byte.unsafe_to_char())
 }
 
 ///|

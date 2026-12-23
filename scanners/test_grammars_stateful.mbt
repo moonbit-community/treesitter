@@ -49,24 +49,14 @@ fn ExternalTokensScanner::scan(
       return false
     }
     lexer.advance(false)
-    match lexer.lookahead {
-      '(' => {
-        self.open_delimiter = '('
-        self.close_delimiter = ')'
-        self.depth = 1
-      }
-      '[' => {
-        self.open_delimiter = '['
-        self.close_delimiter = ']'
-        self.depth = 1
-      }
-      '{' => {
-        self.open_delimiter = '{'
-        self.close_delimiter = '}'
-        self.depth = 1
-      }
+    self.close_delimiter = match lexer.lookahead {
+      '(' => ')'
+      '[' => ']'
+      '{' => '}'
       _ => return false
     }
+    self.open_delimiter = lexer.lookahead
+    self.depth = 1
     lexer.advance(false)
     for ;; {
       if self.depth == 0 {

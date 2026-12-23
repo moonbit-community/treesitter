@@ -23,16 +23,7 @@ fn extra_non_terminals_parser() -> Parser raise {
 ///|
 /// `"a" + "(x)" × n + "bcd" + "(y)" × n`.
 fn extra_non_terminals_source(n : Int32) -> Bytes {
-  let sb = StringBuilder()
-  sb.write_string("a")
-  for _ in 0..<n {
-    sb.write_string("(x)")
-  }
-  sb.write_string("bcd")
-  for _ in 0..<n {
-    sb.write_string("(y)")
-  }
-  @utf8.encode(sb.to_string())
+  b"a" + b"(x)".repeat(n) + b"bcd" + b"(y)".repeat(n)
 }
 
 ///|
@@ -154,10 +145,7 @@ test "subtree release leaves no references in its stack" {
   let parser = extra_non_terminals_parser()
   let tree = parser.parse_string(None, extra_non_terminals_source(50)).unwrap()
   let root = tree.root()
-  let heap_children = root
-    .children()
-    .filter(child => child.heap is Some(_))
-    .length()
+  let heap_children = root.children().count_if(child => child.heap is Some(_))
   assert_true(heap_children >= 100)
   root.release()
   assert_eq(release_stack.length(), 0)

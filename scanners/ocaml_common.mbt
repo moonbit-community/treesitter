@@ -76,10 +76,7 @@ fn OcamlScanner::quoted_string_id_resize(
   self.quoted_string_id_capacity = capacity
   // ts_realloc: the old contents are kept, the new bytes are uninitialized.
   let bytes = FixedArray::make(capacity * 4, b'\x00')
-  let old = self.quoted_string_id
-  for i in 0..<old.length() {
-    bytes[i] = old[i]
-  }
+  self.quoted_string_id.blit_to(bytes, len=self.quoted_string_id.length())
   self.quoted_string_id = bytes
 }
 
@@ -87,14 +84,11 @@ fn OcamlScanner::quoted_string_id_resize(
 fn OcamlScanner::quoted_string_id_assign(
   self : OcamlScanner,
   buffer : BytesView,
-  length : Int32,
 ) -> Unit {
+  let length = buffer.length()
   if length > 0 {
     self.quoted_string_id_resize(length)
-    // memcpy(scanner->quoted_string_id, buffer, length)
-    for i in 0..<length {
-      self.quoted_string_id[i] = buffer[i]
-    }
+    self.quoted_string_id.blit_from_bytesview(0, buffer)
   }
   self.quoted_string_id_length = length
 }
@@ -107,10 +101,7 @@ fn OcamlScanner::quoted_string_id_copy(
 ) -> Int32 {
   let length = self.quoted_string_id_length
   if length > 0 {
-    // memcpy(buffer, scanner->quoted_string_id, length)
-    for i in 0..<length {
-      buffer[offset + i] = self.quoted_string_id[i]
-    }
+    self.quoted_string_id.blit_to(buffer, len=length, dst_offset=offset)
   }
   length
 }
@@ -579,10 +570,9 @@ fn OcamlScanner::serialize(
 
 ///|
 fn OcamlScanner::deserialize(self : OcamlScanner, buffer : BytesView) -> Unit {
-  let length = buffer.length()
-  if length > 0 {
+  if buffer.length() > 0 {
     self.in_string = buffer[0] != 0
-    self.quoted_string_id_assign(buffer[1:], length - 1)
+    self.quoted_string_id_assign(buffer[1:])
   } else {
     self.in_string = false
     self.quoted_string_id_clear()

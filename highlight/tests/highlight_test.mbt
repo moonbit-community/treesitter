@@ -28,29 +28,17 @@ async fn config(name : String) -> @highlight.HighlightConfiguration? {
     return config
   }
   let config = match name {
-    "javascript" =>
+    "javascript" | "html" | "rust" =>
       @fixtures.get_highlight_config(
-        "javascript",
+        name,
         Some("injections.scm"),
         highlight_names,
       )
     "jsdoc" => @fixtures.get_highlight_config("jsdoc", None, highlight_names)
-    "html" =>
-      @fixtures.get_highlight_config(
-        "html",
-        Some("injections.scm"),
-        highlight_names,
-      )
     "embedded-template" =>
       @fixtures.get_highlight_config(
         "embedded-template",
         Some("injections-ejs.scm"),
-        highlight_names,
-      )
-    "rust" =>
-      @fixtures.get_highlight_config(
-        "rust",
-        Some("injections.scm"),
         highlight_names,
       )
     _ => None
@@ -94,21 +82,7 @@ fn to_html(
   src : String,
   language_config : @highlight.HighlightConfiguration,
 ) -> Array[String] raise @highlight.HighlightError {
-  let src = utf8(src)
-  let renderer = @highlight.HtmlRenderer::new()
-  let highlighter = @highlight.Highlighter::new()
-  let events = highlighter.highlight(
-    language_config, src, test_language_for_injection_string,
-  )
-  renderer.set_carriage_return_highlight(
-    highlight_names.search("carriage-return").map(i => Highlight(i)),
-  )
-  renderer.render(events.iter(), src, (highlight, output) => {
-    for b in utf8(html_attrs[highlight.0]) {
-      output.push(b)
-    }
-  })
-  renderer.lines().to_array()
+  adapted_html(utf8(src), language_config, test_language_for_injection_string)
 }
 
 ///|
@@ -131,11 +105,8 @@ fn to_token_vector(
       Ok(HighlightEnd) => ignore(highlights.pop())
       Ok(Source(start~, end~)) => {
         let s = @utf8.decode(src[start:end]) catch { _ => abort("not UTF-8") }
-        for i, l in s.split("\n").to_array() {
-          let mut l = l
-          while l.has_suffix("\r") {
-            l = l[:l.length() - 1]
-          }
+        for i, l in s.split("\n") {
+          let l = l.trim_end(chars="\r")
           if i > 0 {
             lines.push(line)
             line = []
@@ -488,13 +459,8 @@ async test "highlighting_with_content_children_included" {
 async test "highlighting_cancellation" {
   guard test_config("html") is Some(html) else { return }
   // An HTML document with a large injected JavaScript document:
-  let source = StringBuilder()
-  source.write_string("<script>\n")
-  for _ in 0..<500 {
-    source.write_string("function a() { console.log('hi'); }\n")
-  }
-  source.write_string("</script>\n")
-  let source = utf8(source.to_string())
+  let body = "function a() { console.log('hi'); }\n".repeat(500)
+  let source = utf8("<script>\n\{body}</script>\n")
 
   // Cancel the highlighting before parsing the injected document.
   let cancellation_flag = Ref::{ val: 0, }

@@ -152,10 +152,7 @@ pub fn QueryCursor::exec_with_options(
   query_options : QueryCursorOptions?,
 ) -> Unit {
   self.exec(query, node)
-  if query_options is Some(_) {
-    self.query_options = query_options
-    self.query_state = { current_byte_offset: 0, }
-  }
+  self.query_options = query_options
 }
 
 ///|
@@ -361,42 +358,36 @@ fn QueryCursor::compare_captures(
   let mut right_contains_left = true
   let mut i = 0
   let mut j = 0
-  for ;; {
-    if i < left_captures.length() {
-      if j < right_captures.length() {
-        let left = left_captures[i]
-        let right = right_captures[j]
-        if left.node.same_id(right.node) && left.index == right.index {
+  while i < left_captures.length() && j < right_captures.length() {
+    let left = left_captures[i]
+    let right = right_captures[j]
+    if left.node.same_id(right.node) && left.index == right.index {
+      i += 1
+      j += 1
+    } else {
+      match compare_nodes(left.node, right.node) {
+        -1 => {
+          right_contains_left = false
+          i += 1
+        }
+        1 => {
+          left_contains_right = false
+          j += 1
+        }
+        _ => {
+          right_contains_left = false
+          left_contains_right = false
           i += 1
           j += 1
-        } else {
-          match compare_nodes(left.node, right.node) {
-            -1 => {
-              right_contains_left = false
-              i += 1
-            }
-            1 => {
-              left_contains_right = false
-              j += 1
-            }
-            _ => {
-              right_contains_left = false
-              left_contains_right = false
-              i += 1
-              j += 1
-            }
-          }
         }
-      } else {
-        right_contains_left = false
-        break
       }
-    } else {
-      if j < right_captures.length() {
-        left_contains_right = false
-      }
-      break
     }
+  }
+  if i < left_captures.length() {
+    right_contains_left = false
+  }
+  if j < right_captures.length() {
+    left_contains_right = false
   }
   (left_contains_right, right_contains_left)
 }
@@ -605,12 +596,10 @@ fn QueryCursor::should_descend(
     // repetition node.
     let subtree = self.tree_cursor().current_subtree()
     if subtree.is_repetition() {
-      let (_, exists) = search_sorted_by(
-        self.q().repeat_symbols_with_rootless_patterns,
-        x => x,
-        subtree.symbol(),
-      )
-      return exists
+      return self.q().repeat_symbols_with_rootless_patterns.binary_search(
+          subtree.symbol(),
+        )
+        is Ok(_)
     }
     return true
   }
@@ -868,17 +857,9 @@ fn QueryCursor::advance(
           if step.is_last_child && has_later_named_siblings {
             node_does_match = false
           }
-          if step.supertype_symbol != 0 {
-            let mut has_supertype = false
-            for k in 0..<supertype_count {
-              if supertypes[k] == step.supertype_symbol {
-                has_supertype = true
-                break
-              }
-            }
-            if !has_supertype {
-              node_does_match = false
-            }
+          if step.supertype_symbol != 0 &&
+            !supertypes.contains(step.supertype_symbol) {
+            node_does_match = false
           }
           if step.field != 0 {
             if step.field == field_id {
@@ -1144,14 +1125,12 @@ fn QueryCursor::advance(
           // of in-progress states and add it to the list of finished states.
           if !did_remove {
             let next_step = query.steps[state.step_index]
-            if next_step.depth == pattern_done_marker {
-              if !state.has_in_progress_alternatives {
-                self.push_finished_state(state)
-                let index = self.index_of_state(state)
-                ignore(self.states.remove(index))
-                did_match = true
-                continue
-              }
+            if next_step.depth == pattern_done_marker &&
+              !state.has_in_progress_alternatives {
+              self.push_finished_state(state)
+              ignore(self.states.remove(j))
+              did_match = true
+              continue
             }
             j += 1
           }
@@ -1175,17 +1154,6 @@ fn QueryCursor::advance(
       self.ascending = true
     }
   }
-}
-
-///|
-/// `state - self->states.contents`.
-fn QueryCursor::index_of_state(self : QueryCursor, state : QueryState) -> Int32 {
-  for i, s in self.states {
-    if physical_equal(s, state) {
-      return i
-    }
-  }
-  abort("state is not in the states array")
 }
 
 ///|

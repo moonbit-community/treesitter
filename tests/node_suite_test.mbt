@@ -43,15 +43,6 @@ let grammar_with_aliases_and_extras : String =
   #|}
 
 ///|
-/// `&source[node.byte_range()]`.
-fn source_slice(source : String, range : (Int32, Int32)) -> String {
-  let (start, end) = range
-  @utf8.decode(utf8(source)[start:end]) catch {
-    _ => abort("not a char boundary")
-  }
-}
-
-///|
 async test "node_child" {
   guard parse_json_example() is Some(tree) else { return }
   let array_node = tree.root_node().child(0).unwrap()
@@ -170,16 +161,14 @@ async test "node_children_by_field_name" {
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
   let source = "\n        if one:\n            a()\n        elif two:\n            b()\n        elif three:\n            c()\n        elif four:\n            d()\n    "
+  let bytes = utf8(source)
   let tree = parse(parser, source)
   let node = tree.root_node().child(0).unwrap()
   assert_eq(node.kind(), "if_statement")
   let cursor = tree.walk()
   let alternatives = node.children_by_field_name("alternative", cursor)
   let alternative_texts = alternatives.map(n => {
-    source_slice(
-      source,
-      n.child_by_field_name("condition").unwrap().byte_range(),
-    )
+    text(n.child_by_field_name("condition").unwrap(), bytes)
   })
   assert_eq(alternative_texts.to_array(), ["two", "three", "four"])
 }
@@ -396,12 +385,11 @@ async test "node_child_by_field_name_through_hidden_nodes" {
       ("sum a + b + c;", "left", Some("a")),
     ] {
     let (source, field_name, expected) = case
+    let bytes = utf8(source)
     let tree = parse(parser, source)
     let node = tree.root_node().named_child(0).unwrap()
     assert_eq(
-      node
-      .child_by_field_name(field_name)
-      .map(child => source_slice(source, child.byte_range())),
+      node.child_by_field_name(field_name).map(child => text(child, bytes)),
       expected,
       msg="`\{field_name}` of `\{source}`",
     )
@@ -1409,10 +1397,10 @@ test "deeply_nested_field_search_does_not_overflow_stack" {
   )
   let language = get_test_language(parser_name, parser_code, None)
   let depth = 100_000
-  let source = "(".repeat(depth) + "x" + ")z".repeat(depth)
+  let source = utf8("(".repeat(depth) + "x" + ")z".repeat(depth))
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
-  let tree = parser.parse(utf8(source)).unwrap()
+  let tree = parser.parse(source).unwrap()
   let target = tree.root_node().child_by_field_name("target").unwrap()
-  assert_eq(source_slice(source, target.byte_range()), "x")
+  assert_eq(text(target, source), "x")
 }

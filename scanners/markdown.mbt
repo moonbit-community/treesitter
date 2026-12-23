@@ -1312,23 +1312,18 @@ fn MdScanner::parse_html_block(
       lexer.lookahead == '\n' ||
       lexer.lookahead == '\r' ||
       lexer.lookahead == '>'
-    if next_symbol_valid {
-      // try block 1 names
-      for i in 0..<md_html_tag_names_rule_1.length() {
-        if name == md_html_tag_names_rule_1[i] {
-          if starting_slash {
-            if valid_symbols[MD_HTML_BLOCK_1_END] {
-              lexer.result_symbol = MD_HTML_BLOCK_1_END
-              return true
-            }
-          } else if valid_symbols[MD_HTML_BLOCK_1_START] {
-            lexer.result_symbol = MD_HTML_BLOCK_1_START
-            if !self.simulate {
-              self.push_block(MD_ANONYMOUS)
-            }
-            return true
-          }
+    if next_symbol_valid && md_html_tag_names_rule_1.contains(name) {
+      if starting_slash {
+        if valid_symbols[MD_HTML_BLOCK_1_END] {
+          lexer.result_symbol = MD_HTML_BLOCK_1_END
+          return true
         }
+      } else if valid_symbols[MD_HTML_BLOCK_1_START] {
+        lexer.result_symbol = MD_HTML_BLOCK_1_START
+        if !self.simulate {
+          self.push_block(MD_ANONYMOUS)
+        }
+        return true
       }
     }
     if !next_symbol_valid && lexer.lookahead == '/' {
@@ -1338,18 +1333,14 @@ fn MdScanner::parse_html_block(
         tag_closed = true
       }
     }
-    if next_symbol_valid || tag_closed {
-      // try block 2 names
-      for i in 0..<md_html_tag_names_rule_7.length() {
-        if name == md_html_tag_names_rule_7[i] &&
-          valid_symbols[MD_HTML_BLOCK_6_START] {
-          lexer.result_symbol = MD_HTML_BLOCK_6_START
-          if !self.simulate {
-            self.push_block(MD_ANONYMOUS)
-          }
-          return true
-        }
+    if (next_symbol_valid || tag_closed) &&
+      valid_symbols[MD_HTML_BLOCK_6_START] &&
+      md_html_tag_names_rule_7.contains(name) {
+      lexer.result_symbol = MD_HTML_BLOCK_6_START
+      if !self.simulate {
+        self.push_block(MD_ANONYMOUS)
       }
+      return true
     }
   }
   if !valid_symbols[MD_HTML_BLOCK_7_START] {
@@ -1472,10 +1463,7 @@ fn MdScanner::parse_html_block(
 fn MdScanner::parse_pipe_table(
   self : MdScanner,
   lexer : @runtime.Lexer,
-  valid_symbols : ArrayView[Bool],
 ) -> Bool {
-  // unused
-  ignore(valid_symbols)
   // PIPE_TABLE_START is zero width
   self.mark_end(lexer)
   // count number of cells
@@ -1484,7 +1472,6 @@ fn MdScanner::parse_pipe_table(
   // to have both
   let mut starting_pipe = false
   let mut ending_pipe = false
-  let empty = true
   if lexer.lookahead == '|' {
     starting_pipe = true
     ignore(self.advance(lexer))
@@ -1508,7 +1495,7 @@ fn MdScanner::parse_pipe_table(
       }
     }
   }
-  if empty && cell_count == 0 && !(starting_pipe && ending_pipe) {
+  if cell_count == 0 && !(starting_pipe && ending_pipe) {
     return false
   }
   if !ending_pipe {
@@ -1718,7 +1705,7 @@ fn MdScanner::scan(
     if lexer.lookahead != '\r' &&
       lexer.lookahead != '\n' &&
       valid_symbols[MD_PIPE_TABLE_START] {
-      return self.parse_pipe_table(lexer, valid_symbols)
+      return self.parse_pipe_table(lexer)
     }
   } else { // we are in the state of trying to match all currently open blocks
     let mut partial_success = false

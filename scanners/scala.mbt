@@ -599,16 +599,6 @@ fn scala_read_word(
 }
 
 ///|
-fn scala_word_in(word : String, words : Array[String]) -> Bool {
-  for w in words {
-    if word == w {
-      return true
-    }
-  }
-  false
-}
-
-///|
 /// Whether a name follows the word just read, which is what makes an `end`
 /// tag a marker and an `open` a modifier. Block comments in between are
 /// transparent, as they are to the parser.
@@ -649,7 +639,7 @@ let scala_expression_tails : Array[String] = [
 fn scala_word_is_expression_tail(lexer : @runtime.Lexer) -> Bool {
   // `char word[sizeof "finally"]`.
   let (len, word, _) = scala_read_word(lexer, 8)
-  len > 0 && scala_word_in(word, scala_expression_tails)
+  len > 0 && scala_expression_tails.contains(word)
 }
 
 ///|
@@ -706,7 +696,7 @@ fn scala_inline_modifier_follows(lexer : @runtime.Lexer) -> Bool {
   // value rather than a modifier list.
   // `char word[sizeof "transparent"]`.
   let (len, word, _) = scala_read_word(lexer, 12)
-  len > 0 && scala_word_in(word, scala_definition_starts)
+  len > 0 && scala_definition_starts.contains(word)
 }
 
 ///|
@@ -1076,29 +1066,26 @@ fn scala_scan_rest_of_line(lexer : @runtime.Lexer) -> ScalaLineScan {
 }
 
 ///|
-/// Consumes `digit (digit | '_' digit)*`. Sets `saw_sep` if a separator appears.
-fn scala_consume_digit_group(
-  lexer : @runtime.Lexer,
-  saw_sep : Ref[Bool]?,
-) -> Bool {
+/// Consumes `digit (digit | '_' digit)*` and returns whether a separator
+/// appeared, or `None` if the group is malformed.
+fn scala_consume_digit_group(lexer : @runtime.Lexer) -> Bool? {
   if lexer.lookahead < '0' || lexer.lookahead > '9' {
-    return false
+    return None
   }
   lexer.advance(false)
+  let mut saw_sep = false
   for ;; {
     if lexer.lookahead >= '0' && lexer.lookahead <= '9' {
       lexer.advance(false)
     } else if lexer.lookahead == '_' {
       lexer.advance(false)
       if lexer.lookahead < '0' || lexer.lookahead > '9' {
-        return false
+        return None
       }
-      if saw_sep is Some(saw_sep) {
-        saw_sep.val = true
-      }
+      saw_sep = true
       lexer.advance(false)
     } else {
-      return true
+      return Some(saw_sep)
     }
   }
 }
@@ -1108,21 +1095,13 @@ fn scala_consume_digit_group(
 /// `1_000.5`. The internal regex cannot. After an underscore-containing group
 /// its DFA loses the transition to the following `.`.
 fn scala_scan_float_with_separator(lexer : @runtime.Lexer) -> Bool {
-  let int_sep = Ref(false)
-  if !scala_consume_digit_group(lexer, Some(int_sep)) {
-    return false
-  }
   // Only the integer-part separator is ours. Without one the internal lexer
   // lexes the number, so bail before walking the fraction and exponent.
-  if !int_sep.val {
-    return false
-  }
+  guard scala_consume_digit_group(lexer) is Some(true) else { return false }
   let mut is_float = false
   if lexer.lookahead == '.' {
     lexer.advance(false)
-    if !scala_consume_digit_group(lexer, None) {
-      return false
-    }
+    guard scala_consume_digit_group(lexer) is Some(_) else { return false }
     is_float = true
   }
   if lexer.lookahead == 'e' || lexer.lookahead == 'E' {
@@ -1130,9 +1109,7 @@ fn scala_scan_float_with_separator(lexer : @runtime.Lexer) -> Bool {
     if lexer.lookahead == '+' || lexer.lookahead == '-' {
       lexer.advance(false)
     }
-    if !scala_consume_digit_group(lexer, None) {
-      return false
-    }
+    guard scala_consume_digit_group(lexer) is Some(_) else { return false }
     is_float = true
   }
   if lexer.lookahead == 'd' ||
@@ -1436,14 +1413,14 @@ fn ScalaScanner::scan_impl(
       'e' | 'c' | 'f' | 'y' | 'd' => {
         // `char word[sizeof "finally"]`.
         let (len, word, _) = scala_read_word(lexer, 8)
-        if len > 0 && scala_word_in(word, scala_block_opening_stoppers) {
+        if len > 0 && scala_block_opening_stoppers.contains(word) {
           // The keyword belongs to an enclosing construct. Where its gate is
           // valid and the word is a gated one, emit it (zero width: mark_end
           // ran above) so the keyword can shift; otherwise no block opens
           // here. `do` stays ungated: it can start a statement, and gate
           // validity blends in from unrelated GLR forks.
           if valid_symbols[SCALA_CONTROL_TAIL_GATE] &&
-            scala_word_in(word, scala_gated_stoppers) {
+            scala_gated_stoppers.contains(word) {
             lexer.result_symbol = SCALA_CONTROL_TAIL_GATE
             return true
           }
@@ -1815,7 +1792,7 @@ fn ScalaScanner::scan_impl(
         }
         return false
       }
-      if outdent_arm && scala_word_in(word, scala_block_closing_words) {
+      if outdent_arm && scala_block_closing_words.contains(word) {
         if self.indents.length() > 0 {
           ignore(self.indents.pop())
         }
@@ -1873,22 +1850,7 @@ fn ScalaScanner::scan_impl(
       valid_symbols[scala_op_left_class(lexer.lookahead)] ||
       valid_symbols[SCALA_OP_NAME]
     ) {
-    // Collect the operator. Only the first 3 chars are kept, since anything
-    // longer cannot be one of the reserved sequences checked below. The
-    // entry condition already checked the first character.
-    let op_buf = StringBuilder()
-    let mut op_len = 0
-    for ;; {
-      if op_len < 3 {
-        op_buf.write_char(lexer.lookahead.unsafe_to_char())
-      }
-      op_len += 1
-      lexer.advance(false)
-      if !scala_is_op_char(lexer.lookahead) {
-        break
-      }
-    }
-    let op = op_buf.to_string()
+    let (op_len, op) = scala_read_op_chars(lexer)
     lexer.mark_end()
     // A `/` next carries the operator on, so the colon is not a lone one.
     if op_len == 1 && op == ":" && lexer.lookahead != '/' {
@@ -1961,7 +1923,7 @@ fn ScalaScanner::scan_impl(
       op[0] == '#' ||
       op[0] == '@' ||
       op[0] == '?' {
-      if op_len <= 3 && scala_word_in(op, scala_reserved_ops) {
+      if op_len <= 3 && scala_reserved_ops.contains(op) {
         return false
       }
     }
@@ -2019,7 +1981,7 @@ fn ScalaScanner::scan_impl(
       // non-ASCII identifier as -1, which correctly skips the check.
       // `char word[sizeof "protected"]`.
       let (len, word, _) = scala_read_word(lexer, 10)
-      if len > 0 && scala_word_in(word, scala_definition_words) {
+      if len > 0 && scala_definition_words.contains(word) {
         lexer.result_symbol = postfix_sym
         return true
       }
@@ -2151,7 +2113,7 @@ fn ScalaScanner::scan_impl(
         // gate validity blends in from unrelated GLR forks.
         // `char word[sizeof "finally"]`.
         let (len, word, _) = scala_read_word(lexer, 8)
-        if len > 0 && scala_word_in(word, scala_tail_words) {
+        if len > 0 && scala_tail_words.contains(word) {
           lexer.result_symbol = SCALA_CONTROL_TAIL_GATE
           return true
         }
