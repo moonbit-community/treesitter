@@ -321,7 +321,7 @@ async fn fuzz_trial(
     @support.create_dir_all("fuzz") catch {
       e => unwrap_failed(e, "crates/cli/src/fuzz.rs:218:48")
     }
-    @fs.write_file(
+    @fs.write_binary(
       @support.path_join(
         "fuzz",
         "edit.\{seed}.\{test_index}.\{trial} \{test_name}",

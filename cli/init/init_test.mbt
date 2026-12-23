@@ -23,14 +23,14 @@ async fn list_files(dir : String) -> Array[String] {
 
 ///|
 async fn read(path : String) -> String {
-  @fs.read_file(path).text()
+  @fs.read_text(path)
 }
 
 ///|
 async test "generate_grammar_files from an existing tree-sitter.json" {
   let dir = @fs.tmpdir(prefix="ts-init-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
-  @fs.write_file(
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  @fs.write_text(
     dir + "/tree-sitter.json",
     (
       #|{
@@ -106,7 +106,7 @@ async test "generate_grammar_files from an existing tree-sitter.json" {
 ///|
 async test "generate_grammar_files writes tree-sitter.json from JsonConfigOpts" {
   let dir = @fs.tmpdir(prefix="ts-init-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   let opts = @init.JsonConfigOpts::default()
   opts.name = "my_lang"
   opts.camelcase = "MyLang"
@@ -220,8 +220,8 @@ async test "generate_grammar_files writes tree-sitter.json from JsonConfigOpts" 
 ///|
 async test "generate_grammar_files error" {
   let dir = @fs.tmpdir(prefix="ts-init-test")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
-  @fs.write_file(dir + "/tree-sitter.json", "{}", create_mode=CreateOrTruncate)
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
+  @fs.write_text(dir + "/tree-sitter.json", "{}", create_mode=CreateOrTruncate)
   try @init.generate_grammar_files(dir, "foo", false, None) catch {
     e => inspect(e, content="missing field `grammars` at line 1 column 2")
   } noraise {
@@ -232,22 +232,22 @@ async test "generate_grammar_files error" {
 ///|
 async test "get_root_path" {
   let dir = @fs.tmpdir(prefix="ts-init-root")
-  defer (@fs.rmdir(dir, recursive=true) catch { _ => () })
+  defer (@fs.remove(dir, recursive=true) catch { _ => () })
   @fs.mkdir(dir + "/a")
   @fs.mkdir(dir + "/a/b")
   @fs.mkdir(dir + "/a/b/c")
-  @fs.write_file(
+  @fs.write_text(
     dir + "/a/tree-sitter.json",
     "{\"grammars\": [], \"metadata\": {\"version\": \"1.0.0\"}}",
     create_mode=CreateOrTruncate,
   )
-  @fs.write_file(
+  @fs.write_text(
     dir + "/a/package.json",
     "{\"tree-sitter\": []}",
     create_mode=CreateOrTruncate,
   )
   // A `package.json` without a `tree-sitter` key is skipped.
-  @fs.write_file(
+  @fs.write_text(
     dir + "/a/b/package.json",
     "{\"name\": \"x\"}",
     create_mode=CreateOrTruncate,
@@ -266,12 +266,12 @@ async test "get_root_path" {
     content="DIR/a",
   )
   // An invalid file stops the search.
-  @fs.write_file(
+  @fs.write_text(
     dir + "/a/b/tree-sitter.json",
     "{}",
     create_mode=CreateOrTruncate,
   )
-  @fs.write_file(dir + "/a/b/c/package.json", "1", create_mode=CreateOrTruncate)
+  @fs.write_text(dir + "/a/b/c/package.json", "1", create_mode=CreateOrTruncate)
   async fn error_chain(name : String) -> String {
     try @init.get_root_path(dir + "/a/b/c/" + name) catch {
       @init.InitError(chain) => chain.join(" / ")

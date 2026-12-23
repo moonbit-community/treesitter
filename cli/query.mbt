@@ -57,14 +57,14 @@ pub fn format_duration_debug(nanos : Int64) -> String {
 }
 
 ///|
-pub fn query_file_at_path(
+pub async fn query_file_at_path(
   language : @treesitter.Language,
   path : String,
   name : String,
   query_path : String,
   opts : QueryFileOptions,
   test_summary : TestSummary?,
-) -> Unit raise {
+) -> Unit {
   let stdout = @support.BufWriter::stdout(capacity=64 * 1024)
   defer stdout.drop()
   let query_source = @support.read_to_string(query_path) catch {

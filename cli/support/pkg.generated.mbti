@@ -1,0 +1,394 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/cli/support"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub let black : Color
+
+pub let blue : Color
+
+pub let bright_black : Color
+
+pub let bright_blue : Color
+
+pub let bright_cyan : Color
+
+pub let bright_green : Color
+
+pub let bright_magenta : Color
+
+pub let bright_red : Color
+
+pub let bright_white : Color
+
+pub let bright_yellow : Color
+
+pub fn cache_dir() -> String?
+
+pub fn char_count(String) -> Int32
+
+pub fn color_enabled() -> Bool
+
+pub async fn command_output(String, Array[String], cwd? : StringView, null_stderr? : Bool) -> (Int32, Bytes, Bytes)
+
+pub fn compare_str(String, String) -> Int32
+
+pub fn config_dir() -> String?
+
+pub fn crate_location(String) -> String
+
+pub async fn create_dir_all(String) -> Unit
+
+pub async fn create_new_file(String) -> Bool
+
+pub fn current_dir() -> String raise
+
+pub fn current_dir_or_panic(String) -> String
+
+pub let current_os : String
+
+pub let cyan : Color
+
+pub fn deserialize_btree_map(Deserializer) -> Array[(String, Value)] raise SerdeJsonError
+
+pub fn deserialize_path_buf(Deserializer) -> String raise SerdeJsonError
+
+pub fn deserialize_string(Deserializer) -> String raise SerdeJsonError
+
+pub fn[T] deserialize_vec(Deserializer, (Deserializer) -> T raise SerdeJsonError) -> Array[T] raise SerdeJsonError
+
+pub fn enable_debug() -> Unit
+
+pub fn exit(Int32) -> Unit
+
+pub fn extension(String) -> String?
+
+pub fn file_name(String) -> String?
+
+pub fn file_stem(String) -> String?
+
+pub fn flush() -> Unit
+
+pub fn from_str(String) -> Value raise SerdeJsonError
+
+pub fn[T] from_str_with(String, (Deserializer) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+
+pub fn from_utf8(BytesView) -> String?
+
+pub fn[T] from_value(Value, (Deserializer) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+
+pub let green : Color
+
+pub fn home_dir() -> String?
+
+pub fn io_error_debug(Error) -> String
+
+pub fn io_error_kind(Error) -> String
+
+pub fn io_error_message(Error) -> String
+
+pub fn io_error_with_path(Error, String?) -> String
+
+pub fn is_absolute(String) -> Bool
+
+pub fn is_already_exists(Error) -> Bool
+
+pub fn is_broken_pipe(Error) -> Bool
+
+pub async fn is_dir(String) -> Bool
+
+pub fn is_not_found(Error) -> Bool
+
+pub fn is_terminal(Int32) -> Bool
+
+pub fn log_debug(String) -> Unit
+
+pub fn log_error(String) -> Unit
+
+pub async fn log_graphs(@treesitter.Parser, String, Bool) -> LogSession
+
+pub fn log_info(String) -> Unit
+
+pub fn log_warn(String) -> Unit
+
+pub let magenta : Color
+
+pub fn now_ns() -> Int64
+
+pub fn os_args_invalid_utf8() -> Array[Bool]
+
+pub fn paint(Color?, String) -> String
+
+pub fn paint_style(Style, String) -> String
+
+pub fn parent(String) -> String?
+
+pub fn parse_json(String) -> @json.Json raise SerdeJsonError
+
+pub fn path_components(String) -> Array[PathComponent]
+
+pub fn path_eq(String, String) -> Bool
+
+pub fn path_file_name(String) -> String?
+
+pub fn path_join(String, String) -> String
+
+pub fn path_starts_with(String, String) -> Bool
+
+pub fn path_strip_prefix(String, String) -> String?
+
+pub fn print_err(String) -> Unit
+
+pub fn print_out(String) -> Unit
+
+pub async fn print_tree_graph(@treesitter.Tree, String, Bool) -> Unit
+
+pub fn process_id() -> Int32
+
+pub fn raw_os_error(Error) -> Int32?
+
+pub async fn read_file(String) -> Bytes
+
+pub async fn read_to_string(String) -> String
+
+pub let red : Color
+
+pub async fn remove_dir_all(String) -> Unit
+
+pub fn rust_debug_char(Char) -> String
+
+pub fn rust_debug_str(StringView) -> String
+
+pub fn[T] rust_panic(String, String) -> T
+
+pub fn rust_to_lowercase(String) -> String
+
+pub let std_print_location : String
+
+pub fn stdout_flush() -> Unit raise
+
+pub fn stdout_lock() -> BufWriter
+
+pub fn stdout_write_all(BytesView) -> Unit raise
+
+pub fn stdout_write_string(StringView) -> Unit raise
+
+pub let style_red : Style
+
+pub let style_yellow : Style
+
+pub fn target_os() -> String
+
+pub fn temp_dir() -> String
+
+pub fn to_string(@json.Json) -> String
+
+pub fn to_string_pretty(@json.Json) -> String
+
+pub fn u8_from_str_radix(BytesView, Int32) -> Int32?
+
+pub fn utf8(String) -> Bytes
+
+pub fn utf8_error(BytesView) -> String?
+
+pub fn utf8_error_debug(BytesView) -> String?
+
+pub fn utf8_len(String) -> Int32
+
+pub fn utf8_lossy(BytesView) -> String
+
+pub fn utf8_strict(BytesView) -> String?
+
+pub async fn webbrowser_open(String) -> Unit
+
+pub let white : Color
+
+pub fn with_extension(String, String) -> String
+
+pub fn write_stderr_bytes(BytesView) -> Unit
+
+pub let yellow : Color
+
+pub fn zmij_format(Double) -> String
+
+// Errors
+pub(all) suberror DotSpawnError {
+  DotSpawnError(Error)
+}
+
+pub(all) suberror IoError {
+  Custom(kind~ : String, error~ : String)
+}
+pub impl Show for IoError
+
+#derive(Eq, @debug.Debug)
+pub(all) suberror SerdeJsonError {
+  SerdeJsonError(code~ : ErrorCode, line~ : Int32, column~ : Int32)
+}
+pub fn SerdeJsonError::column(Self) -> Int32
+pub fn SerdeJsonError::custom(String) -> Self
+pub fn SerdeJsonError::duplicate_field(String) -> Self
+pub fn SerdeJsonError::invalid_length(Int32, String) -> Self
+pub fn SerdeJsonError::invalid_type(Unexpected, String) -> Self
+pub fn SerdeJsonError::invalid_value(Unexpected, String) -> Self
+pub fn SerdeJsonError::io(String) -> Self
+pub fn SerdeJsonError::line(Self) -> Int32
+pub fn SerdeJsonError::missing_field(String) -> Self
+pub fn SerdeJsonError::syntax(ErrorCode, Int32, Int32) -> Self
+pub impl Show for SerdeJsonError
+
+// Types and methods
+type BufWriter
+pub fn BufWriter::drop(Self) -> Unit
+pub fn BufWriter::flush(Self) -> Unit raise
+pub fn BufWriter::stdout(capacity~ : Int32) -> Self
+pub fn BufWriter::write_bytes(Self, BytesView) -> Unit raise
+pub fn BufWriter::write_string(Self, StringView) -> Unit raise
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Color {
+  Ansi(Int32)
+  Ansi256(Int32)
+  Rgb(Int32, Int32, Int32)
+}
+
+pub enum Deserializer {
+  FromJson(JsonDeserializer)
+  FromValue(Value)
+}
+pub fn Deserializer::deserialize_bool(Self) -> Bool raise SerdeJsonError
+pub fn Deserializer::deserialize_ignored_any(Self) -> Unit raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_map(Self, String, (MapAccess) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_option(Self, (Self) -> T raise SerdeJsonError) -> T? raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_seq(Self, String, (SeqAccess) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_str(Self, String, (String) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_struct(Self, String, (SeqAccess) -> T raise SerdeJsonError, (MapAccess) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn[T] Deserializer::deserialize_tuple_struct(Self, String, (SeqAccess) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn Deserializer::deserialize_u8(Self) -> Byte raise SerdeJsonError
+pub fn Deserializer::deserialize_value(Self) -> Value raise SerdeJsonError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorCode {
+  Message(String)
+  Io(String)
+  EofWhileParsingList
+  EofWhileParsingObject
+  EofWhileParsingString
+  EofWhileParsingValue
+  ExpectedColon
+  ExpectedListCommaOrEnd
+  ExpectedObjectCommaOrEnd
+  ExpectedSomeIdent
+  ExpectedSomeValue
+  ExpectedDoubleQuote
+  InvalidEscape
+  InvalidNumber
+  NumberOutOfRange
+  InvalidUnicodeCodePoint
+  ControlCharacterWhileParsingString
+  KeyMustBeAString
+  ExpectedNumericKey
+  FloatKeyMustBeFinite
+  LoneLeadingSurrogateInHexEscape
+  TrailingComma
+  TrailingCharacters
+  UnexpectedEndOfHexEscape
+  RecursionLimitExceeded
+}
+pub impl Show for ErrorCode
+
+type JsonDeserializer
+
+pub struct LogSession {
+  path : String
+  open_log : Bool
+  // private fields
+}
+pub async fn LogSession::close(Self) -> Unit
+
+type MapAccess
+pub fn MapAccess::next_key(Self) -> String? raise SerdeJsonError
+pub fn[T] MapAccess::next_value(Self, (Deserializer) -> T raise SerdeJsonError) -> T raise SerdeJsonError
+pub fn MapAccess::next_value_ignored(Self) -> Unit raise SerdeJsonError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Number {
+  PosInt(UInt64)
+  NegInt(Int64)
+  Float(Double)
+}
+pub fn Number::as_u64(Self) -> UInt64?
+pub fn Number::from_f64(Double) -> Self?
+pub fn Number::from_i64(Int64) -> Self
+pub impl Show for Number
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathComponent {
+  RootDir
+  CurDir
+  ParentDir
+  Normal(String)
+}
+pub fn PathComponent::as_str(Self) -> String
+
+type SeqAccess
+pub fn[T] SeqAccess::next_element(Self, (Deserializer) -> T raise SerdeJsonError) -> T? raise SerdeJsonError
+pub fn[T] SeqAccess::next_field(Self, (Deserializer) -> T raise SerdeJsonError, Int32, String) -> T raise SerdeJsonError
+
+type StructField[T]
+pub fn[T] StructField::new(String) -> Self[T]
+pub fn[T] StructField::next_value(Self[T], MapAccess, (Deserializer) -> T raise SerdeJsonError) -> Unit raise SerdeJsonError
+pub fn[T] StructField::optional(Self[T?]) -> T?
+pub fn[T] StructField::or_default(Self[T], T) -> T
+pub fn[T] StructField::required(Self[T]) -> T raise SerdeJsonError
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Style {
+  fg : Color?
+  bg : Color?
+  bold : Bool
+  italic : Bool
+  underline : Bool
+  dimmed : Bool
+}
+pub fn Style::fg_color(Self, Color?) -> Self
+pub fn Style::is_plain(Self) -> Bool
+pub fn Style::new() -> Self
+pub fn Style::render(Self) -> String
+pub fn Style::render_reset(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) enum Unexpected {
+  Bool(Bool)
+  Unsigned(UInt64)
+  Signed(Int64)
+  Float(Double)
+  Str(String)
+  Unit
+  Option
+  Seq
+  Map
+}
+pub impl Show for Unexpected
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Value {
+  Null
+  Bool(Bool)
+  Number(Number)
+  String(String)
+  Array(Array[Value])
+  Object(Map[String, Value])
+}
+pub fn Value::from_json(@json.Json) -> Self
+pub fn Value::to_json(Self) -> @json.Json
+pub fn Value::to_string_pretty(Self) -> String
+
+// Type aliases
+
+// Traits

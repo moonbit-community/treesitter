@@ -55,7 +55,7 @@ async fn LineReader::next_line(self : LineReader) -> String? {
       break
     }
     scanned = self.buf.length()
-    let n = self.file.read(chunk)
+    let n = self.file.read_into(chunk.mut_view())
     if n == 0 {
       self.eof = true
     } else {

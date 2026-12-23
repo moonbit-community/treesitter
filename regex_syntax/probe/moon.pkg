@@ -2,7 +2,7 @@ import {
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/regex_syntax/ast",
   "moonbit-community/treesitter/regex_syntax/hir",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }

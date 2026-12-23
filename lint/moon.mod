@@ -16,5 +16,4 @@ import {
   "moonbit-community/treesitter@0.1.2",
   "moonbit-community/tree-sitter-ocaml@0.26.1",
   "moonbit-community/yaml@0.0.10",
-  "moonbitlang/async@0.22.9",
 }

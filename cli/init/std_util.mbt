@@ -12,7 +12,7 @@ priv suberror IoError {
 
 ///|
 /// `fs::read_to_string`.
-fn read_to_string(path : String) -> String raise IoError {
+async fn read_to_string(path : String) -> String raise IoError {
   @support.read_to_string(path) catch {
     e => raise IoError(@support.io_error_message(e))
   }
@@ -21,7 +21,7 @@ fn read_to_string(path : String) -> String raise IoError {
 ///|
 /// `fs::write`.
 async fn fs_write(path : String, contents : String) -> Unit raise IoError {
-  @fs.write_file(path, contents, create_mode=CreateOrTruncate, permission=0o666) catch {
+  @fs.write_text(path, contents, create_mode=CreateOrTruncate, permission=0o666) catch {
     e => raise IoError(@support.io_error_message(e))
   }
 }

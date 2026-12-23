@@ -24,11 +24,10 @@ pub let driver_env_var : String = "TREE_SITTER_MBT_DRIVER"
 ///|
 async fn write_file(path : String, content : String) -> Unit {
   // Leave unchanged files alone so that cached driver builds stay valid.
-  if @fs.exists(path) &&
-    (@fs.read_file(path).text() catch { _ => "" }) == content {
+  if @fs.exists(path) && (@fs.read_text(path) catch { _ => "" }) == content {
     return
   }
-  @fs.write_file(path, content, create_mode=CreateOrTruncate, permission=0o666)
+  @fs.write_text(path, content, create_mode=CreateOrTruncate, permission=0o666)
 }
 
 ///|
@@ -65,7 +64,7 @@ async fn find_checkout(path : String) -> String? {
   for ;; {
     let manifest = @support.path_join(directory, "moon.mod")
     if @fs.exists(manifest) &&
-      module_name(@fs.read_file(manifest).text()) ==
+      module_name(@fs.read_text(manifest)) ==
       Some("moonbit-community/treesitter") {
       return Some(directory)
     }
@@ -111,14 +110,14 @@ async fn prepare_workspace(dir : String, checkout : String?) -> Unit {
 ///|
 /// Run a `grammar.mbtx` program and return the grammar JSON it prints.
 pub async fn run_grammar_script(path : String, current_dir : String) -> String {
-  let source = @fs.read_file(path).text() catch {
+  let source = @fs.read_text(path) catch {
     e => raise IO(@support.io_error_with_path(e, Some(path)))
   }
   let (imports, body) = @mbtx.prepare(source) catch {
     e => raise Script("\{path}: \{script_error_message(e)}")
   }
   let temp = @fs.tmpdir(prefix="treesitter-mbtx-")
-  defer (@fs.rmdir(temp, recursive=true) catch { _ => () })
+  defer (@fs.remove(temp, recursive=true) catch { _ => () })
   @fs.mkdir(@support.path_join(temp, "script"))
   prepare_workspace(temp, module_checkout(current_dir))
   write_file(
@@ -130,14 +129,14 @@ pub async fn run_grammar_script(path : String, current_dir : String) -> String {
     "\{imports}\noptions(\"is-main\": true)\n",
   )
   write_file(@support.path_join(temp, "script/main.mbt"), body)
-  let (code, stdout, stderr) = @support.command_output(
+  let (status, stdout, stderr) = @support.command_output(
     "moon",
     ["run", "--target", "native", "."],
     cwd=@support.path_join(temp, "script"),
   )
-  if code != Some(0) {
+  if status != 0 {
     raise Script(
-      "`moon run` of \{path} \{exit_description(code)}\n\{@support.utf8_lossy(stderr)}",
+      "`moon run` of \{path} \{exit_description(status)}\n\{@support.utf8_lossy(stderr)}",
     )
   }
   @support.utf8_lossy(stdout)
@@ -171,13 +170,13 @@ pub async fn build_scanner_driver(
   prepare_workspace(dir, checkout)
   write_file(
     @support.path_join(script, "moon.mod"),
-    "name = \"treesitter/local_scanners\"\nimport { \"moonbit-community/treesitter@0.1.2\", \"moonbitlang/async@0.22.9\" }\n",
+    "name = \"treesitter/local_scanners\"\nimport { \"moonbit-community/treesitter@0.1.2\" }\n",
   )
   let driver_imports = StringBuilder()
   let cases = StringBuilder()
   for i, entry in scanners {
     let (name, path) = entry
-    let source = @fs.read_file(path).text() catch {
+    let source = @fs.read_text(path) catch {
       e => raise IO(@support.io_error_with_path(e, Some(path)))
     }
     let (imports, body) = @mbtx.prepare(source) catch {
@@ -199,13 +198,13 @@ pub async fn build_scanner_driver(
   }
   write_file(
     @support.path_join(script, "driver/moon.pkg"),
-    "import { \{driver_imports.to_string()}\"moonbit-community/treesitter/cli\", \"moonbit-community/treesitter/runtime\", \"moonbitlang/async\", \"moonbitlang/core/env\" }\noptions(\"is-main\": true)\nsupported_targets = \"+native\"\n",
+    "import { \{driver_imports.to_string()}\"moonbit-community/treesitter/cli\", \"moonbit-community/treesitter/runtime\", \"moonbitlang/core/async\", \"moonbitlang/core/env\" }\noptions(\"is-main\": true)\nsupported_targets = \"+native\"\n",
   )
   write_file(
     @support.path_join(script, "driver/main.mbt"),
     "fn scanners(name : String) -> @runtime.ExternalScannerFactory? {\n  match name {\n\{cases.to_string()}    _ => None\n  }\n}\n\nasync fn main {\n  @cli.cli_main(@env.args(), scanners~)\n}\n",
   )
-  let (code, _, stderr) = @support.command_output(
+  let (status, _, stderr) = @support.command_output(
     "moon",
     [
       "build",
@@ -218,9 +217,9 @@ pub async fn build_scanner_driver(
     ],
     cwd=script,
   )
-  if code != Some(0) {
+  if status != 0 {
     raise Script(
-      "Compiling the MoonBit scanners failed (\{exit_description(code)}):\n\{@support.utf8_lossy(stderr)}",
+      "Compiling the MoonBit scanners failed (\{exit_description(status)}):\n\{@support.utf8_lossy(stderr)}",
     )
   }
   let candidates = [
@@ -246,26 +245,28 @@ pub async fn run_with_scanners(
 ) -> Int32 {
   let driver = build_scanner_driver(scanners, current_dir)
   @support.flush()
-  // A blocking wait that tells a signal from an exit status (a driver ended
-  // by a signal gives the status a shell would, 128 + the signal).
-  let pid = @support.spawn(
-    driver,
-    args[1:].to_owned(),
-    extra_env=[(driver_env_var, "1")],
-    cwd=current_dir,
-  )
-  match @support.wait_exit_code(pid) {
-    Some(code) => code
-    None => 128 + @support.last_wait_signal()
+  let status = @process.run(
+      driver,
+      args[1:],
+      extra_env=Map([(driver_env_var, "1")]),
+      cwd=current_dir,
+    ).exit_code
+  // A driver ended by a signal gives the status a shell would, 128 + the
+  // signal.
+  if status < 0 {
+    128 - status
+  } else {
+    status
   }
 }
 
 ///|
 /// "exited with status N", or the signal that ended a process.
-fn exit_description(code : Int32?) -> String {
-  match code {
-    Some(code) => "exited with status \{code}"
-    None => "was ended by signal \{@support.last_wait_signal()}"
+fn exit_description(status : Int32) -> String {
+  if status < 0 {
+    "was ended by signal \{-status}"
+  } else {
+    "exited with status \{status}"
   }
 }
 

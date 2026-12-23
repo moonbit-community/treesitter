@@ -1,0 +1,38 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/config"
+
+import {
+  "moonbit-community/treesitter/cli/support",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn json_error_message(Error) -> String
+
+pub let warn_hook : @ref.Ref[(String) -> Unit]
+
+// Errors
+pub(all) suberror ConfigError {
+  ConfigRead(String, String)
+  HomeDir
+  IO(String)
+  Serialization(String)
+}
+pub impl Show for ConfigError
+
+// Types and methods
+pub struct Config {
+  location : String
+  config : @support.Value
+}
+pub fn Config::add(Self, @json.Json) -> Unit
+pub async fn Config::find_config_file() -> String?
+pub fn Config::get(Self) -> @support.Value
+pub fn Config::initial() -> Self raise ConfigError
+pub async fn Config::load(String?) -> Self
+pub async fn Config::save(Self) -> Unit
+
+// Type aliases
+
+// Traits

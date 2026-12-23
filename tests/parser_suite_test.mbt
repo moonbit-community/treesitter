@@ -10,7 +10,6 @@
 //   thread.
 // - `test_grammar_that_should_hang_and_not_segfault` is not ported: it
 //   detects a hang by running the parse on a thread with a timeout.
-// - Durations are measured with C's `clock()` (see `elapsed_micros`).
 
 ///|
 /// `#[retry(n)]`: run `f` until it succeeds, retrying at most `n` times.
@@ -586,9 +585,9 @@ async test "parsing_on_multiple_threads" {
   // Parse this source file so that each thread has a non-trivial amount of
   // work to do.
   guard upstream_dir() is Some(upstream) else { return }
-  let this_file_source = @fs.read_file(
+  let this_file_source = @fs.read_text(
     "\{upstream}/crates/cli/src/tests/parser_test.rs",
-  ).text()
+  )
   guard get_parsing_language("rust") is Some(language) else { return }
   let parser = @treesitter.Parser::new()
   parser.set_language(language)
@@ -657,12 +656,12 @@ async test "parsing_cancelled_by_another_thread" {
 
   // (Upstream sets the flag from a thread that sleeps for 100ms; here the
   // input callback sets it once 100ms have elapsed.)
-  let start_time = c_clock()
+  let start_time = clock()
 
   // Infinite input
   let tree = parser.parse_with_options(
     (offset, _) => {
-      if elapsed_micros(start_time) > 100000L {
+      if elapsed_micros(start_time) > 100000 {
         cancellation_flag = 1
       }
       if offset == 0 {
@@ -688,11 +687,11 @@ async test "parsing_with_a_timeout" {
     parser.set_language(language)
 
     // Parse an infinitely-long array, but pause after 1ms of processing.
-    let start_time = c_clock()
+    let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => if offset == 0 { b" ["[:] } else { b",0"[:] },
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 1000L {
+        if elapsed_micros(start_time) > 1000 {
           Break
         } else {
           Continue
@@ -700,14 +699,14 @@ async test "parsing_with_a_timeout" {
       }),
     )
     assert_true(tree is None)
-    assert_true(elapsed_micros(start_time) < 2000L)
+    assert_true(elapsed_micros(start_time) < 2000)
 
     // Continue parsing, but pause after 1 ms of processing.
-    let start_time = c_clock()
+    let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => if offset == 0 { b" ["[:] } else { b",0"[:] },
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 5000L {
+        if elapsed_micros(start_time) > 5000 {
           Break
         } else {
           Continue
@@ -715,8 +714,8 @@ async test "parsing_with_a_timeout" {
       }),
     )
     assert_true(tree is None)
-    assert_true(elapsed_micros(start_time) > 100L)
-    assert_true(elapsed_micros(start_time) < 10000L)
+    assert_true(elapsed_micros(start_time) > 100)
+    assert_true(elapsed_micros(start_time) < 10000)
 
     // Finish parsing
     let tree = parser
@@ -740,14 +739,14 @@ async test "parsing_with_a_timeout_and_a_reset" {
   retry(10, () => {
     let parser = @treesitter.Parser::new()
     parser.set_language(language)
-    let start_time = c_clock()
+    let start_time = clock()
     let code = utf8(
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
     )
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 5L {
+        if elapsed_micros(start_time) > 5 {
           Break
         } else {
           Continue
@@ -765,11 +764,11 @@ async test "parsing_with_a_timeout_and_a_reset" {
       tree.root_node().named_child(0).unwrap().named_child(0).unwrap().kind(),
       "string",
     )
-    let start_time = c_clock()
+    let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 5L {
+        if elapsed_micros(start_time) > 5 {
           Break
         } else {
           Continue
@@ -801,11 +800,11 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
     let code = utf8(
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
     )
-    let start_time = c_clock()
+    let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 5L {
+        if elapsed_micros(start_time) > 5 {
           Break
         } else {
           Continue
@@ -836,11 +835,11 @@ async test "parsing_with_timeout_and_no_completion" {
     let code = utf8(
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
     )
-    let start_time = c_clock()
+    let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
-        if elapsed_micros(start_time) > 5L {
+        if elapsed_micros(start_time) > 5 {
           Break
         } else {
           Continue

@@ -1,0 +1,82 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/cli/init"
+
+import {
+  "moonbit-community/treesitter/loader",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub async fn generate_grammar_files(String, String, Bool, JsonConfigOpts?) -> Unit
+
+pub async fn get_root_path(String) -> String
+
+pub async fn run_init(String, Bool) -> Unit
+
+pub let tree_sitter_json_schema : String
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror InitError {
+  InitError(Array[String])
+}
+pub impl Show for InitError
+
+#derive(@debug.Debug)
+pub(all) suberror VersionError {
+  Json(String)
+  Io(String)
+  Update(Array[UpdateError])
+}
+pub impl Show for VersionError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BumpLevel {
+  Patch
+  Minor
+  Major
+}
+pub fn BumpLevel::default() -> Self
+
+#derive(@debug.Debug)
+pub(all) struct JsonConfigOpts {
+  mut name : String
+  mut camelcase : String
+  mut title : String
+  mut description : String
+  mut repository : String?
+  mut funding : String?
+  mut scope : String
+  mut file_types : Array[String]
+  mut version : @loader.SemverVersion
+  mut license : String
+  mut author : String
+  mut email : String?
+  mut url : String?
+  mut namespace : String?
+  mut bindings : @loader.Bindings
+}
+pub fn JsonConfigOpts::default() -> Self
+pub fn JsonConfigOpts::to_json(Self) -> @json.Json
+pub fn JsonConfigOpts::to_tree_sitter_json(Self) -> @loader.TreeSitterJSON
+
+#derive(@debug.Debug)
+pub(all) enum UpdateError {
+  Io(String, String)
+  Command(String, String)
+}
+pub impl Show for UpdateError
+
+pub struct Version {
+  mut version : @loader.SemverVersion?
+  current_dir : String
+  bump : BumpLevel?
+}
+pub fn Version::new(@loader.SemverVersion?, String, BumpLevel?) -> Self
+pub async fn Version::run(Self) -> Unit
+
+// Type aliases
+
+// Traits

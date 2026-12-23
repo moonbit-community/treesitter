@@ -1,0 +1,340 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/cli"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/cli/support",
+  "moonbit-community/treesitter/cli_test",
+  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/highlight",
+  "moonbit-community/treesitter/loader",
+  "moonbit-community/treesitter/regex",
+  "moonbit-community/treesitter/runtime",
+  "moonbit-community/treesitter/tags",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub let alloc_header : String
+
+pub fn anyhow(String) -> CliError
+
+pub let array_header : String
+
+pub async fn check_queries_at_path(@treesitter.Language, String) -> Unit
+
+pub async fn cli_main(Array[String], scanners? : (String) -> (() -> @runtime.ExternalScanner)?) -> Unit
+
+pub fn compare_bytes(String, String) -> Int32
+
+pub let dsl_js : String
+
+pub fn error_message(Error) -> String
+
+pub fn format_duration_debug(Int64) -> String
+
+pub fn format_fixed(Double, Int32) -> String
+
+pub fn format_fixed2(Double) -> String
+
+pub async fn generate_parser_in_directory(String, String?, String?, UInt64, String?, String?, Bool, @generate.OptLevel, Array[@generate.Diagnostic]) -> Unit
+
+pub async fn generate_tags(String, String, @tags.TagsConfiguration, Bool, TagsOptions) -> Unit
+
+pub async fn get_input(String?, Array[String]?, UInt32?) -> CliInput
+
+pub fn get_test_info(@cli_test.TestEntry, UInt32, @ref.Ref[UInt32]) -> (String, Bytes, Array[String])?
+
+pub async fn get_tmp_source_file(Bytes) -> String
+
+pub async fn highlight(@loader.Loader, String, String, @highlight.HighlightConfiguration, Bool, HighlightOptions) -> Unit
+
+pub let html_body_header : String
+
+pub let html_footer : String
+
+pub let html_head_header : String
+
+pub let html_line_number_style : String
+
+pub async fn lang_not_found_for_path(String, @loader.LoaderConfig) -> String
+
+pub async fn load_grammar_file(String, String?, String) -> String
+
+pub async fn load_injected_languages(@loader.Loader, @highlight.HighlightConfiguration, Bytes, UInt32?) -> Unit
+
+pub async fn log_graphs(@treesitter.Parser, String, Bool) -> @support.LogSession
+
+pub fn offset_for_position(Array[Byte], @treesitter.Point) -> Int32 raise CliError
+
+pub fn pad_left(String, Int32) -> String
+
+pub fn pad_right(String, Int32) -> String
+
+pub async fn parse_file_at_path(@treesitter.Parser, @treesitter.Language, String, String, Int32, ParseFileOptions) -> Unit
+
+pub let parser_header : String
+
+pub async fn print_tree_graph(@treesitter.Tree, String, Bool) -> Unit
+
+pub async fn query_file_at_path(@treesitter.Language, String, String, String, QueryFileOptions, TestSummary?) -> Unit
+
+pub fn render_cst(Bytes, @treesitter.Tree, @treesitter.TreeCursor, ParseFileOptions, @support.BufWriter) -> Unit raise
+
+pub async fn run(Array[String], scanners? : (String) -> (() -> @runtime.ExternalScanner)?, current_dir? : String, invalid_utf8? : Array[Bool]) -> Int32
+
+pub async fn run_tests_at_path(@treesitter.Parser, TestOptions, TestSummary) -> Unit
+
+pub fn rust_lines(String) -> Array[String]
+
+pub async fn test_highlights(@loader.Loader, @loader.LoaderConfig, @highlight.Highlighter, String, TestSummary) -> Unit
+
+pub async fn test_tags(@loader.Loader, @loader.LoaderConfig, @tags.TagsContext, String, TestSummary) -> Unit
+
+pub fn theme_config_from_json(@support.Value) -> Theme raise @support.SerdeJsonError
+
+pub async fn walk_files(String) -> Array[String]
+
+pub fn with_context(Error, String) -> CliError
+
+// Errors
+pub(all) suberror CliError {
+  CliError(Array[String])
+}
+pub fn CliError::debug(Self) -> String
+pub impl Show for CliError
+
+pub(all) suberror GenerateError {
+  GenerateError(json~ : @json.Json, message~ : String)
+}
+pub impl Show for GenerateError
+
+// Types and methods
+pub(all) enum CliInput {
+  Paths(Array[String])
+  Test(name~ : String, contents~ : Bytes, languages~ : Array[String])
+  Stdin(Bytes)
+}
+
+pub struct HighlightOptions {
+  theme : Theme
+  check : Bool
+  captures_path : String?
+  html : (HtmlOutput, HtmlStyling)?
+  quiet : Bool
+  print_time : Bool
+  encoding : InputEncoding?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HlStyle {
+  ansi : @support.Style
+  css : String?
+}
+pub fn HlStyle::default() -> Self
+
+#derive(Eq)
+pub(all) enum HtmlOutput {
+  Document
+  NumberedDocument
+  Fragment
+}
+
+#derive(Eq)
+pub(all) enum HtmlStyling {
+  Classes
+  Inline
+  Minimal
+}
+
+#derive(Eq)
+pub(all) enum InputEncoding {
+  Utf8
+  Utf16LE
+  Utf16BE
+}
+
+#derive(Eq)
+pub(all) enum ParseDebugType {
+  Quiet
+  Normal
+  Pretty
+}
+
+pub struct ParseFileOptions {
+  edits : Array[String]
+  output : ParseOutput
+  stats : ParseStats
+  print_time : Bool
+  timeout : UInt64
+  debug : ParseDebugType
+  debug_graph : Bool
+  encoding : InputEncoding?
+  open_log : Bool
+  no_ranges : Bool
+  parse_theme : ParseTheme
+}
+
+#derive(Eq)
+pub(all) enum ParseOutput {
+  Normal
+  Quiet
+  Xml
+  Cst
+  Dot
+}
+
+pub struct ParseStats {
+  parse_summaries : Array[ParseSummary]
+  cumulative_stats : Stats
+  mut source_count : Int32
+}
+pub fn ParseStats::default() -> Self
+pub fn ParseStats::to_json(Self) -> @json.Json
+
+pub struct ParseSummary {
+  file : String
+  successful : Bool
+  start : @treesitter.Point?
+  end : @treesitter.Point?
+  duration : Int64?
+  bytes : Int32?
+}
+
+pub(all) struct ParseTheme {
+  node_kind : @support.Color?
+  node_text : @support.Color?
+  field : @support.Color?
+  row_color : @support.Color?
+  row_color_named : @support.Color?
+  extra : @support.Color?
+  error : @support.Color?
+  missing : @support.Color?
+  line_feed : @support.Color?
+  backtick : @support.Color?
+  literal : @support.Color?
+}
+pub fn ParseTheme::default() -> Self
+pub fn ParseTheme::empty() -> Self
+pub fn ParseTheme::from_config(@support.Value) -> Self raise CliError
+
+pub struct QueryFileOptions {
+  ordered_captures : Bool
+  byte_range : (Int32, Int32)?
+  point_range : (@treesitter.Point, @treesitter.Point)?
+  containing_byte_range : (Int32, Int32)?
+  containing_point_range : (@treesitter.Point, @treesitter.Point)?
+  quiet : Bool
+  print_time : Bool
+  stdin : Bool
+}
+pub fn QueryFileOptions::default() -> Self
+
+pub struct Stats {
+  mut successful_parses : UInt64
+  mut total_parses : UInt64
+  mut total_bytes : UInt64
+  mut total_duration : Int64
+}
+pub fn Stats::default() -> Self
+pub impl Show for Stats
+
+pub struct TagsOptions {
+  scope : String?
+  quiet : Bool
+  print_time : Bool
+}
+
+pub(all) struct TestFailure {
+  name : String
+  actual : String
+  expected : String
+  is_cst : Bool
+}
+
+pub(all) enum TestInfo {
+  Group(children~ : Array[TestResult])
+  ParseTest(outcome~ : TestOutcome, parse_rate~ : (Double, Double)?, test_num~ : Int32)
+  AssertionTest(outcome~ : TestOutcome, test_num~ : Int32)
+}
+
+pub struct TestOptions {
+  path : String
+  debug : Bool
+  debug_graph : Bool
+  include : @regex.Regex?
+  exclude : @regex.Regex?
+  file_name : String?
+  update : Bool
+  open_log : Bool
+  languages : Array[(String, @treesitter.Language)]
+  show_fields : Bool
+  overview_only : Bool
+}
+
+pub(all) enum TestOutcome {
+  Passed
+  Failed
+  Updated
+  Skipped
+  Platform
+  AssertionPassed(assertion_count~ : Int32)
+  AssertionFailed(error~ : String)
+}
+
+pub(all) struct TestResult {
+  name : String
+  info : TestInfo
+}
+
+pub struct TestResultHierarchy {
+  root_group : Array[TestResult]
+  traversal_idxs : Array[Int32]
+}
+pub fn TestResultHierarchy::add_case(Self, TestResult) -> Unit
+pub fn TestResultHierarchy::add_group(Self, String) -> Unit
+pub fn TestResultHierarchy::iter(Self) -> Array[(Int32, TestResult)]
+pub fn TestResultHierarchy::new() -> Self
+pub fn TestResultHierarchy::pop_traversal(Self) -> Unit
+
+#derive(Eq)
+pub(all) enum TestStats {
+  All
+  OutliersAndTotal
+  TotalOnly
+}
+
+pub struct TestSummary {
+  parse_results : TestResultHierarchy
+  parse_failures : Array[TestFailure]
+  parse_stats : Stats
+  mut has_parse_errors : Bool
+  parse_stat_display : TestStats
+  highlight_results : TestResultHierarchy
+  tag_results : TestResultHierarchy
+  query_results : TestResultHierarchy
+  mut test_num : Int32
+  mut use_markers : Bool
+  overview_only : Bool
+  update : Bool
+  json : Bool
+}
+pub fn TestSummary::new(TestStats, Bool, Bool, Bool) -> Self
+pub fn TestSummary::to_json(Self) -> @json.Json
+pub impl Show for TestSummary
+
+pub struct Theme {
+  styles : Array[HlStyle]
+  highlight_names : Array[String]
+}
+pub fn Theme::default() -> Self
+pub fn Theme::default_style(Self) -> HlStyle
+pub fn Theme::deserialize(@support.Deserializer) -> Self
+pub fn Theme::to_json(Self) -> @json.Json
+
+// Type aliases
+pub using @support {type LogSession}
+
+// Traits

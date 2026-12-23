@@ -41,7 +41,6 @@ import grammars as G  # noqa: E402
 TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter/tools/grammar_modules/grammar_modules.exe'
 CORE = 'moonbit-community/treesitter'
 CORE_VERSION = '0.1.0'
-ASYNC_VERSION = '0.22.9'
 REPOSITORY = 'https://github.com/moonbit-community/treesitter'
 
 # Grammars without a usable corpus entry: a small sample for the smoke test.
@@ -291,7 +290,6 @@ def moon_mod(entry, version, description, keywords):
             f'\n'
             f'import {{\n'
             f'  "{CORE}@{entry.get("core", CORE_VERSION)}",\n'
-            f'  "moonbitlang/async@{ASYNC_VERSION}",\n'
             f'}}\n')
 
 
@@ -314,11 +312,11 @@ def tests_moon_pkg(entry):
             f'  "moonbit-community/tree-sitter-{entry["name"]}" @{alias},\n'
             f'  "{CORE}",\n'
             f'  "{CORE}/cli_test",\n'
-            '  "moonbitlang/async",\n'
-            '  "moonbitlang/async/fs",\n'
+            '  "moonbitlang/core/async",\n'
+            '  "moonbitlang/core/async/fs",\n'
             '} for "test"\n'
             '\n'
-            'supported_targets = "+native"\n')
+            'supported_targets = "+native+wasm"\n')
 
 
 def corpus_test_file(entry, languages):

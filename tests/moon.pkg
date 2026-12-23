@@ -4,8 +4,9 @@ import {
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/scanners",
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/bench",
   "moonbitlang/core/json",
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/utf8",
@@ -14,6 +15,6 @@ import {
   "moonbitlang/core/string",
 } for "test"
 
-supported_targets = "+native"
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"

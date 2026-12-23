@@ -1,16 +1,25 @@
 import {
   "moonbit-community/treesitter",
-  "moonbitlang/async",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/pipe",
-  "moonbitlang/async/os_error",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/os_error",
+  "moonbitlang/core/async/types",
+  "moonbitlang/core/bench",
   "moonbitlang/core/buffer",
   "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
 }
 
-supported_targets = "+native"
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+} for "test"
+
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"
 

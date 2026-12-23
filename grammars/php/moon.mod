@@ -14,5 +14,4 @@ description = "PHP grammar for tree-sitter (tree-sitter/tree-sitter-php v0.24.2)
 
 import {
   "moonbit-community/treesitter@0.1.0",
-  "moonbitlang/async@0.22.9",
 }

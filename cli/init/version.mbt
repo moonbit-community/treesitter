@@ -365,14 +365,14 @@ async fn Version::update_cargo_lock(
   if path_exists(@support.path_join(self.current_dir, "Cargo.lock")) {
     // `Command::output()`: stdin is null, and a process ended by a signal
     // did not succeed.
-    let (code, _, stderr) = @support.command_output(
+    let (status, _, stderr) = @support.command_output(
       "cargo",
       ["generate-lockfile", "--offline"],
       cwd=self.current_dir,
     ) catch {
       _ => return Ok(()) // cargo is not `executable`, ignore
     }
-    if code != Some(0) {
+    if status != 0 {
       let stderr = @support.utf8_lossy(stderr)
       return Err(Command("cargo generate-lockfile", stderr))
     }
@@ -407,14 +407,14 @@ async fn Version::update_package_lock_json(
   if path_exists(@support.path_join(self.current_dir, "package-lock.json")) {
     // `Command::output()`: stdin is null, and a process ended by a signal
     // did not succeed.
-    let (code, _, stderr) = @support.command_output(
+    let (status, _, stderr) = @support.command_output(
       "npm",
       ["install", "--package-lock-only"],
       cwd=self.current_dir,
     ) catch {
       _ => return Ok(()) // npm is not `executable`, ignore
     }
-    if code != Some(0) {
+    if status != 0 {
       let stderr = @support.utf8_lossy(stderr)
       return Err(Command("npm install", stderr))
     }

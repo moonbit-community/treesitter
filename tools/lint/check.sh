@@ -91,6 +91,23 @@ contains err '`pattern-regex` is not supported'
 expect 0 scan -c rules.yaml --max-target-bytes 5 src
 contains err 'larger than 5 bytes'
 
+# A bad command line.
+expect 2
+contains err 'Usage: treesitter-lint <command>'
+expect 2 unknown
+expect 2 scan --unknown
+expect 2 scan -c
+expect 2 scan -c rules.yaml -l ocaml -e x src
+expect 2 scan -e x src
+expect 2 scan -l ocaml src
+expect 2 scan -c rules.yaml --dryrun src
+expect 2 scan -c rules.yaml -o a -o b src
+expect 2 scan -c rules.yaml --max-steps x src
+expect 0 --help
+contains out 'Check rules against annotated files'
+expect 0 scan --help
+contains out '--config <config>'
+
 # What to check. The files of a project: a repository with ignore files.
 mkdir -p repo/.git repo/src/gen repo/src/ppx repo/vendor repo/bench repo/lib/test
 for f in src/a src/b_test src/gen/a src/ppx/a vendor/a bench/a lib/a lib/test/a; do

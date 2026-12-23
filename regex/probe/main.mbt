@@ -24,7 +24,7 @@ fn find_results(regex : @regex.Regex, haystack : Bytes) -> String {
 /// tools/oracle/regex_harness.
 async fn main {
   let args = @env.args()
-  let text = @fs.read_file(args[1]).text()
+  let text = @fs.read_text(args[1])
   let mode = if args.length() > 2 { args[2] } else { "is_match" }
   guard mode is ("is_match" | "find" | "find-utf8") else {
     abort("unknown mode \{mode}")

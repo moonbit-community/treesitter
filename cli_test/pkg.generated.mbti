@@ -1,0 +1,171 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/cli_test"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/cli/support",
+  "moonbit-community/treesitter/regex",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub fn check_changed_ranges(@treesitter.Tree, @treesitter.Tree, BytesView) -> Result[Unit, String]
+
+pub fn check_consistent_sizes(@treesitter.Tree, BytesView) -> Unit raise
+
+pub fn debug_range(@treesitter.Range) -> String
+
+pub let default_edit_count : UInt64
+
+pub let default_iteration_count : UInt64
+
+pub fn edit_count() -> UInt64
+
+pub async fn end_log_session(@support.LogSession?) -> Unit
+
+pub fn example_exclude() -> @regex.Regex?
+
+pub fn example_include() -> @regex.Regex?
+
+pub fn flatten_tests(TestEntry, @regex.Regex?, @regex.Regex?) -> Array[FlattenedTest]
+
+pub async fn fuzz_language_corpus(@treesitter.Language, String, UInt64, String, FuzzOptions) -> Unit
+
+pub async fn get_parser(@ref.Ref[@support.LogSession?], String) -> @treesitter.Parser
+
+pub fn get_random_edit(Rand, ArrayView[Byte]) -> Edit
+
+pub fn invert_edit(ArrayView[Byte], Edit) -> Edit
+
+pub fn iteration_count() -> UInt64
+
+pub fn language_filter() -> String?
+
+pub fn log_enabled() -> Bool
+
+pub fn log_graph_enabled() -> Bool
+
+pub fn new_seed() -> UInt64
+
+pub fn pad_right(String, Int32) -> String
+
+pub async fn parse_tests(String) -> TestEntry
+
+pub fn parse_usize(String) -> UInt64?
+
+pub fn perform_edit(@treesitter.Tree, Array[Byte], Edit) -> @treesitter.InputEdit raise ParseError
+
+pub fn position_for_offset(ArrayView[Byte], Int32) -> @treesitter.Point raise ParseError
+
+pub fn render_cst(Bytes, @treesitter.Tree, @treesitter.TreeCursor, StringBuilder) -> Unit
+
+pub fn render_test_output(Bytes, @treesitter.Tree, Bool, Bool) -> String
+
+pub fn set_included_ranges(@treesitter.Parser, BytesView, (String, String)?) -> Unit raise
+
+pub fn start_seed() -> UInt64
+
+pub fn strip_points(String) -> String
+
+pub fn strip_sexp_fields(String) -> String
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror ParseError {
+  ParseError(String)
+}
+pub impl Show for ParseError
+
+// Types and methods
+pub struct DiffKey {
+}
+pub fn DiffKey::print() -> Unit
+pub impl Show for DiffKey
+
+#derive(@debug.Debug)
+pub(all) struct Edit {
+  position : Int32
+  deleted_length : Int32
+  inserted_text : Array[Byte]
+}
+
+pub(all) struct FlattenedTest {
+  name : String
+  input : Bytes
+  output : String
+  languages : Array[String]
+  expectation : TestExpectation
+  has_fields : Bool
+  cst : Bool
+  mut template_delimiters : (String, String)?
+}
+pub async fn FlattenedTest::check_initial_parse(Self, @treesitter.Language, String, Bool) -> Bool
+
+pub(all) struct FuzzOptions {
+  mut skipped : Array[String]?
+  mut subdir : String?
+  edits : UInt64
+  iterations : UInt64
+  include : @regex.Regex?
+  exclude : @regex.Regex?
+  log_graphs : Bool
+  log : Bool
+}
+
+pub struct Rand(StdRng)
+pub fn Rand::new(UInt64) -> Self
+pub fn Rand::unsigned(Self, UInt64) -> UInt64
+pub fn Rand::words(Self, UInt64) -> Array[Byte]
+
+pub struct ScopeSequence(Array[Array[String]])
+pub fn ScopeSequence::check_changes(Self, Self, BytesView, Array[@treesitter.Range]) -> Result[Unit, String]
+pub fn ScopeSequence::new(@treesitter.Tree) -> Self
+
+type StdRng
+pub fn StdRng::next_u32(Self) -> UInt32
+pub fn StdRng::next_u64(Self) -> UInt64
+pub fn StdRng::random_bool(Self, Double) -> Bool
+pub fn StdRng::random_range_inclusive_i32(Self, Int32, Int32) -> Int32
+pub fn StdRng::random_range_inclusive_usize(Self, UInt64, UInt64) -> UInt64
+pub fn StdRng::random_range_usize(Self, Int32, Int32) -> Int32
+pub fn StdRng::sample_alphanumeric(Self) -> Byte
+pub fn StdRng::seed_from_u64(UInt64) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TestAttributes {
+  platform : Bool
+  fail_fast : Bool
+  expectation : TestExpectation
+  cst : Bool
+  languages : Array[String]
+}
+pub fn TestAttributes::default() -> Self
+
+pub struct TestDiff {
+  actual : String
+  expected : String
+  use_markers : Bool
+}
+pub fn TestDiff::new(String, String) -> Self
+pub fn TestDiff::with_markers(Self, Bool) -> Self
+pub impl Show for TestDiff
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestEntry {
+  Group(name~ : String, children~ : Array[TestEntry], file_path~ : String?)
+  Example(name~ : String, input~ : Bytes, output~ : String, header_delim_len~ : Int32, divider_delim_len~ : Int32, has_fields~ : Bool, attributes_str~ : String, attributes~ : TestAttributes, file_name~ : String?)
+}
+pub fn TestEntry::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestExpectation {
+  Pass
+  Error
+  Skip
+}
+
+// Type aliases
+pub using @support {type LogSession}
+
+// Traits

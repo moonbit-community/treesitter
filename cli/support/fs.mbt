@@ -1,18 +1,8 @@
-// `std::fs::read` and `std::fs::read_to_string`: blocking sequential reads
-// until end of file. Unlike `@fs.read_file`, they also read the special
-// files that `std::fs::read` accepts (`/dev/null`, FIFOs and other character
-// devices), whose descriptors the event loop cannot poll.
-
-///|
-#borrow(path)
-extern "C" fn ts_cli_read_file(path : Bytes) -> Bytes = "ts_cli_read_file"
-
-///|
-extern "C" fn ts_cli_read_error() -> Int32 = "ts_cli_read_error"
+// `std::fs::read`, `std::fs::read_to_string` and `std::env::current_dir`.
 
 ///|
 /// `std::fs::read`.
-pub fn read_file(path : String) -> Bytes raise {
+pub async fn read_file(path : String) -> Bytes {
   // `CString::new` of the path in `File::open`.
   if path.contains_char('\u{0}') {
     raise Custom(
@@ -20,17 +10,20 @@ pub fn read_file(path : String) -> Bytes raise {
       error="file name contained an unexpected NUL byte",
     )
   }
-  let contents = ts_cli_read_file(c_string(path))
-  let errno = ts_cli_read_error()
-  if errno != 0 {
-    raise @os_error.OSError(errno, context="read")
+  try {
+    if @fs.kind(path) is Regular {
+      @fs.read_binary(path)
+    } else {
+      read_special(path)
+    }
+  } catch {
+    e => raise io_error_cause(e)
   }
-  contents
 }
 
 ///|
 /// `std::fs::read_to_string`.
-pub fn read_to_string(path : String) -> String raise {
+pub async fn read_to_string(path : String) -> String {
   let contents = read_file(path)
   match from_utf8(contents) {
     Some(s) => s
@@ -49,17 +42,15 @@ fn c_string(s : String) -> Bytes {
 }
 
 ///|
-extern "C" fn ts_cli_getcwd() -> Bytes = "ts_cli_getcwd"
-
-///|
 /// `std::env::current_dir()` (fails when the current directory was removed,
 /// for example).
 pub fn current_dir() -> String raise {
-  let dir = ts_cli_getcwd()
-  if dir.length() == 0 {
-    raise @os_error.OSError(ts_cli_read_error(), context="getcwd")
+  if @env.current_dir() is Some(dir) {
+    return dir
   }
-  utf8_lossy(dir)
+  // On native this is the error of `getcwd`; `moonrun` does not tell it.
+  @os_error.check_errno("getcwd")
+  raise @os_error.from_errno(2, context="getcwd")
 }
 
 ///|

@@ -1,8 +1,8 @@
 import {
   "moonbit-community/treesitter/generate",
   "moonbitlang/core/env",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
 }
 
 pkgtype(kind: "executable")

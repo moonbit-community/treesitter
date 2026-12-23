@@ -154,10 +154,10 @@ fn pattern_rule(pattern : String, name : String) -> Result[@lint.Rule, String] {
 
 ///|
 fn number_argument(
-  matches : @clap.ArgMatches,
+  matches : @argparse.Matches,
   name : String,
 ) -> Result[Int32, String] {
-  let text = matches.get_one(name).unwrap_or("")
+  let text = value(matches, name).unwrap_or("")
   let mut value = 0L
   for c in text {
     if !(c is ('0'..<='9')) || value > 1_000_000_000L {
@@ -172,8 +172,8 @@ fn number_argument(
 }
 
 ///|
-async fn scan(matches : @clap.ArgMatches) -> Int32 {
-  guard matches.get_one("output") is Some(path) else {
+async fn scan(matches : @argparse.Matches) -> Int32 {
+  guard value(matches, "output") is Some(path) else {
     return scan_files(matches)
   }
   printer.to_file = true
@@ -191,9 +191,9 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
 }
 
 ///|
-async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
+async fn scan_files(matches : @argparse.Matches) -> Int32 {
   let state = {
-    json: matches.get_flag("json"),
+    json: has_flag(matches, "json"),
     findings: [],
     problems: [],
     scanned: [],
@@ -229,19 +229,19 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     Ok(n) => n
     Err(message) => return usage(message)
   }
-  let rules = match (matches.get_one("pattern"), matches.get_many("config")) {
+  let rules = match (value(matches, "pattern"), values(matches, "config")) {
     (Some(pattern), _) =>
-      match pattern_rule(pattern, matches.get_one("lang").unwrap_or("")) {
+      match pattern_rule(pattern, value(matches, "lang").unwrap_or("")) {
         Ok(rule) => [rule]
         Err(message) => return usage(message)
       }
-    (None, Some(configs)) =>
+    (None, [_, ..] as configs) =>
       load_rules(
         configs,
         problem => state.problem(problem),
         state.skipped_rules,
       )
-    (None, None) => return usage("one of --config and --pattern is required")
+    (None, []) => return usage("one of --config and --pattern is required")
   }
   if rules.is_empty() && !state.has_errors() {
     state.problem({
@@ -258,7 +258,7 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     })
   }
   let exclude = []
-  for pattern in matches.get_many("exclude").unwrap_or([]) {
+  for pattern in values(matches, "exclude") {
     match @lint.PathGlob::new(pattern) {
       Ok(glob) => exclude.push(glob)
       Err(message) => return usage(message)
@@ -266,13 +266,13 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
   }
   let files = Map([])
   let filter = {
-    git_ignore: !matches.get_flag("no-git-ignore"),
+    git_ignore: !has_flag(matches, "no-git-ignore"),
     exclude,
     roots: Map([]),
     ignored: 0,
   }
   if !rules.is_empty() {
-    for path in matches.get_many("paths").unwrap_or(["."]) {
+    for path in values(matches, "paths") {
       find_files(
         path,
         name => language_of(name) is Some(_),
@@ -285,9 +285,9 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
   let options = {
     max_bytes,
     max_steps,
-    show_ignored: matches.get_flag("disable-nosem"),
-    fix: matches.get_flag("autofix"),
-    dry_run: matches.get_flag("dryrun"),
+    show_ignored: has_flag(matches, "disable-nosem"),
+    fix: has_flag(matches, "autofix"),
+    dry_run: has_flag(matches, "dryrun"),
   }
   for path, relatives in files {
     let rules = rules.filter(rule => {
@@ -305,7 +305,7 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     state.summary(rules.length(), filter.ignored, options)
   }
   let incomplete = state.has_errors() ||
-    (matches.get_flag("strict") && !state.problems.is_empty())
+    (has_flag(matches, "strict") && !state.problems.is_empty())
   if incomplete {
     exit_error
   } else if state.count > 0 {
@@ -413,7 +413,7 @@ async fn Scan::file(
     let (fixed, count) = @lint.apply_fixes(tree.source, findings)
     if count > 0 {
       if !options.dry_run {
-        @fs.write_file(path, fixed) catch {
+        @fs.write_binary(path, fixed) catch {
           e => {
             self.problem(file_problem(path, error_message(e)))
             return

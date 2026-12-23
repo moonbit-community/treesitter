@@ -78,7 +78,7 @@ async fn emit(args : ArrayView[String]) -> Unit {
       "usage: emit <grammar.json> <out.mbt> <identifier> <version> <node-types.json> <label>",
     )
   }
-  let grammar_json = @fs.read_file(grammar_path).text()
+  let grammar_json = @fs.read_text(grammar_path)
   let generated = @generate.generate_from_grammar_json(
     grammar_json,
     semantic_version?=parse_version(version),
@@ -88,12 +88,12 @@ async fn emit(args : ArrayView[String]) -> Unit {
   guard @language.Language::from_compact_base64(text) == generated.language else {
     fail("compact round trip failed for \{grammar_path}")
   }
-  @fs.write_file(
+  @fs.write_text(
     out_path,
     render_tables(identifier, text, label),
     create_mode=CreateOrTruncate,
   )
-  @fs.write_file(
+  @fs.write_text(
     node_types_path,
     generated.node_types_json,
     create_mode=CreateOrTruncate,
@@ -112,9 +112,9 @@ async fn dump(args : ArrayView[String]) -> Unit {
   guard args is [source_path, out_path] else {
     fail("usage: dump <file.mbt> <out.json>")
   }
-  let source = @fs.read_file(source_path).text()
+  let source = @fs.read_text(source_path)
   let language = @language.Language::from_compact_base64(extract_tables(source))
-  @fs.write_file(
+  @fs.write_text(
     out_path,
     ToJson::to_json(language).stringify(),
     create_mode=CreateOrTruncate,
@@ -127,8 +127,7 @@ async fn bench(paths : ArrayView[String]) -> Unit {
     "language\tjson_bytes\tcompact_bytes\tbase64_chars\tjson_decode_ms\tcompact_decode_ms\tencode_ms",
   )
   for path in paths {
-    let raw = @fs.read_file(path)
-    let json_text = raw.text()
+    let json_text = @fs.read_text(path)
     let t0 = @env.now()
     let language : @language.Language = @json.from_json(@json.parse(json_text))
     let t1 = @env.now()
@@ -145,7 +144,7 @@ async fn bench(paths : ArrayView[String]) -> Unit {
     let t4 = @env.now()
     let name = path.rev_after("/").unwrap_or(path.clamped_view())
     println(
-      "\{name}\t\{raw.binary().length()}\t\{compact.length()}\t\{base64.length()}\t\{t1 - t0}\t\{(t4 - t3) / runs.to_uint64()}\t\{t2 - t1}",
+      "\{name}\t\{@utf8.encode(json_text).length()}\t\{compact.length()}\t\{base64.length()}\t\{t1 - t0}\t\{(t4 - t3) / runs.to_uint64()}\t\{t2 - t1}",
     )
   }
 }

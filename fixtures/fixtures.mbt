@@ -1,5 +1,5 @@
-// Test helpers shared by the native-only test packages of highlight,
-// tags and query_testing: upstream's
+// Test helpers shared by the test packages of highlight, tags and
+// query_testing (native and wasm): upstream's
 // crates/cli/src/tests/helpers/fixtures.rs (`get_language`,
 // `get_language_queries_path`, `get_highlight_config`, `get_tags_config`).
 //
@@ -44,7 +44,7 @@ pub let ported_scanners : Array[String] = [
 async fn read_first(paths : Array[String]) -> String? {
   for path in paths {
     if @fs.exists(path) {
-      return Some(@fs.read_file(path).text())
+      return Some(@fs.read_text(path))
     }
   }
   None
@@ -138,7 +138,7 @@ pub async fn read_query(name : String, file : String) -> String? {
   guard get_language_queries_path(name) is Some(dir) else { return None }
   let path = "\{dir}/\{file}"
   if @fs.exists(path) {
-    Some(@fs.read_file(path).text())
+    Some(@fs.read_text(path))
   } else {
     None
   }

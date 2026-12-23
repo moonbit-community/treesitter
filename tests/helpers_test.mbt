@@ -19,7 +19,7 @@ let missing_languages : Map[String, Bool] = Map([])
 async fn read_first(paths : Array[String]) -> String? {
   for path in paths {
     if @fs.exists(path) {
-      return Some(@fs.read_file(path).text())
+      return Some(@fs.read_text(path))
     }
   }
   None

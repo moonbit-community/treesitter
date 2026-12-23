@@ -13,7 +13,7 @@ let html_header : String = "\n<!DOCTYPE html>\n\n<style>\nsvg { width: 100%; }\n
 pub struct LogSession {
   path : String
   priv mut dot_process : Int32?
-  priv mut dot_process_stdin : @pipe.PipeWrite?
+  priv mut dot_process_stdin : Int32?
   open_log : Bool
 }
 
@@ -59,40 +59,26 @@ async fn LogSession::new(path : String, open_log : Bool) -> LogSession {
     permission=0o666,
   )
   defer dot_file.close()
-  // A `write(2)`, which moves the file position past the header (the
-  // `@fs.File` writes at explicit offsets).
-  raw_write_all(dot_file.fd(), utf8(html_header))
-  // `Stdio::piped()`: the child's end is blocking, as Rust's pipes are. (A
-  // non-blocking standard input makes `dot` take `EAGAIN` for the end of its
-  // input when it reads before the first graph is written.) The parent's
-  // end stays non-blocking; `write_graph` waits until it is writable.
-  let (dot_stdin_read, dot_stdin, dot_process) = spawn_dot(dot_file.fd()) catch {
-    e => raise DotSpawnError(e)
+  // Not `dot_file.write`, which writes at explicit offsets and leaves the
+  // file position before the header. Opening the file to append is no
+  // solution either: `--dot --debug-graph` runs two sessions on one file,
+  // which overwrite each other's output upstream.
+  let header = utf8(html_header)
+  let code = write_to_file(dot_file.fd(), header, 0, header.length())
+  if code != 0 {
+    raise write_error(code)
   }
-  dot_stdin_read.close()
+  let dot_stdin = Ref(-1)
+  let dot_process = spawn_dot(dot_file.fd(), dot_stdin)
+  if dot_process < 0 {
+    raise DotSpawnError(@os_error.from_errno(-dot_process, context="spawn"))
+  }
   {
     path,
     dot_process: Some(dot_process),
-    dot_process_stdin: Some(dot_stdin),
+    dot_process_stdin: Some(dot_stdin.val),
     open_log,
   }
-}
-
-///|
-/// Start `dot -Tsvg` with its output going to `out_fd`: the ends of its
-/// standard input pipe and its pid. Both ends are closed when a step fails.
-fn spawn_dot(out_fd : Int32) -> (@pipe.PipeRead, @pipe.PipeWrite, Int32) raise {
-  let (dot_stdin_read, dot_stdin) = @pipe.pipe()
-  errdefer dot_stdin_read.close()
-  errdefer dot_stdin.close()
-  set_blocking(dot_stdin_read.fd())
-  let pid = spawn(
-    "dot",
-    ["-Tsvg"],
-    stdin=Fd(dot_stdin_read.fd()),
-    stdout=Fd(out_fd),
-  )
-  (dot_stdin_read, dot_stdin, pid)
 }
 
 ///|
@@ -100,7 +86,9 @@ fn spawn_dot(out_fd : Int32) -> (@pipe.PipeRead, @pipe.PipeWrite, Int32) raise {
 /// does).
 fn LogSession::write_graph(self : LogSession, graph : String) -> Unit {
   if self.dot_process_stdin is Some(stdin) {
-    write_fd_blocking(stdin.fd(), utf8(graph))
+    raw_write_all(stdin, utf8(graph)) catch {
+      _ => ()
+    }
   }
 }
 
@@ -111,19 +99,17 @@ fn LogSession::write_graph(self : LogSession, graph : String) -> Unit {
 pub async fn LogSession::close(self : LogSession) -> Unit {
   guard self.dot_process_stdin is Some(stdin) else { return }
   self.dot_process_stdin = None
-  stdin.close()
+  ignore(close_fd(stdin))
   guard self.dot_process is Some(pid) else { return }
   self.dot_process = None
-  // A blocking waitpid: moonbitlang/async's `wait_pid` fails with EAGAIN on
-  // Linux for this child.
-  let status = wait_exit_code(pid) catch {
+  let status = @process.wait_pid(pid) catch {
     e =>
       rust_panic(
         "called `Result::unwrap()` on an `Err` value: \{io_error_debug(e)}",
         "crates/cli/src/util.rs:118:74",
       )
   }
-  if status == Some(0) {
+  if status == 0 {
     if self.open_log {
       let len = file_len(self.path) catch {
         e =>

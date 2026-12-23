@@ -173,14 +173,17 @@ indents) abort in the port.
 
 ## Platform
 
-The library packages are pure MoonBit and build for native, JavaScript and
-Wasm GC. The CLI, loader and config are native only and use one C file of
-host bindings (`cli/support/stub.c`): binary writes to stdout and stderr with
-errno, reading special files, process spawning (`posix_spawn`, with Rust's
-signal setup and blocking pipe ends) and wait status, `fcntl` blocking mode,
-process exit, a monotonic clock, `isatty`, `strerror`, `getcwd`, the default
-temporary directory, the passwd home directory, the target OS, and macOS
-Launch Services for `--open-log`.
+The library packages are pure MoonBit and build for native, JavaScript,
+Wasm GC and WebAssembly. The CLI, loader and config use MoonBit's async
+library, which runs on native and WebAssembly (`moonrun`). There the WebAssembly
+build is for the tests: the `tree-sitter` executable is native only.
+
+What the libraries do not offer is in one C file (`cli/support/stub.c`), with
+the reasons and the WebAssembly fallbacks in `cli/support/stub.mbt`: synchronous
+writes with errno, blocking reads of FIFOs and devices, the `dot` process that
+receives graphs while the parser runs, the default temporary directory, the
+passwd home directory, execute bits, the OS thread id, and macOS Launch Services
+for `--open-log`.
 
 ## Performance
 

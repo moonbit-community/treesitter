@@ -4,7 +4,7 @@
 
 ///|
 async fn load_language(path : String) -> @language.Language {
-  let text = @fs.read_file(path).text()
+  let text = @fs.read_text(path)
   @json.from_json(@json.parse(text))
 }
 
@@ -30,7 +30,7 @@ async fn main {
       let language = load_language(args[2])
       let parser = new_parser(language)
       for path in args[3:] {
-        let source = @fs.read_file(path).binary()
+        let source = @fs.read_binary(path)
         println("== \{path}")
         match parser.parse_string(None, source) {
           Some(tree) => println(tree.root_node().to_sexp())
@@ -51,14 +51,14 @@ async fn main {
         }),
       )
       for path in args[3:] {
-        let source = @fs.read_file(path).binary()
+        let source = @fs.read_binary(path)
         println("== \{path}")
         ignore(parser.parse_string(None, source))
       }
     }
     "query" => {
       let language = load_language(args[2])
-      let source = @fs.read_file(args[3]).binary()
+      let source = @fs.read_binary(args[3])
       let query = @query.Query::new(language, source) catch {
         QueryError(kind~, offset~) => {
           let code = match kind {
@@ -90,7 +90,7 @@ async fn main {
       let parser = new_parser(language)
       let cursor = @query.QueryCursor::new()
       for path in args[4:] {
-        let text = @fs.read_file(path).binary()
+        let text = @fs.read_binary(path)
         println("== \{path}")
         let tree = parser.parse_string(None, text).unwrap()
         cursor.exec(query, tree.root_node())
@@ -117,7 +117,7 @@ async fn main {
     "bench" => {
       let language = load_language(args[2])
       let parser = new_parser(language)
-      let text = @fs.read_file(args[3]).binary()
+      let text = @fs.read_binary(args[3])
       let n = @string.parse_int(args[4])
       let start = @env.now()
       for _ in 0..<n {
@@ -137,7 +137,7 @@ async fn main {
         _ => UTF8
       }
       for path in args.clamped_view(start=5) {
-        let text = @fs.read_file(path).binary()
+        let text = @fs.read_binary(path)
         println("== \{path}")
         let ranges : Array[@runtime.Range] = []
         if args[4] != "-" {
@@ -174,7 +174,7 @@ async fn main {
       }
     }
     "generate" => {
-      let grammar_json = @fs.read_file(args[2]).text()
+      let grammar_json = @fs.read_text(args[2])
       let out = args[3]
       let diagnostics : Array[@generate.Diagnostic] = []
       let generated = @generate.generate_from_grammar_json(
@@ -186,17 +186,17 @@ async fn main {
           return
         }
       }
-      @fs.write_file(
+      @fs.write_text(
         out + "/parser.c",
         generated.c_code,
         create_mode=CreateOrTruncate,
       )
-      @fs.write_file(
+      @fs.write_text(
         out + "/node-types.json",
         generated.node_types_json,
         create_mode=CreateOrTruncate,
       )
-      @fs.write_file(
+      @fs.write_text(
         out + "/language.json",
         ToJson::to_json(generated.language).stringify(),
         create_mode=CreateOrTruncate,
@@ -208,7 +208,7 @@ async fn main {
     "walk" => {
       let language = load_language(args[2])
       let parser = new_parser(language)
-      let text = @fs.read_file(args[3]).binary()
+      let text = @fs.read_binary(args[3])
       let tree = parser.parse_string(None, text).unwrap()
       let cursor = @runtime.TreeCursor::new(tree.root_node())
       let mut ascending = false
@@ -246,8 +246,8 @@ async fn main {
       let mut rest = args[3:]
       while rest is [old_path, new_path, start_s, old_end_s, new_end_s, .. next] {
         rest = next
-        let old_text = @fs.read_file(old_path).binary()
-        let new_text = @fs.read_file(new_path).binary()
+        let old_text = @fs.read_binary(old_path)
+        let new_text = @fs.read_binary(new_path)
         let start = @string.parse_uint(start_s)
         let old_end = @string.parse_uint(old_end_s)
         let new_end = @string.parse_uint(new_end_s)

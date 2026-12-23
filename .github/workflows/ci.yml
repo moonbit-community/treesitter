@@ -142,4 +142,6 @@ jobs:
           git diff --exit-code
       - name: Ported upstream test suites (with fixtures)
         if: matrix.steps == 'generate ucc'
-        run: moon test --target native
+        run: |
+          moon test --target native
+          moon test --target wasm

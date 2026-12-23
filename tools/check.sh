@@ -5,10 +5,12 @@
 #
 # Usage: sh tools/check.sh [wasm|native]
 #   wasm    what needs no C compiler: formatting, types on every backend, and
-#           the tests and the linter on WebAssembly. It takes seconds, so it is
-#           the one to run while working on the library or the linter.
-#   native  the rest: the other backends, with the tests that only run natively
-#           (the CLI, the loader, the ported upstream suites), and the CLI.
+#           the tests (the CLI's, the loader's and the ported upstream suites
+#           too) and the linter on WebAssembly. It is the one to run while
+#           working on anything; `moon test --target wasm PACKAGE` takes a
+#           second or two.
+#   native  the rest: the other backends, the native CLI on the examples and
+#           the native linter. The few tests that only run natively say why.
 # Without an argument, both.
 set -eu
 cd "$(dirname "$0")/.."

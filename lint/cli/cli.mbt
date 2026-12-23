@@ -21,113 +21,94 @@ let exit_error = 2
 let version = "0.2.0"
 
 ///|
-fn command() -> @clap.Command {
-  let config = @clap.Arg::new("config")
-    .long("config")
-    .short('c')
-    .action(Append)
-    .value_name("PATH")
-    .help("A rule file, or a directory of rule files")
-  @clap.Command::new("treesitter-lint")
-  .version(version)
-  .about("Find code by its syntax, with Semgrep rules")
-  .subcommand_required(true)
-  .arg_required_else_help(true)
-  .subcommand(
-    @clap.Command::new("scan")
-    .about("Run rules on files")
-    .arg(config)
-    .arg(
-      @clap.Arg::new("pattern")
-      .long("pattern")
-      .short('e')
-      .value_name("PATTERN")
-      .help("Look for a pattern instead of using rule files")
-      .conflicts_with("config")
-      .requires("lang"),
-    )
-    .arg(
-      @clap.Arg::new("lang")
-      .long("lang")
-      .short('l')
-      .value_name("LANGUAGE")
-      .help("The language of --pattern")
-      .requires("pattern"),
-    )
-    .arg(flag("json", "Print the results as JSON"))
-    .arg(
-      @clap.Arg::new("output")
-      .long("output")
-      .short('o')
-      .value_name("PATH")
-      .help("Write the results to a file instead of standard output"),
-    )
-    .arg(
-      @clap.Arg::new("exclude")
-      .long("exclude")
-      .action(Append)
-      .value_name("PATTERN")
-      .help(
-        "Leave out the files and directories that match, such as `*_test.ml`",
+fn command() -> @argparse.Command {
+  let json = @argparse.FlagArg("json", about="Print the results as JSON")
+  Command(
+    "treesitter-lint",
+    version~,
+    about="Find code by its syntax, with Semgrep rules",
+    subcommand_required=true,
+    subcommands=[
+      Command(
+        "scan",
+        about="Run rules on files",
+        flags=[
+          json,
+          FlagArg(
+            "no-git-ignore",
+            about="Do not leave out what .gitignore files list",
+          ),
+          FlagArg("autofix", about="Apply the fixes of the rules to the files"),
+          FlagArg("dryrun", about="With --autofix, do not write the files", requires=[
+            "autofix",
+          ]),
+          FlagArg(
+            "disable-nosem",
+            about="Report findings suppressed by nosemgrep comments",
+          ),
+          FlagArg(
+            "strict",
+            about="Exit with status 2 when a file has syntax errors",
+          ),
+        ],
+        options=[
+          OptionArg(
+            "config",
+            short='c',
+            action=Append,
+            about="A rule file, or a directory of rule files",
+          ),
+          OptionArg(
+            "pattern",
+            short='e',
+            about="Look for a pattern instead of using rule files",
+            conflicts_with=["config"],
+            requires=["lang"],
+          ),
+          OptionArg("lang", short='l', about="The language of --pattern", requires=[
+            "pattern",
+          ]),
+          OptionArg(
+            "output",
+            short='o',
+            about="Write the results to a file instead of standard output",
+          ),
+          OptionArg(
+            "exclude",
+            action=Append,
+            about="Leave out the files and directories that match, such as `*_test.ml`",
+          ),
+          OptionArg(
+            "max-target-bytes",
+            about="Skip files larger than this (0 for no limit)",
+            default_values=["1000000"],
+          ),
+          OptionArg(
+            "max-steps",
+            about="Abandon a rule on a file after this many steps",
+            default_values=[@lint.default_max_steps.to_string()],
+          ),
+        ],
+        positionals=[paths("The files and directories to check")],
       ),
-    )
-    .arg(flag("no-git-ignore", "Do not leave out what .gitignore files list"))
-    .arg(flag("autofix", "Apply the fixes of the rules to the files"))
-    .arg(
-      flag("dryrun", "With --autofix, do not write the files").requires(
-        "autofix",
+      Command(
+        "test",
+        about="Check rules against annotated files: those next to a rule file with the same name, where comments such as `ruleid: some-rule` and `ok: some-rule` say what a rule has to report on the next line",
+        flags=[json],
+        positionals=[paths("The rule files and directories to test")],
       ),
-    )
-    .arg(
-      flag("disable-nosem", "Report findings suppressed by nosemgrep comments"),
-    )
-    .arg(flag("strict", "Exit with status 2 when a file has syntax errors"))
-    .arg(
-      number(
-        "max-target-bytes", "Skip files larger than this (0 for no limit)", "1000000",
-      ),
-    )
-    .arg(
-      number(
-        "max-steps",
-        "Abandon a rule on a file after this many steps",
-        @lint.default_max_steps.to_string(),
-      ),
-    )
-    .arg(paths("The files and directories to check [default: .]")),
-  )
-  .subcommand(
-    @clap.Command::new("test")
-    .about("Check rules against annotated files")
-    .long_about(
-      "Check rules against annotated files.\n\nFor each rule file, the files next to it with the same name and the extension of a known language are checked. Comments such as `ruleid: some-rule` and `ok: some-rule` say what the rule has to report on the next line.",
-    )
-    .arg(flag("json", "Print the results as JSON"))
-    .arg(paths("The rule files and directories to test [default: .]")),
+    ],
   )
 }
 
 ///|
-fn flag(name : String, help : String) -> @clap.Arg {
-  @clap.Arg::new(name).long(name).action(SetTrue).help(help)
-}
-
-///|
-fn number(name : String, help : String, default : String) -> @clap.Arg {
-  @clap.Arg::new(name)
-  .long(name)
-  .value_name("NUMBER")
-  .default_value(default)
-  .help(help)
-}
-
-///|
-fn paths(help : String) -> @clap.Arg {
-  @clap.Arg::new("paths")
-  .value_name("PATH")
-  .action(Append)
-  .num_args(@clap.ValueRange::at_least(1))
-  .help(help)
+fn paths(about : String) -> @argparse.PositionArg {
+  PositionArg(
+    "paths",
+    about~,
+    default_values=["."],
+    num_args=ValueRange(lower=0),
+  )
 }
 
 ///|
@@ -140,21 +121,47 @@ pub async fn run(args : Array[String]) -> Unit {
 
 ///|
 async fn run_command(args : Array[String]) -> Int32 {
-  let matches = command().try_get_matches_from(args) catch {
-    ClapError(_) as e => {
-      if e.use_stderr() {
-        print_err(e.message())
-      } else {
-        print_out(e.message())
-      }
-      return e.exit_code()
+  let command = command()
+  // The first argument is the name of the program.
+  guard args is [_, .. argv] && argv is [_, ..] else {
+    print_err("\{command.render_help()}\n")
+    return exit_error
+  }
+  match command.parse_outcome(argv~) {
+    Parsed({ subcommand: Some(("scan", matches)), .. }) => scan(matches)
+    Parsed({ subcommand: Some(("test", matches)), .. }) => test_rules(matches)
+    // There is always a subcommand: it is required.
+    Parsed(_) => exit_error
+    Help(text) => {
+      print_out("\{text}\n")
+      exit_ok
+    }
+    Version(text) => {
+      print_out("treesitter-lint \{text}\n")
+      exit_ok
+    }
+    Failed(error) => {
+      print_err("\{error}\n")
+      exit_error
     }
   }
-  match matches.subcommand() {
-    Some(("scan", matches)) => scan(matches)
-    Some(("test", matches)) => test_rules(matches)
-    _ => exit_error
-  }
+}
+
+///|
+fn has_flag(matches : @argparse.Matches, name : String) -> Bool {
+  matches.flags.get(name).unwrap_or(false)
+}
+
+///|
+/// The values of an option, or its default ones.
+fn values(matches : @argparse.Matches, name : String) -> Array[String] {
+  matches.values.get(name).unwrap_or([])
+}
+
+///|
+/// The value of an option that can be given once.
+fn value(matches : @argparse.Matches, name : String) -> String? {
+  values(matches, name).get(0)
 }
 
 ///|

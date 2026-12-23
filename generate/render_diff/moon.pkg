@@ -1,7 +1,7 @@
 import {
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/language",
-  "moonbitlang/async/fs",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/sorted_map",

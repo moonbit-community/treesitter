@@ -31,9 +31,9 @@ fn variant(name : String, payload : Json) -> Json {
 fn io_error_json(e : Error, path : String?) -> Json {
   {
     "message": Json::string(@support.io_error_message(e)),
-    "raw_os_error": match e {
-      @os_error.OSError(errno, ..) => Json::number(errno.to_double())
-      _ => Json::null()
+    "raw_os_error": match @support.raw_os_error(e) {
+      Some(errno) => Json::number(errno.to_double())
+      None => Json::null()
     },
     "path": match path {
       Some(p) => Json::string(p)
@@ -179,7 +179,7 @@ pub async fn generate_parser_in_directory(
     e => raise io_error(e, Some(src_path))
   }
   if @support.file_name(grammar_path) != Some("grammar.json") {
-    @fs.write_file(
+    @fs.write_text(
       @support.path_join(src_path, "grammar.json"),
       grammar_json,
       create_mode=CreateOrTruncate,
@@ -254,7 +254,7 @@ pub async fn generate_parser_in_directory(
 ///|
 /// `write_file`.
 async fn write_file(path : String, body : String) -> Unit {
-  @fs.write_file(path, body, create_mode=CreateOrTruncate, permission=0o666) catch {
+  @fs.write_text(path, body, create_mode=CreateOrTruncate, permission=0o666) catch {
     e => raise io_error(e, Some(path))
   }
 }
@@ -371,42 +371,18 @@ async fn load_js_grammar_file(
       "Failed to run `\{js_runtime}` -- \{error}",
     )
   }
-  // `Stdio::piped()` for stdin and stdout; stderr is inherited. The child's
-  // ends are blocking, as Rust's pipes are (a non-blocking stdin makes some
-  // runtimes fail with EAGAIN on Linux). Every end is closed when a later
-  // step fails, as dropping Rust's pipes does. (moonbitlang/async's
-  // `write_to_process` and `read_from_process` make the same pipes, but
-  // their child ends can only be closed by spawning a process.)
-  let (stdin_read, js_stdin) = @pipe.pipe() catch { e => raise spawn_error(e) }
-  let (js_stdout, stdout_write) = @pipe.pipe() catch {
-    e => {
-      stdin_read.close()
-      js_stdin.close()
-      raise spawn_error(e)
-    }
+  // `Stdio::piped()` for stdin and stdout; stderr is inherited.
+  let child = @process.spawn_orphan(
+    js_runtime,
+    args,
+    extra_env={ "TREE_SITTER_GRAMMAR_PATH": grammar_path },
+    stdin=FeedFromParent,
+    stdout=Collect,
+  ) catch {
+    e => raise spawn_error(e)
   }
-  let pid = try {
-    @support.set_blocking(stdin_read.fd())
-    @support.set_blocking(stdout_write.fd())
-    @support.spawn(
-      js_runtime,
-      args,
-      extra_env=[("TREE_SITTER_GRAMMAR_PATH", grammar_path)],
-      stdin=Fd(stdin_read.fd()),
-      stdout=Fd(stdout_write.fd()),
-    )
-  } catch {
-    e => {
-      stdin_read.close()
-      stdout_write.close()
-      js_stdin.close()
-      js_stdout.close()
-      raise spawn_error(e)
-    }
-  }
-  stdin_read.close()
-  stdout_write.close()
-  defer js_stdout.close()
+  defer child.close()
+  defer child.stdout.close()
   let write_error = (item : String, e : Error) => {
     let error = @support.io_error_message(e)
     js_error(
@@ -418,12 +394,12 @@ async fn load_js_grammar_file(
   }
   let (major, minor, patch) = (0, 28, 0)
   let written = try {
-    js_stdin.write(
+    child.stdin.text.write(
       "globalThis.TREE_SITTER_CLI_VERSION_MAJOR = \{major};\n         globalThis.TREE_SITTER_CLI_VERSION_MINOR = \{minor};\n         globalThis.TREE_SITTER_CLI_VERSION_PATCH = \{patch};",
     ) catch {
       e => raise write_error("tree-sitter version", e)
     }
-    js_stdin.write(dsl_js) catch {
+    child.stdin.text.write(dsl_js) catch {
       e => raise write_error("grammar dsl", e)
     }
   } catch {
@@ -432,7 +408,7 @@ async fn load_js_grammar_file(
     _ => Ok(())
   }
   // `drop(js_stdin)`
-  js_stdin.close()
+  child.stdin.close()
   let read_error = (e : Error) => {
     let error = @support.io_error_message(e)
     js_error(
@@ -447,19 +423,17 @@ async fn load_js_grammar_file(
     raise e
   }
   // `wait_with_output`: read standard output to its end, then wait.
-  let output = js_stdout.read_all() catch { e => raise read_error(e) }
-  let code = @support.wait_exit_code(pid) catch { e => raise read_error(e) }
-  let stdout = output.binary()
-  match code {
-    Some(0) => ()
+  let stdout = child.stdout.read_all() catch { e => raise read_error(e) }
+  let status = child.wait() catch { e => raise read_error(e) }
+  if status != 0 {
     // A process ended by a signal has no exit code.
-    code =>
-      raise js_error(
-        "JSRuntimeExit",
-        js_runtime,
-        [("code", Json::number(code.unwrap_or(-1).to_double()))],
-        "`\{js_runtime}` process exited with status \{code.unwrap_or(-1)}",
-      )
+    let code = @cmp.maximum(status, -1)
+    raise js_error(
+      "JSRuntimeExit",
+      js_runtime,
+      [("code", Json::number(code.to_double()))],
+      "`\{js_runtime}` process exited with status \{code}",
+    )
   }
   if @support.utf8_error(stdout) is Some(error) {
     raise js_error(

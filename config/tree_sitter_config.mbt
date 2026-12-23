@@ -150,7 +150,7 @@ pub async fn Config::save(self : Config) -> Unit {
     e => raise IO(@support.io_error_with_path(e, Some(config_dir)))
   }
   // `fs::write` creates the file with mode 0o666 (less the umask).
-  @fs.write_file(
+  @fs.write_text(
     self.location,
     json,
     create_mode=CreateOrTruncate,

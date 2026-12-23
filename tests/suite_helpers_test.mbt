@@ -71,7 +71,7 @@ async fn load_test_grammar_json(name : String) -> String? {
   if ref_dir() is Some(dir) {
     let path = "\{dir}/\{name}/src/grammar.json"
     if @fs.exists(path) {
-      return Some(@fs.read_file(path).text())
+      return Some(@fs.read_text(path))
     }
   }
   if !missing_languages.contains(name) {
@@ -223,12 +223,14 @@ fn chunked_input(
 }
 
 ///|
-/// The process CPU time in microseconds (C's `clock()`; `CLOCKS_PER_SEC` is
-/// 1000000 on POSIX systems), standing in for `std::time::Instant`.
-extern "C" fn c_clock() -> Int64 = "clock"
+/// A reading of the monotonic clock (`std::time::Instant`). (`@env.now` only
+/// counts milliseconds, which is too coarse for the tests with a timeout.)
+fn clock() -> @bench.Timestamp {
+  @bench.monotonic_clock_start()
+}
 
 ///|
-/// Microseconds elapsed since `start` (a [`c_clock`] reading).
-fn elapsed_micros(start : Int64) -> Int64 {
-  c_clock() - start
+/// Microseconds elapsed since `start`.
+fn elapsed_micros(start : @bench.Timestamp) -> Double {
+  @bench.monotonic_clock_end(start)
 }

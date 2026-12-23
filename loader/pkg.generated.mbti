@@ -1,0 +1,249 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/loader"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/cli/support",
+  "moonbit-community/treesitter/highlight",
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter/regex",
+  "moonbit-community/treesitter/runtime",
+  "moonbit-community/treesitter/tags",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "moonbitlang/core/ref",
+}
+
+// Values
+pub async fn build_scanner_driver(Array[(String, String)], String) -> String
+
+pub let default_highlights_query_file_name : String
+
+pub let default_injections_query_file_name : String
+
+pub let default_locals_query_file_name : String
+
+pub let default_tags_query_file_name : String
+
+pub let driver_env_var : String
+
+pub let info_hook : @ref.Ref[(String) -> Unit]
+
+pub async fn module_checkout(String) -> String?
+
+pub async fn read_grammar_version(String) -> (Int32, Int32, Int32)? raise ParseVersionError
+
+pub let required_mbtx_scanners : Map[String, String]
+
+pub async fn run_grammar_script(String, String) -> String
+
+pub async fn run_with_scanners(Array[(String, String)], Array[String], String) -> Int32
+
+pub fn rust_debug_str(String) -> String
+
+pub fn rust_debug_strs(Array[String]) -> String
+
+pub let warn_hook : @ref.Ref[(String) -> Unit]
+
+// Errors
+pub(all) suberror JsonError {
+  JsonError(String)
+}
+pub impl Show for JsonError
+
+pub(all) suberror LoaderError {
+  IO(String)
+  LockFileTimeout(String)
+  CurrentDirectoryLoad(LoaderError)
+  ExternalFile(String, String)
+  FileNameLoad(String, LoaderError)
+  GrammarJSON(String)
+  HomeDir
+  ModifiedTime(LoaderError)
+  NoLanguage
+  Query(@treesitter.QueryError, String?)
+  ScopeLoad(String, LoaderError)
+  Serialization(String)
+  Tags(@tags.TagsError)
+  UnknownScope(String)
+  Generate(String, String)
+  Scanner(String)
+  ScannerRequired(Array[(String, String)])
+  Script(String)
+}
+pub impl Show for LoaderError
+
+pub(all) suberror ParseVersionError {
+  VersionError(String)
+  JSONError(String)
+  IOError(Error, String)
+}
+pub impl Show for ParseVersionError
+
+pub(all) suberror SemverError {
+  SemverError(String)
+}
+pub impl Show for SemverError
+
+// Types and methods
+#derive(@debug.Debug)
+pub(all) struct Author {
+  name : String
+  email : String?
+  url : String?
+}
+
+#derive(@debug.Debug)
+pub(all) struct Bindings {
+  c : Bool
+  go : Bool
+  java : Bool
+  kotlin : Bool
+  node : Bool
+  python : Bool
+  rust : Bool
+  swift : Bool
+  zig : Bool
+}
+pub fn Bindings::default() -> Self
+pub fn Bindings::languages(Self) -> Array[(String, Bool)]
+pub fn Bindings::to_json(Self) -> @json.Json
+pub fn Bindings::with_enabled_languages(Array[String]) -> Result[Self, String]
+
+#derive(@debug.Debug)
+pub(all) struct Grammar {
+  name : String
+  camelcase : String?
+  title : String?
+  scope : String
+  path : String?
+  external_files : PathsJSON
+  file_types : Array[String]?
+  highlights : PathsJSON
+  injections : PathsJSON
+  locals : PathsJSON
+  tags : PathsJSON
+  injection_regex : String?
+  first_line_regex : String?
+  content_regex : String?
+  class_name : String?
+}
+
+pub struct LanguageConfiguration {
+  scope : String?
+  content_regex : LoaderRegex?
+  first_line_regex : LoaderRegex?
+  injection_regex : LoaderRegex?
+  file_types : Array[String]
+  root_path : String
+  highlights_filenames : Array[String]?
+  injections_filenames : Array[String]?
+  locals_filenames : Array[String]?
+  tags_filenames : Array[String]?
+  language_name : String
+  // private fields
+}
+pub async fn LanguageConfiguration::highlight_config(Self, @treesitter.Language, Array[String]?) -> @highlight.HighlightConfiguration?
+pub async fn LanguageConfiguration::tags_config(Self, @treesitter.Language) -> @tags.TagsConfiguration?
+
+#derive(@debug.Debug)
+pub(all) struct Links {
+  repository : String
+  funding : String?
+}
+
+pub struct Loader {
+  parser_lib_path : String
+  // private fields
+}
+pub fn Loader::configure_highlights(Self, Array[String]) -> Unit
+pub fn Loader::debug_build(Self, Bool) -> Unit
+pub async fn Loader::find_all_languages(Self, LoaderConfig) -> Unit
+pub async fn Loader::find_language_configurations_at_path(Self, String, Bool) -> Array[LanguageConfiguration]
+pub fn Loader::force_rebuild(Self, Bool) -> Unit
+pub fn Loader::get_all_language_configurations(Self) -> Array[(LanguageConfiguration, String)]
+pub fn Loader::get_language_configuration_in_current_path(Self) -> LanguageConfiguration?
+pub async fn Loader::grammar_json_name(String) -> String
+pub fn Loader::has_pending_injections(Self) -> Bool
+pub async fn Loader::highlight_config_for_injection_string(Self, String) -> @highlight.HighlightConfiguration?
+pub fn Loader::highlight_names(Self) -> Array[String]
+pub fn Loader::injection_callback(Self) -> (String) -> @highlight.HighlightConfiguration?
+pub async fn Loader::language_configuration_for_file_name(Self, String) -> (@treesitter.Language, LanguageConfiguration)?
+pub async fn Loader::language_configuration_for_first_line_regex(Self, String) -> (@treesitter.Language, LanguageConfiguration)?
+pub async fn Loader::language_configuration_for_injection_string(Self, String) -> (@treesitter.Language, LanguageConfiguration)?
+pub async fn Loader::language_configuration_for_scope(Self, String) -> (@treesitter.Language, LanguageConfiguration)?
+pub async fn Loader::language_for_configuration(Self, LanguageConfiguration) -> @treesitter.Language
+pub async fn Loader::language_tables_at_path(Self, String) -> @language.Language
+pub async fn Loader::languages_at_path(Self, String) -> Array[(@treesitter.Language, String)]
+pub async fn Loader::load_language_at_path(Self, String, Array[String]?) -> @treesitter.Language
+pub async fn Loader::load_language_file(Self, String, String) -> @treesitter.Language
+pub async fn Loader::new() -> Self
+pub async fn Loader::resolve_pending_injections(Self) -> Unit
+pub fn Loader::sanitize_build(Self, Bool) -> Unit
+pub async fn Loader::select_language(Self, String?, String, String?) -> @treesitter.Language
+pub fn Loader::set_scanners(Self, (String) -> (() -> @runtime.ExternalScanner)?) -> Unit
+pub fn Loader::with_parser_lib_path(String) -> Self
+
+pub(all) struct LoaderConfig {
+  parser_directories : Array[String]
+}
+pub fn LoaderConfig::from_json(@support.Value) -> Self raise JsonError
+pub fn LoaderConfig::initial() -> Self
+pub fn LoaderConfig::to_json(Self) -> @json.Json
+
+pub struct LoaderRegex {
+  pattern : String
+  regex : @regex.Regex
+}
+pub fn LoaderRegex::debug(Self) -> String
+pub fn LoaderRegex::find(Self, String) -> (Int32, Int32)?
+pub fn LoaderRegex::is_match(Self, String) -> Bool
+
+#derive(@debug.Debug)
+pub(all) struct Metadata {
+  version : SemverVersion
+  license : String?
+  description : String?
+  authors : Array[Author]?
+  links : Links?
+  namespace : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathsJSON {
+  Empty
+  Single(String)
+  Multiple(Array[String])
+}
+pub fn PathsJSON::into_vec(Self) -> Array[String]?
+pub fn PathsJSON::is_empty(Self) -> Bool
+pub fn PathsJSON::to_variable_value(Self, String) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SemverVersion {
+  major : UInt64
+  minor : UInt64
+  patch : UInt64
+  pre : String
+  build : String
+}
+pub fn SemverVersion::new(UInt64, UInt64, UInt64) -> Self
+pub fn SemverVersion::parse(String) -> Self raise SemverError
+pub impl Show for SemverVersion
+
+#derive(@debug.Debug)
+pub(all) struct TreeSitterJSON {
+  schema : String?
+  grammars : Array[Grammar]
+  metadata : Metadata
+  bindings : Bindings
+}
+pub async fn TreeSitterJSON::from_file(String) -> Self raise LoaderError
+pub fn TreeSitterJSON::has_multiple_language_configs(Self) -> Bool
+pub fn TreeSitterJSON::parse(String) -> Self raise JsonError
+pub fn TreeSitterJSON::to_json(Self) -> @json.Json
+
+// Type aliases
+pub type ScannerRegistry = (String) -> (() -> @runtime.ExternalScanner)?
+
+// Traits

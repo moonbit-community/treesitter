@@ -45,8 +45,8 @@ async fn main {
       }
       total += 1
       let label = "\{name}\{variant}"
-      let expected = @fs.read_file(parser_path).text()
-      let input = load_render_input(@fs.read_file(input_path).text()) catch {
+      let expected = @fs.read_text(parser_path)
+      let input = load_render_input(@fs.read_text(input_path)) catch {
         e => {
           println("\{label}: LOAD ERROR \{e}")
           continue

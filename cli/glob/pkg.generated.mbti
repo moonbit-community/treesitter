@@ -1,0 +1,55 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/cli/glob"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub async fn glob(String) -> Paths
+
+pub async fn glob_with(String, MatchOptions) -> Paths
+
+// Errors
+pub suberror GlobError {
+  GlobError(path~ : String, error~ : Error)
+}
+pub fn GlobError::error(Self) -> Error
+pub fn GlobError::path(Self) -> String
+pub impl Show for GlobError
+
+#derive(@debug.Debug)
+pub suberror PatternError {
+  PatternError(pos~ : Int32, msg~ : String)
+}
+pub fn PatternError::msg(Self) -> String
+pub fn PatternError::pos(Self) -> Int32
+pub impl Show for PatternError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct MatchOptions {
+  case_sensitive : Bool
+  require_literal_separator : Bool
+  require_literal_leading_dot : Bool
+}
+pub fn MatchOptions::new() -> Self
+
+type Paths
+pub async fn Paths::next(Self) -> Result[String, GlobError]?
+
+#derive(Eq, @debug.Debug)
+type Pattern
+pub fn Pattern::as_str(Self) -> String
+pub fn Pattern::escape(String) -> String
+pub fn Pattern::matches(Self, String) -> Bool
+pub fn Pattern::matches_path(Self, String) -> Bool
+pub fn Pattern::matches_path_with(Self, String, MatchOptions) -> Bool
+pub fn Pattern::matches_with(Self, String, MatchOptions) -> Bool
+pub fn Pattern::new(String) -> Self raise PatternError
+pub impl Show for Pattern
+
+// Type aliases
+pub type GlobResult = Result[String, GlobError]
+
+// Traits

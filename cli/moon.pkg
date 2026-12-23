@@ -1,5 +1,5 @@
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/clap",
   "moonbit-community/treesitter/clap_complete",
@@ -15,18 +15,18 @@ import {
   "moonbit-community/treesitter/query_testing",
   "moonbit-community/treesitter/regex",
   "moonbit-community/treesitter/tags",
-  "moonbitlang/async/fs",
-  "moonbitlang/async/os_error",
-  "moonbitlang/async/pipe",
-  "moonbitlang/async/stdio",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
   "moonbitlang/core/bigint",
   "moonbitlang/core/buffer",
+  "moonbitlang/core/cmp",
   "moonbitlang/core/env",
   "moonbitlang/core/hashset",
   "moonbitlang/core/math",
   "moonbitlang/core/string",
 }
 
-supported_targets = "+native"
+supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"
