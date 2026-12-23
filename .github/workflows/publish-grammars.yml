@@ -56,7 +56,10 @@ jobs:
           failed=""
           for m in $MODULES; do
             echo "::group::$m"
-            if (cd "grammars/$m" && moon publish --dry-run && moon publish); then
+            # From a copy: .moonignore keeps grammars/ out of the core package,
+            # and would leave these packages empty.
+            cp -R "grammars/$m" "$RUNNER_TEMP/$m"
+            if (cd "$RUNNER_TEMP/$m" && moon publish --dry-run && moon publish); then
               echo "published $m"
             else
               failed="$failed $m"
