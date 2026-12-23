@@ -17,6 +17,7 @@ pub(all) enum InputEncoding {
 
 ///|
 #derive(Eq, Hash, Debug)
+#valtype
 pub(all) struct Range {
   start_point : Point
   end_point : Point

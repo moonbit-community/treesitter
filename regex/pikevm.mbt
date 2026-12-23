@@ -11,10 +11,14 @@ let slot_count : Int32 = 5
 priv struct Sim {
   program : Program
   haystack : BytesView
-  /// The consuming states pending at each position, by `position % 5`.
-  lists : FixedArray[Array[Int32]]
-  /// `stamps[slot][state] == position` iff the state is in that set.
-  stamps : FixedArray[FixedArray[Int32]]
+  /// The consuming states pending at each position, by `slot = position % 5`:
+  /// `lists[slot * n:slot * n + lengths[slot]]`, where `n` is the number of
+  /// states.
+  lists : FixedArray[Int32]
+  lengths : FixedArray[Int32]
+  /// `stamps[slot * n + state] == position` iff the state was reached there,
+  /// including the states that consume nothing.
+  stamps : FixedArray[Int32]
   stack : Array[Int32]
 }
 
@@ -23,14 +27,14 @@ priv struct Sim {
 /// closure reaches the match state.
 fn Sim::add(self : Sim, pos : Int32, state : Int32) -> Bool {
   let slot = pos % slot_count
-  let stamps = self.stamps[slot]
-  let list = self.lists[slot]
+  let stamps = self.stamps
+  let base = slot * self.program.states.length()
   self.stack.push(state)
   while self.stack.pop() is Some(s) {
-    if stamps[s] == pos {
+    if stamps[base + s] == pos {
       continue
     }
-    stamps[s] = pos
+    stamps[base + s] = pos
     match self.program.states[s] {
       Match => {
         self.stack.clear()
@@ -45,7 +49,11 @@ fn Sim::add(self : Sim, pos : Int32, state : Int32) -> Bool {
         if look_matches(look, self.haystack, pos) {
           self.stack.push(next)
         }
-      ByteRange(_) | ByteClass(_) | CodePointClass(_) => list.push(s)
+      ByteRange(_) | ByteClass(_) | CodePointClass(_) => {
+        let length = self.lengths[slot]
+        self.lists[base + length] = s
+        self.lengths[slot] = length + 1
+      }
     }
   }
   false
@@ -66,8 +74,9 @@ fn Program::earliest_end(
   let sim : Sim = {
     program: self,
     haystack,
-    lists: FixedArray::makei(slot_count, _ => []),
-    stamps: FixedArray::makei(slot_count, _ => FixedArray::make(n, -1)),
+    lists: FixedArray::make(slot_count * n, 0),
+    lengths: FixedArray::make(slot_count, 0),
+    stamps: FixedArray::make(slot_count * n, -1),
     stack: [],
   }
   let len = haystack.length()
@@ -92,13 +101,14 @@ fn Program::earliest_end(
         return best
       }
     }
-    let list = sim.lists[pos % slot_count]
-    if self.anchored && list.length() == 0 {
+    let slot = pos % slot_count
+    let base = slot * n
+    if self.anchored && sim.lengths[slot] == 0 {
       // No thread survives and none can start later; the pending lists of
       // later positions are still drained below.
       let mut alive = false
-      for slot in sim.lists {
-        if slot.length() > 0 {
+      for length in sim.lengths {
+        if length > 0 {
           alive = true
           break
         }
@@ -107,8 +117,8 @@ fn Program::earliest_end(
         return best
       }
     }
-    for i = 0; i < list.length(); i = i + 1 {
-      match self.states[list[i]] {
+    for i = 0; i < sim.lengths[slot]; i = i + 1 {
+      match self.states[sim.lists[base + i]] {
         ByteRange(lo, hi, next) =>
           if pos < len {
             let b = haystack[pos].to_int()
@@ -135,7 +145,7 @@ fn Program::earliest_end(
         _ => ()
       }
     }
-    list.clear()
+    sim.lengths[slot] = 0
   }
   best
 }
