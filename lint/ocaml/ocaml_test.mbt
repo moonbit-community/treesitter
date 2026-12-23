@@ -691,6 +691,10 @@ test "OxCaml keywords as names" {
   check("g \"...\"", "let f kind_ = g \"kind_\", g {kind_|a|kind_}", [
     "g \"kind_\"", "g {kind_|a|kind_}",
   ])
+  // The end of a quoted string stays where it is.
+  let code = "let f kind_ = {kindx|a|kind_} ;; let b = g 1 ;; let s = {kindx|b|kindx}"
+  @debug.assert_eq(parse(code).errors, [])
+  check("g $X", code, [])
   // Other errors stay.
   let tree = parse("let f kind_ = g kind_\nlet = = 1\n")
   assert_eq(tree.errors.length(), 1)

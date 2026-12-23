@@ -70,6 +70,11 @@ priv suberror NotText {
 }
 
 ///|
+priv suberror NotRegular {
+  NotRegular
+}
+
+///|
 async fn read_text(path : String) -> String {
   let bytes = read_file(path)
   @utf8.decode(bytes) catch {
@@ -89,6 +94,7 @@ fn error_message(error : Error) -> String {
   match error {
     @os_error.OSError(errno, ..) => @os_error.errno_to_string(errno)
     NotText => "the file is not valid UTF-8"
+    NotRegular => "not a regular file"
     _ => "\{error}"
   }
 }

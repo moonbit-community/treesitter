@@ -84,6 +84,13 @@ async fn FileFilter::locate(
 }
 
 ///|
+/// Reading a device or a pipe, which a repository can name, may never end.
+async fn read_ignore_file(path : String) -> String {
+  guard @fs.kind(path, follow_symlink=true) is Regular else { raise NotRegular }
+  read_text(path)
+}
+
+///|
 /// Add the ignore files of a directory to `rules`.
 async fn FileFilter::add_ignore_files(
   self : FileFilter,
@@ -101,7 +108,7 @@ async fn FileFilter::add_ignore_files(
     if !(@fs.exists(path) catch { _ => false }) {
       continue
     }
-    let text = read_text(path) catch {
+    let text = read_ignore_file(path) catch {
       e => {
         failed(path, error_message(e))
         continue
@@ -139,7 +146,7 @@ async fn FileFilter::add_ignore_files(
         (!self.git_ignore || !(@fs.exists(other) catch { _ => false })) {
         continue
       }
-      let text = read_text(other) catch {
+      let text = read_ignore_file(other) catch {
         e => {
           failed(other, error_message(e))
           continue

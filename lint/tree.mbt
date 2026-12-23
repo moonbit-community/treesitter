@@ -186,14 +186,27 @@ fn without_soft_keywords(bytes : Bytes, keywords : Array[String]) -> Bytes? {
     | b'\x80'..<=b'\xff')
   }
 
-  let keywords = keywords.map(word => @utf8.encode(word))
+  // Each with a last letter that makes a name the text does not have. Any other
+  // name could be the end of a quoted string, as in `{name|...|name}`.
+  let keywords = keywords.filter_map(word => {
+    let word = @utf8.encode(word)
+    let stem = word[:word.length() - 1]
+    for last in b"xyzabcdefghijklmnopqrstuvw" {
+      if bytes.find([..stem, last]) is None {
+        break Some((word, last))
+      }
+    } nobreak {
+      None
+    }
+  })
   let mut result = None
   for i in 0..<bytes.length() {
     // A quote before the word is that of a type variable.
     if !is_name_byte(i) || (is_name_byte(i - 1) && bytes[i - 1] != b'\'') {
       continue
     }
-    for word in keywords {
+    for keyword in keywords {
+      let (word, last) = keyword
       let end = i + word.length()
       if !is_name_byte(end) && bytes[i:].has_prefix(word) {
         let text = match result {
@@ -204,7 +217,7 @@ fn without_soft_keywords(bytes : Bytes, keywords : Array[String]) -> Bytes? {
             text
           }
         }
-        text[end - 1] = b'x'
+        text[end - 1] = last
       }
     }
   }

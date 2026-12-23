@@ -154,6 +154,17 @@ for line in ':include ' ':include'; do
   expect 2 scan -c rules.yaml repo/lib
   contains err '`:include` without a file'
 done
+# Reading these would never end.
+mkfifo pipe
+for file in /dev/zero ../../pipe; do
+  rm -f repo/lib/.semgrepignore
+  ln -s "$file" repo/lib/.semgrepignore
+  expect 2 scan -c rules.yaml repo/lib
+  contains err 'not a regular file'
+done
+rm repo/lib/.semgrepignore pipe
+printf ':include ../../../../../../../../../../../../dev/zero\n' > repo/lib/.semgrepignore
+expect 2 scan -c rules.yaml repo/lib
 # A `:` is nothing special in a .gitignore.
 printf ':include\t.gitignore\n' > repo/lib/.semgrepignore
 printf ':a\nb.ml\n' > repo/lib/.gitignore
