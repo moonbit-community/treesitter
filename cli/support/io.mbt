@@ -548,7 +548,8 @@ pub fn crate_location(crate_and_file : String) -> String {
 
 ///|
 /// A Rust panic in the main thread: print the panic message (with the
-/// default hook's format), drop the live `BufWriter`s as unwinding does and
+/// default hook's format, with the id of the process for that of the thread,
+/// which is the same on Linux), drop the live `BufWriter`s as unwinding does and
 /// exit with status 101.
 pub fn[T] rust_panic(message : String, location : String) -> T {
   let backtrace_note = match @env.get_env_var("RUST_BACKTRACE") {
@@ -558,7 +559,7 @@ pub fn[T] rust_panic(message : String, location : String) -> T {
   }
   write_stderr_bytes(
     @utf8.encode(
-      "\nthread 'main' (\{thread_id()}) panicked at \{location}:\n\{message}\n\{backtrace_note}",
+      "\nthread 'main' (\{process_id()}) panicked at \{location}:\n\{message}\n\{backtrace_note}",
     ),
   )
   while live_writers.pop() is Some(writer) {

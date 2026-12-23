@@ -40,4 +40,25 @@ async test "LogSession" {
   first.close()
   second.close()
   assert_eq(@fs.read_text(log), html)
+  // The log is only opened when `dot` wrote something.
+  @fs.write_text(
+    dir + "/browser",
+    "#!/bin/sh\nprintf %s \"$1\" > '\{dir}/new'\nmv '\{dir}/new' '\{dir}/opened'\n",
+  )
+  @fs.chmod(dir + "/browser", 0o755)
+  let browser = @env.get_env_var("BROWSER")
+  @env.set_env_var("BROWSER", dir + "/browser")
+  @support.log_graphs(parser, log, true).close()
+  match browser {
+    Some(browser) => @env.set_env_var("BROWSER", browser)
+    None => @env.unset_env_var("BROWSER")
+  }
+  let opened = dir + "/opened"
+  for _ in 0..<500 {
+    if @fs.exists(opened) {
+      break
+    }
+    @async.sleep(10)
+  }
+  assert_eq(@fs.read_text(opened), log)
 }

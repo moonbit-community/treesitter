@@ -128,13 +128,17 @@ the orders upstream can produce:
   parser keeps a duplicate of dot's input open); the port finishes
   `log.html` with the graphs produced so far and reports the error. Graph
   node ids in `log.html` are object ids, not memory addresses.
-- Panics print Rust's message, location and thread id and exit with status
-  101; locations in crates.io dependencies are given under
+- Panics print Rust's message and location and exit with status 101, with the
+  process id for the thread id (they are the same on Linux); locations in crates.io dependencies are given under
   `$CARGO_HOME/registry/src/index.crates.io-1949cf8c6b5b557f/`.
 - clap names the program after argv[0]; under moon's executable names
   (`treesitter`, `treesitter.exe`) the CLI presents itself as `tree-sitter`.
-- `--open-log` uses Launch Services on macOS; under WSL, local files are not
-  opened through the Windows browser.
+- `--open-log` opens the log with `bobzhang/open_in_browser`: `$BROWSER`, or
+  else `open` on macOS and `xdg-open` on Linux. Over SSH, and on Linux without a
+  display, it says that it does not. Upstream looks for the browser in other
+  ways, and panics when there is none.
+- Without `TMPDIR`, temporary files go to `/tmp` on macOS too, not to the
+  temporary directory of the user.
 - Highlighting a language with injections first loads the injected
   languages in extra passes; the output is identical, reported times
   include them.
@@ -181,9 +185,7 @@ build is for the tests: the `tree-sitter` executable is native only.
 What the libraries do not offer is in one C file (`cli/support/stub.c`), with
 the reasons and the WebAssembly fallbacks in `cli/support/stub.mbt`: synchronous
 writes with errno, blocking reads of FIFOs and devices, the `dot` process that
-receives graphs while the parser runs, the default temporary directory, the
-passwd home directory, execute bits, the OS thread id, and macOS Launch Services
-for `--open-log`.
+receives graphs while the parser runs, and the passwd home directory.
 
 ## Performance
 

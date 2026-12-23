@@ -186,13 +186,12 @@ pub fn cache_dir() -> String? {
 
 ///|
 /// `std::env::temp_dir`: `TMPDIR` when it is set (also when it is empty,
-/// which makes temporary paths relative to the current directory), else the
-/// per-user temporary directory on macOS (`_CS_DARWIN_USER_TEMP_DIR`) or
-/// `/tmp`.
+/// which makes temporary paths relative to the current directory), else
+/// `/tmp`. (Upstream asks macOS for the temporary directory of the user then.)
 pub fn temp_dir() -> String {
   match @env.get_env_var("TMPDIR") {
     Some(dir) => dir
-    None => utf8_lossy(default_temp_dir())
+    None => "/tmp"
   }
 }
 

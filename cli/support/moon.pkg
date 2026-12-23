@@ -1,4 +1,5 @@
 import {
+  "bobzhang/open_in_browser",
   "moonbit-community/treesitter",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",

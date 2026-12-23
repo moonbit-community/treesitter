@@ -119,12 +119,10 @@ pub async fn LogSession::close(self : LogSession) -> Unit {
           )
       }
       if len > utf8_len(html_header).to_int64() {
-        webbrowser_open(self.path) catch {
-          e =>
-            rust_panic(
-              "called `Result::unwrap()` on an `Err` value: \{io_error_debug(e)}",
-              "crates/cli/src/util.rs:121:64",
-            )
+        match @open_in_browser.open(self.path) {
+          Launched => ()
+          Skipped(reason) => log_warn("Not opening \{self.path} \{reason}")
+          Failed(error) => log_error("Failed to open \{self.path}: \{error}")
         }
       }
     }
