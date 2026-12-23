@@ -50,4 +50,9 @@ jobs:
         run: |
           moon update
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' sgrep/moon.mod)
+          # Mooncakes builds the WebAssembly file in the minutes after publishing.
+          for _ in $(seq 20); do
+            if moonx "moonbit-community/sgrep@$version" --help > /dev/null; then break; fi
+            sleep 30
+          done
           moonx "moonbit-community/sgrep@$version" test lint/tests
