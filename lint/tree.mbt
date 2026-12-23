@@ -144,14 +144,71 @@ pub fn SyntaxTree::parse(
   parser.set_language(grammar) catch {
     _ => return None
   }
-  guard parser.parse(bytes) is Some(tree) else { return None }
-  Some(
-    SyntaxTree::normalize(
-      language,
-      raw_nodes(language, tree),
-      Source::new(bytes),
-    ),
-  )
+  let source = Source::new(bytes)
+  fn parse(text : Bytes) -> SyntaxTree? {
+    guard parser.parse(text) is Some(tree) else { return None }
+    Some(SyntaxTree::normalize(language, raw_nodes(language, tree), source))
+  }
+
+  guard parse(bytes) is Some(tree) else { return None }
+  if !tree.errors.is_empty() &&
+    without_soft_keywords(bytes, language.soft_keywords) is Some(text) &&
+    parse(text) is Some(other) &&
+    other.error_size() < tree.error_size() {
+    return Some(other)
+  }
+  Some(tree)
+}
+
+///|
+/// How much of the file could not be parsed: the number of errors, then bytes.
+fn SyntaxTree::error_size(self : SyntaxTree) -> (Int32, Int32) {
+  let mut size = 0
+  for error in self.errors {
+    size += error.1 - error.0
+  }
+  (self.errors.length(), size)
+}
+
+///|
+/// The text to parse to read `keywords` as names: each is replaced by a name of
+/// the same length, so that every offset stays. `None` when there is none.
+fn without_soft_keywords(bytes : Bytes, keywords : Array[String]) -> Bytes? {
+  fn is_name_byte(i : Int32) {
+    i >= 0 &&
+    i < bytes.length() &&
+    bytes[i]
+    is (b'a'..<=b'z'
+    | b'A'..<=b'Z'
+    | b'0'..<=b'9'
+    | b'_'
+    | b'\''
+    | b'\x80'..<=b'\xff')
+  }
+
+  let keywords = keywords.map(word => @utf8.encode(word))
+  let mut result = None
+  for i in 0..<bytes.length() {
+    // A quote before the word is that of a type variable.
+    if !is_name_byte(i) || (is_name_byte(i - 1) && bytes[i - 1] != b'\'') {
+      continue
+    }
+    for word in keywords {
+      let end = i + word.length()
+      if !is_name_byte(end) && bytes[i:].has_prefix(word) {
+        let text = match result {
+          Some(text) => text
+          None => {
+            let text = FixedArray::from_iter(bytes.iter())
+            result = Some(text)
+            text
+          }
+        }
+        text[end - 1] = b'x'
+      }
+    }
+  }
+  result.map(text => Bytes::from_array(text))
 }
 
 ///|

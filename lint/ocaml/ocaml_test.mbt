@@ -23,6 +23,7 @@ fn rule(pattern : String) -> @lint.Rule raise {
     formula: Pattern(@lint.Pattern::compile(@ocaml.ocaml, pattern)),
     fix: None,
     metadata: Json::null(),
+    paths: @lint.PathFilter::all(),
   }
 }
 
@@ -622,4 +623,66 @@ test "metavariables and `...` right after a name or a number" {
     ] {
     assert_true(pattern_error(pattern).contains("inside a token"))
   }
+}
+
+///|
+test "code with a type" {
+  // `(e : t)` is `e`, wherever the pattern has code there.
+  check("ignore (f $X)", "let _ = ignore (f x : int); ignore (f x)", [
+    "ignore (f x : int)", "ignore (f x)",
+  ])
+  check("ignore ($F ...)", "let _ = ignore (g 1 2 : int); ignore (x : int)", [
+    "ignore (g 1 2 : int)",
+  ])
+  check("f \"...\"", "let _ = f (\"a\" : string)", ["f (\"a\" : string)"])
+  check("f a", "let _ = f ((a : t) : u); (f : t -> u) a", [
+    "f ((a : t) : u)", "(f : t -> u) a",
+  ])
+  check("let x = f $X", "let x = (f 1 : int)", ["let x = (f 1 : int)"])
+  // One match, not one for each reading.
+  check("f $X", "let _ = (f x : int)", ["f x"])
+  check("ignore $X", "let _ = ignore (f x : int)", ["ignore (f x : int)"])
+  // A pattern with a type needs one in the code.
+  check("(f $X : int)", "let _ = (f 1 : int), (f 2 : t), f 3", ["(f 1 : int)"])
+  check("ignore (f $X)", "let _ = ignore (f x :> t)", ["ignore (f x :> t)"])
+}
+
+///|
+test "a metavariable for code with a type has all of it" {
+  let tree = parse("let _ = g (f x : int)")
+  let report = @lint.check_file(tree, [rule("g $X")])
+  let capture = report.findings[0].captures[0]
+  assert_eq(tree.source.text(capture.start, capture.end), "(f x : int)")
+}
+
+///|
+test "OxCaml keywords as names" {
+  for word in ["borrow_", "exclave_", "global_", "kind_", "local_", "stack_"] {
+    let code = "let f \{word} = g \{word}\nlet h ~\{word} = r.\{word}\n"
+    @debug.assert_eq(parse(code).errors, [])
+    check("g $X", code, ["g \{word}"])
+    check("g \{word}", code, ["g \{word}"])
+    check("$X.\{word}", code, ["r.\{word}"])
+  }
+  // The code is reported as it is written, and names that only contain such a
+  // word stay the same.
+  check(
+    "$X = $X",
+    "let f kind_ kindx = kind_ = kindx, kind_ = kind_, my_kind_ = my_kind_",
+    ["kind_ = kind_", "my_kind_ = my_kind_"],
+  )
+  check("g \"...\"", "let f kind_ = g \"kind_\", g {kind_|a|kind_}", [
+    "g \"kind_\"", "g {kind_|a|kind_}",
+  ])
+  // Other errors stay.
+  let tree = parse("let f kind_ = g kind_\nlet = = 1\n")
+  assert_eq(tree.errors.length(), 1)
+}
+
+///|
+test "OxCaml keywords as keywords" {
+  let code = "let f x = let local_ y = g x in exclave_ (g y)"
+  @debug.assert_eq(parse(code).errors, [])
+  check("g $X", code, ["g x", "g y"])
+  check("exclave_ $X", code, ["exclave_ (g y)"])
 }

@@ -144,7 +144,7 @@ fn Scan::to_json_report(self : Scan) -> Json {
     Json::object(object)
   })
   {
-    "version": "0.1.0",
+    "version": json(version),
     "results": Json::array(self.findings),
     "errors": Json::array(errors),
     "skipped_rules": json(self.skipped_rules),

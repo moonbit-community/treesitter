@@ -169,6 +169,7 @@ pub fn search(path : String, code : String, pattern : String) -> String {
     formula: Pattern(compiled),
     fix: None,
     metadata: Json::null(),
+    paths: @lint.PathFilter::all(),
   }
   check(path, code, [rule], [])
 }

@@ -56,7 +56,7 @@ async fn load_rules(
   failed : (Problem) -> Unit,
   skipped : Array[String],
 ) -> Array[@lint.Rule] {
-  let files = []
+  let files = Map([])
   for path in paths {
     find_files(path, is_rule_file, files, (path, message) => {
       failed({
@@ -71,7 +71,7 @@ async fn load_rules(
   }
   let result = []
   let ids : Map[String, String] = Map([])
-  for path in files {
+  for path, _ in files {
     let file = read_rules(path, failed)
     skipped.append(file.skipped)
     for rule in file.rules {
@@ -148,6 +148,7 @@ fn pattern_rule(pattern : String, name : String) -> Result[@lint.Rule, String] {
     formula: Pattern(compiled),
     fix: None,
     metadata: Json::empty_object(),
+    paths: @lint.PathFilter::all(),
   })
 }
 
@@ -172,6 +173,22 @@ fn number_argument(
 
 ///|
 async fn scan(matches : @clap.ArgMatches) -> Int32 {
+  guard matches.get_one("output") is Some(path) else {
+    return scan_files(matches)
+  }
+  printer.to_file = true
+  let code = scan_files(matches)
+  write_output(path) catch {
+    e => {
+      print_err("\{path}: error: \{error_message(e)}\n")
+      return exit_error
+    }
+  }
+  code
+}
+
+///|
+async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
   let state = {
     json: matches.get_flag("json"),
     findings: [],
@@ -234,13 +251,29 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
       position: None,
     })
   }
-  let files = []
+  let exclude = []
+  for pattern in matches.get_many("exclude").unwrap_or([]) {
+    match @lint.PathGlob::new(pattern) {
+      Ok(glob) => exclude.push(glob)
+      Err(message) => return usage(message)
+    }
+  }
+  let files = Map([])
+  let filter = {
+    git_ignore: !matches.get_flag("no-git-ignore"),
+    exclude,
+    roots: Map([]),
+    ignored: 0,
+  }
   if !rules.is_empty() {
     for path in matches.get_many("paths").unwrap_or(["."]) {
-      find_files(path, name => language_of(name) is Some(_), files, (
+      find_files(
         path,
-        message,
-      ) => state.problem(file_problem(path, message)))
+        name => language_of(name) is Some(_),
+        files,
+        (path, message) => state.problem(file_problem(path, message)),
+        filter~,
+      )
     }
   }
   let options = {
@@ -250,14 +283,18 @@ async fn scan(matches : @clap.ArgMatches) -> Int32 {
     fix: matches.get_flag("autofix"),
     dry_run: matches.get_flag("dryrun"),
   }
-  for path in files {
-    state.file(path, rules, options)
+  for path, relative in files {
+    state.file(
+      path,
+      rules.filter(rule => rule.paths.accepts(relative)),
+      options,
+    )
     flush()
   }
   if state.json {
     state.print_json()
   } else {
-    state.summary(rules.length(), options)
+    state.summary(rules.length(), filter.ignored, options)
   }
   let incomplete = state.has_errors() ||
     (matches.get_flag("strict") && !state.problems.is_empty())
@@ -390,13 +427,23 @@ fn plural(n : Int32, word : String) -> String {
 }
 
 ///|
-fn Scan::summary(self : Scan, rules : Int32, options : ScanOptions) -> Unit {
+fn Scan::summary(
+  self : Scan,
+  rules : Int32,
+  ignored : Int32,
+  options : ScanOptions,
+) -> Unit {
   let text = StringBuilder()
   text.write_string(
     "\{plural(self.count, "finding")} from \{plural(rules, "rule")} in \{plural(self.scanned.length(), "file")}",
   )
   if !self.skipped.is_empty() {
     text.write_string("; skipped \{plural(self.skipped.length(), "file")}")
+  }
+  if ignored > 0 {
+    text.write_string(
+      "; left out \{plural(ignored, "path")} by ignore files or --exclude",
+    )
   }
   if !self.skipped_rules.is_empty() {
     text.write_string(

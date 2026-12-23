@@ -24,6 +24,7 @@ case $1 in
     ;;
 esac
 rules=$PWD/lint/tests/ocaml
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' lint/moon.mod)
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-lint.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
@@ -89,6 +90,76 @@ expect 2 scan -c unsupported.yaml src
 contains err '`pattern-regex` is not supported'
 expect 0 scan -c rules.yaml --max-target-bytes 5 src
 contains err 'larger than 5 bytes'
+
+# What to check. The files of a project: a repository with ignore files.
+mkdir -p repo/.git repo/src/gen repo/src/ppx repo/vendor repo/bench repo/lib/test
+for f in src/a src/b_test src/gen/a src/ppx/a vendor/a bench/a lib/a lib/test/a; do
+  printf 'let a = [1] @ b\n' > "repo/$f.ml"
+done
+printf 'vendor/\n' > repo/.gitignore
+printf '# generated\n:include more.txt\n*_test.ml\n**/test/\n' > repo/.semgrepignore
+printf '/bench\n' > repo/more.txt
+printf '/gen\n' > repo/src/.semgrepignore
+
+# The files with findings have to be these: found NAMES...
+found() {
+  printf '%s\n' "$@" > "$work/expected"
+  sed -n 's/^\([^ ]*\.ml\):[0-9].*/\1/p' "$work/out" > "$work/actual"
+  if ! cmp -s "$work/expected" "$work/actual"; then
+    echo "findings in other files than expected:" >&2
+    diff "$work/expected" "$work/actual" >&2 || true
+    exit 1
+  fi
+}
+
+expect 1 scan -c rules.yaml repo
+found repo/lib/a.ml repo/src/a.ml repo/src/ppx/a.ml
+contains err 'left out 5 paths by ignore files or --exclude'
+expect 1 scan -c rules.yaml --no-git-ignore repo
+found repo/lib/a.ml repo/src/a.ml repo/src/ppx/a.ml repo/vendor/a.ml
+expect 1 scan -c rules.yaml --exclude ppx --exclude '/lib/*.ml' repo
+found repo/src/a.ml
+# The ignore files around a directory count, but not for a file given by name.
+expect 1 scan -c rules.yaml repo/src
+found repo/src/a.ml repo/src/ppx/a.ml
+expect 1 scan -c rules.yaml repo/src/b_test.ml repo/vendor/a.ml
+found repo/src/b_test.ml repo/vendor/a.ml
+expect 0 scan -c rules.yaml --exclude '*_test.ml' repo/src/b_test.ml
+expect 2 scan -c rules.yaml --exclude / repo
+contains err 'is empty'
+printf ':unknown\n' > repo/lib/.semgrepignore
+expect 2 scan -c rules.yaml repo
+contains err 'unknown directive'
+rm repo/lib/.semgrepignore
+
+# `paths` of rules are relative to the repository, wherever the scan starts.
+cat > paths.yaml <<'EOF'
+rules:
+  - id: append
+    message: append
+    severity: INFO
+    languages: [ocaml]
+    pattern: "[$X] @ $L"
+    paths:
+      include: [/src]
+      exclude: ["/src/ppx/**"]
+EOF
+expect 1 scan -c paths.yaml repo
+found repo/src/a.ml
+(cd repo/src && expect 1 scan -c ../../paths.yaml . && found a.ml)
+expect 0 scan -c paths.yaml repo/src/ppx/a.ml
+
+# Results in a file.
+expect 1 scan -c rules.yaml --json --output report.json src
+contains report.json '"check_id": "append-singleton"'
+test ! -s out
+expect 1 scan -c rules.yaml -o report.txt src
+contains report.txt '[append-singleton]'
+expect 2 scan -c rules.yaml -o missing/report.txt src
+contains err 'missing/report.txt: error: No such file or directory'
+
+run --version > out
+contains out " $version"
 
 # Fixes: nested ones take two runs.
 cp src/a.ml before.ml

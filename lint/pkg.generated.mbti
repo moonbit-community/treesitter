@@ -94,6 +94,11 @@ pub(all) enum Formula {
   All(positive~ : Array[Formula], negative~ : Array[Formula], conditions~ : Array[MetavariableRegex])
 }
 
+type IgnoreRules
+pub fn IgnoreRules::add(Self, String, String) -> Self
+pub fn IgnoreRules::ignores(Self, String, is_directory~ : Bool) -> Bool
+pub fn IgnoreRules::new() -> Self
+
 pub(all) struct Language {
   name : String
   aliases : Array[String]
@@ -113,6 +118,8 @@ pub(all) struct Language {
   unordered_children : Map[String, String]
   sequences : Array[String]
   calls : CallSyntax
+  type_constraints : Array[String]
+  soft_keywords : Array[String]
   literal_at : (String, Int32) -> Literal?
   capitalized_after : Array[String]
   contexts : Array[PatternContext]
@@ -137,6 +144,20 @@ pub(all) struct Mismatch {
   line : Int32
   unexpected : Bool
 }
+
+pub(all) struct PathFilter {
+  include_ : Array[PathGlob]
+  exclude : Array[PathGlob]
+}
+pub fn PathFilter::accepts(Self, String) -> Bool
+pub fn PathFilter::all() -> Self
+
+pub struct PathGlob {
+  source : String
+  // private fields
+}
+pub fn PathGlob::matches(Self, String) -> Bool
+pub fn PathGlob::new(String) -> Result[Self, String]
 
 pub struct Pattern {
   text : String
@@ -167,6 +188,7 @@ pub(all) struct Rule {
   formula : Formula
   fix : String?
   metadata : @json.Json
+  paths : PathFilter
 }
 pub fn Rule::check(Self, SyntaxTree, Budget) -> Array[Finding] raise BudgetExceeded
 

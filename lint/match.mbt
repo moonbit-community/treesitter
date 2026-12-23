@@ -176,6 +176,9 @@ fn Matcher::node(
   if node.error {
     return false
   }
+  if self.constrained(pattern, node) is Some(inner) {
+    return self.node(pattern, inner, k)
+  }
   match pattern {
     // A labelled argument is not an expression.
     Metavariable(name) =>
@@ -218,6 +221,25 @@ fn Matcher::node(
       node.named && self.bind_nodes(name, [index][:], node.start, k)
     Tree(tree) => self.subtree(tree, index, k)
   }
+}
+
+///|
+/// The code without its type, if `node` is `(e : t)` and the pattern is not
+/// about types. A metavariable stands for all of it.
+fn Matcher::constrained(
+  self : Matcher,
+  pattern : PatternNode,
+  node : SyntaxNode,
+) -> Int32? {
+  if node.broken || !self.language.type_constraints.contains(node.kind) {
+    return None
+  }
+  match pattern {
+    Tree(tree) if tree.kind != node.kind => ()
+    AnyString | StringRegex(_) | StringMetavariable(_) => ()
+    _ => return None
+  }
+  node.children.iter().find_first(i => self.tree.nodes[i].named)
 }
 
 ///|
