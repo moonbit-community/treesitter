@@ -149,9 +149,16 @@ found repo/lib/a.ml repo/lib/b.ml
 printf 'b.ml\n' > repo/lib/.gitignore
 expect 1 scan -c rules.yaml repo/lib
 found repo/lib/a.ml
-printf ':include \n' > repo/lib/.semgrepignore
-expect 2 scan -c rules.yaml repo/lib
-contains err '`:include` without a file'
+for line in ':include ' ':include'; do
+  printf '%s\n' "$line" > repo/lib/.semgrepignore
+  expect 2 scan -c rules.yaml repo/lib
+  contains err '`:include` without a file'
+done
+# A `:` is nothing special in a .gitignore.
+printf ':include\t.gitignore\n' > repo/lib/.semgrepignore
+printf ':a\nb.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
 rm repo/lib/.semgrepignore repo/lib/.gitignore repo/lib/b.ml
 
 # `paths` of rules are relative to the repository, wherever the scan starts.

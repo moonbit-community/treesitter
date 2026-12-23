@@ -650,6 +650,14 @@ test "code with a type" {
 }
 
 ///|
+test "a type in a labelled argument" {
+  for pattern in ["f ~x", "f ~x:x"] {
+    assert_eq(matches(pattern, "let _ = f ~x:(x : int)").length(), 1)
+    assert_eq(matches(pattern, "let _ = f ~x:(y : int)").length(), 0)
+  }
+}
+
+///|
 test "deeply nested types" {
   let depth = 20000
   let code = "let _ = f \{"(".repeat(depth)}1\{" : t)".repeat(depth)}"

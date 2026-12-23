@@ -64,7 +64,9 @@ In the directories to scan, these leave out files and directories:
 - `--exclude PATTERN`, any number of times, whatever the ignore files say.
 
 The root of the project is the closest directory with a `.git`, or without one
-the directory to scan. The ignore files from there down to the directory to
+the directory to scan (for a file, the directory it is in). Each path given has
+one root: a repository inside it, such as a submodule, does not start another.
+The ignore files from there down to the directory to
 scan count too, and a directory to scan can be ignored itself. A file given by
 name is checked even when an ignore file lists it, but not when `--exclude` does.
 

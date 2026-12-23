@@ -94,11 +94,9 @@ let posix_classes : Array[String] = [
 fn class_regex(glob : StringView) -> (String, Int32)? {
   let regex = StringBuilder()
   let mut i = 1
-  if i < glob.length() && glob[i] is ('!' | '^') {
-    regex.write_string("[[^/]&&[^")
+  let negated = i < glob.length() && glob[i] is ('!' | '^')
+  if negated {
     i += 1
-  } else {
-    regex.write_string("[[^/]&&[")
   }
   // The character at `at`, and where the next one is.
   fn character(at : Int32) -> (Char, Int32)? {
@@ -114,8 +112,8 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
     let rest = glob.clamped_view(start=i)
     // `]` is an ordinary character at the start.
     if rest is [']', ..] && i > first {
-      regex.write_string("]]")
-      return Some((regex.to_string(), i + 1))
+      let not = if negated { "^" } else { "" }
+      return Some(("[[^/]&&[\{not}\{regex}]]", i + 1))
     }
     if rest is ['[', ':', .. name] &&
       name.find(":]") is Some(length) &&
@@ -130,9 +128,9 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
       after != ']' &&
       character(i + 1) is Some((last, next)) {
       i = next
-      // As in Git, nothing is in a range that goes backwards.
+      write_literal(regex, c)
+      // As in Git, a range that goes backwards has only its first character.
       if c <= last {
-        write_literal(regex, c)
         regex.write_char('-')
         write_literal(regex, last)
       }

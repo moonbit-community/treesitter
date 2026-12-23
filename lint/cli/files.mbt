@@ -118,11 +118,14 @@ async fn FileFilter::add_ignore_files(
         patterns.push(line.to_owned())
         continue
       }
-      guard line.strip_prefix(":include ") is Some(included) else {
-        failed(path, "unknown directive `\{line.trim()}`")
-        continue
+      let included = match line.trim().strip_prefix(":include") {
+        Some([] | [' ' | '\t', ..] as included) => included.trim()
+        _ => {
+          failed(path, "unknown directive `\{line.trim()}`")
+          continue
+        }
       }
-      let included = match included.trim() {
+      let included = match included {
         ['.', '/', .. rest] => rest.to_owned()
         [] => {
           failed(path, "`:include` without a file")
@@ -143,7 +146,8 @@ async fn FileFilter::add_ignore_files(
         }
       }
       for line in text.split("\n") {
-        if line is [':', ..] {
+        // `:` is nothing special to Git.
+        if line is [':', ..] && included != ".gitignore" {
           failed(other, "an included file cannot have directives")
         } else {
           patterns.push(line.to_owned())

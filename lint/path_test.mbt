@@ -61,6 +61,11 @@ test "special characters of globs" {
   assert_true(glob("[a&&b]", "&"))
   assert_true(glob("[+z-a]", "+"))
   assert_false(glob("[+z-a]", "b"))
+  assert_true(glob("a[!z-a]b", "axb"))
+  assert_false(glob("a[!z-a]b", "a/b"))
+  assert_false(glob("a[!z-a]b", "azb"))
+  assert_true(glob("a[z-a]b", "azb"))
+  assert_false(glob("a[z-a]b", "aab"))
   assert_true(glob("a[[:digit:]_].ml", "a1.ml"))
   assert_true(glob("a[[:digit:]_].ml", "a_.ml"))
   assert_false(glob("a[[:digit:]_].ml", "ab.ml"))
@@ -74,7 +79,6 @@ test "special characters of globs" {
   assert_false(glob("\\*.ml", "a.ml"))
   assert_true(glob("a[b", "a[b"))
   assert_true(@lint.PathGlob::new("/") is Err(_))
-  assert_true(@lint.PathGlob::new("[z-a]") is Err(_))
 }
 
 ///|

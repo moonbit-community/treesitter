@@ -28,7 +28,8 @@ jobs:
         run: |
           core=true
           if [ "$EVENT" = pull_request ]; then
-            files=$(git diff --name-only HEAD^1 HEAD)
+            # Without renames, the old path of a moved file counts too.
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD)
             echo "$files"
             if ! echo "$files" | grep -vE '^(lint/|sgrep/|tools/lint/|[^/]*\.md$)' > /dev/null; then
               core=false

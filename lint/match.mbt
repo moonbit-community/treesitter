@@ -621,8 +621,15 @@ fn Matcher::labels(
         (Some(pattern), Some(value)) => self.node(pattern, value, next)
         // `~x` is short for `~x:x`.
         (Some(pattern), None) => self.node(pattern, label, next)
-        (None, Some(value)) =>
+        (None, Some(value)) => {
+          let mut value = value
+          while self.constrained(pattern.label, self.tree.nodes[value])
+                is Some(inner) {
+            self.budget.step()
+            value = inner
+          }
           self.tree.same_code(label, value, () => self.budget.step()) && next()
+        }
       }
     })
     used[j] = false
