@@ -6,6 +6,8 @@
 /// `*`, `?` and `[...]` never match a `/`; `**` stands for any directories.
 fn glob_regex(glob : StringView) -> String {
   let regex = StringBuilder()
+  // After a `[` that is not closed, no other one is looked at.
+  let mut closed = true
   let mut i = 0
   while i < glob.length() {
     let rest = glob.clamped_view(start=i)
@@ -29,16 +31,13 @@ fn glob_regex(glob : StringView) -> String {
         regex.write_string("[^/]")
         i += 1
       }
-      ['[', ..] =>
+      ['[', ..] if closed =>
         match class_regex(rest) {
           Some((class, length)) => {
             regex.write_string(class)
             i += length
           }
-          None => {
-            regex.write_string("\\[")
-            i += 1
-          }
+          None => closed = false
         }
       ['\\', c, ..] => {
         write_literal(regex, c)
@@ -89,6 +88,10 @@ let posix_classes : Array[String] = [
 ]
 
 ///|
+/// The length of the longest of these.
+let posix_class_length : Int32 = 6
+
+///|
 /// The regular expression for the `[...]` that `glob` starts with, and its
 /// length in the glob. `None` when it is not closed.
 fn class_regex(glob : StringView) -> (String, Int32)? {
@@ -116,7 +119,7 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
       return Some(("[[^/]&&[\{not}\{regex}]]", i + 1))
     }
     if rest is ['[', ':', .. name] &&
-      name.find(":]") is Some(length) &&
+      name.clamped_view(end=posix_class_length + 2).find(":]") is Some(length) &&
       posix_classes.contains(name.clamped_view(end=length).to_owned()) {
       regex.write_string("[:\{name.clamped_view(end=length)}:]")
       i += length + 4

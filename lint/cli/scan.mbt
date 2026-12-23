@@ -289,8 +289,10 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     fix: matches.get_flag("autofix"),
     dry_run: matches.get_flag("dryrun"),
   }
-  for path, relative in files {
-    let rules = rules.filter(rule => rule.paths.accepts(relative))
+  for path, relatives in files {
+    let rules = rules.filter(rule => {
+      relatives.iter().any(relative => rule.paths.accepts(relative))
+    })
     if rules.is_empty() {
       continue
     }

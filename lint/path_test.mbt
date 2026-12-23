@@ -78,6 +78,12 @@ test "special characters of globs" {
   assert_true(glob("\\*.ml", "*.ml"))
   assert_false(glob("\\*.ml", "a.ml"))
   assert_true(glob("a[b", "a[b"))
+  assert_true(glob("[[:digit:]][[:xdigit:]]", "1f"))
+  // Linear, not quadratic.
+  for part in ["[", "[:", "[a"] {
+    let text = part.repeat(20000)
+    ignore(@lint.IgnoreRules::new().add("", "\{text}\n[\{text}"))
+  }
   assert_true(@lint.PathGlob::new("/") is Err(_))
 }
 

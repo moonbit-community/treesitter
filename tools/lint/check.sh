@@ -165,6 +165,15 @@ done
 rm repo/lib/.semgrepignore pipe
 printf ':include ../../../../../../../../../../../../dev/zero\n' > repo/lib/.semgrepignore
 expect 2 scan -c rules.yaml repo/lib
+# A byte order mark is not part of the first pattern.
+for file in .gitignore .semgrepignore; do
+  rm repo/lib/.semgrepignore
+  printf '\357\273\277b.ml\n' > "repo/lib/$file"
+  expect 1 scan -c rules.yaml repo/lib
+  found repo/lib/a.ml
+  printf '' > repo/lib/.gitignore
+  printf '' >> repo/lib/.semgrepignore
+done
 # A `:` is nothing special in a .gitignore.
 printf ':include\t.gitignore\n' > repo/lib/.semgrepignore
 printf ':a\nb.ml\n' > repo/lib/.gitignore
@@ -188,6 +197,12 @@ expect 1 scan -c paths.yaml repo
 found repo/src/a.ml
 (cd repo/src && expect 1 scan -c ../../paths.yaml . && found a.ml)
 expect 0 scan -c paths.yaml repo/src/ppx/a.ml
+# Without a repository each path is a root, and one of them is enough.
+mkdir -p plain/src
+cp repo/src/a.ml plain/src
+(cd plain && expect 1 scan -c ../paths.yaml src . && found src/a.ml)
+(cd plain && expect 1 scan -c ../paths.yaml . src && found src/a.ml)
+rm -r plain
 # A file that is not for any rule is not even read.
 printf 'let = =\n' > repo/lib/broken.ml
 expect 1 scan -c paths.yaml --strict repo

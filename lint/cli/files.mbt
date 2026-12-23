@@ -87,7 +87,9 @@ async fn FileFilter::locate(
 /// Reading a device or a pipe, which a repository can name, may never end.
 async fn read_ignore_file(path : String) -> String {
   guard @fs.kind(path, follow_symlink=true) is Regular else { raise NotRegular }
-  read_text(path)
+  let text = read_text(path)
+  // Git skips a byte order mark too.
+  text.strip_prefix("\u{FEFF}").unwrap_or(text).to_owned()
 }
 
 ///|
@@ -213,16 +215,24 @@ async fn FileFilter::start(
 ///|
 /// Add the files at a path to `files`: itself, or what is in the directory and
 /// accepted. Each comes with its path from the root of the project, which is
-/// only looked for when there is a `filter`. A path that is a file is there
+/// only looked for when there is a `filter`. Outside of Git repositories there
+/// can be several, as each path to scan is a root. A path that is a file is there
 /// whatever the ignore files say. Links to directories are not followed, so
 /// there are no cycles.
 async fn find_files(
   path : String,
   accept : (String) -> Bool,
-  files : Map[String, String],
+  files : Map[String, Array[String]],
   failed : (String, String) -> Unit,
   filter? : FileFilter,
 ) -> Unit {
+  fn add(path : String, relative : String) -> Unit {
+    let known = files.get_or_init(path, () => [])
+    if !known.contains(relative) {
+      known.push(relative)
+    }
+  }
+
   let kind = @fs.kind(path, follow_symlink=true) catch {
     e => {
       failed(path, error_message(e))
@@ -242,9 +252,7 @@ async fn find_files(
       }
       None => path
     }
-    if !files.contains(path) {
-      files[path] = relative
-    }
+    add(path, relative)
     return
   }
   let start = match filter {
@@ -296,11 +304,10 @@ async fn find_files(
           }
         Regular | SymLink =>
           if accept(name) &&
-            !files.contains(path) &&
             (@fs.kind(path, follow_symlink=true) catch { _ => Unknown })
             is Regular &&
             !is_left_out(relative, false) {
-            files[path] = relative
+            add(path, relative)
           }
         _ => ()
       }
