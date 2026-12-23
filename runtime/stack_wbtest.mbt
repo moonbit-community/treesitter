@@ -9,6 +9,8 @@ test "stack pools drop references to released nodes" {
   let version = stack.copy_version(0)
   stack.push(version, Subtree::null(), false, 200)
   ignore(stack.pop_count(version, 3))
+  // Unlike this, an unforked `pop_count` uses no iterators.
+  ignore(stack.pop_pending(version))
   stack.clear()
   assert_eq(stack.node_pool.length(), max_node_pool_size)
   for node in stack.node_pool {
