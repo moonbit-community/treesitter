@@ -127,6 +127,10 @@ contains err 'left out 2 paths'
 expect 1 scan -c rules.yaml repo/src/b_test.ml repo/vendor/a.ml
 found repo/src/b_test.ml repo/vendor/a.ml
 expect 0 scan -c rules.yaml --exclude '*_test.ml' repo/src/b_test.ml
+# What is excluded is not even looked into.
+printf ':unknown\n' > repo/bench/.semgrepignore
+expect 0 scan -c rules.yaml --exclude /bench repo/bench
+rm repo/bench/.semgrepignore
 expect 2 scan -c rules.yaml --exclude / repo
 contains err 'is empty'
 printf ':unknown\n' > repo/lib/.semgrepignore
@@ -138,7 +142,14 @@ printf '!a.ml\n' > repo/lib/keep.txt
 printf 'let a = [1] @ b\n' > repo/lib/b.ml
 expect 1 scan -c rules.yaml repo/lib
 found repo/lib/a.ml
-rm repo/lib/.semgrepignore repo/lib/b.ml
+# Also when that is the .gitignore, which may be missing.
+printf '!b.ml\n:include .gitignore\n' > repo/lib/.semgrepignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+printf 'b.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
+rm repo/lib/.semgrepignore repo/lib/.gitignore repo/lib/b.ml
 
 # `paths` of rules are relative to the repository, wherever the scan starts.
 cat > paths.yaml <<'EOF'

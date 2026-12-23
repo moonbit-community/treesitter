@@ -136,7 +136,9 @@ fn check(
 }
 
 ///|
-/// Run the rules of a YAML text on code. `path` chooses the grammar.
+/// Run the rules of a YAML text on code. `path` chooses the grammar. As in
+/// `treesitter-lint test`, rules run whatever their `paths`: the page has one
+/// file, which is in no project.
 #export_name("lint")
 pub fn lint(path : String, code : String, rules : String) -> String {
   let file = @rules.load(rules, [@ocaml.ocaml])

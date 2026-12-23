@@ -63,6 +63,13 @@ fn write_literal(regex : StringBuilder, c : Char) -> Unit {
 }
 
 ///|
+/// The names in `[[:digit:]]`.
+let posix_classes : Array[String] = [
+  "alnum", "alpha", "blank", "cntrl", "digit", "graph", "lower", "print", "punct",
+  "space", "upper", "xdigit",
+]
+
+///|
 /// The regular expression for the `[...]` that `glob` starts with, and its
 /// length in the glob. `None` when it is not closed.
 fn class_regex(glob : StringView) -> (String, Int32)? {
@@ -91,6 +98,11 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
           },
         )
         i += 1
+      }
+      ['[', ':', .. rest] if rest.find(":]") is Some(length) &&
+        posix_classes.contains(rest.clamped_view(end=length).to_owned()) => {
+        regex.write_string("[:\{rest.clamped_view(end=length)}:]")
+        i += length + 4
       }
       ['\\', c, ..] => {
         write_literal(regex, c)

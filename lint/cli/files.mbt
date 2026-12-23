@@ -123,11 +123,12 @@ async fn FileFilter::add_ignore_files(
         continue
       }
       let included = included.trim().to_owned()
-      if included == ".gitignore" {
-        // Already there, unless --no-git-ignore says otherwise.
+      let other = join_path(directory, included)
+      // Common in these files, whether there is one or not.
+      if included == ".gitignore" &&
+        (!self.git_ignore || !(@fs.exists(other) catch { _ => false })) {
         continue
       }
-      let other = join_path(directory, included)
       let text = read_text(other) catch {
         e => {
           failed(other, error_message(e))
@@ -164,7 +165,7 @@ priv struct FoundDirectory {
 
 ///|
 /// The directory to start from, with the ignore files of those around it.
-/// `None` when they list it or a directory it is in.
+/// `None` when they or `--exclude` list it or a directory it is in.
 async fn FileFilter::start(
   self : FileFilter,
   path : String,
@@ -182,7 +183,7 @@ async fn FileFilter::start(
         failed,
       )
       around = join_path(around, name.to_owned())
-      if rules.ignores(around, is_directory=true) {
+      if rules.ignores(around, is_directory=true) || self.excludes(around) {
         self.ignored += 1
         return None
       }
