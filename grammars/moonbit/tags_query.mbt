@@ -35,6 +35,8 @@ pub let tags_query : String =
   #|    (identifier) @name) @definition.class
   #|   (extenum_definition
   #|    (identifier) @name) @definition.class
+  #|   (enumview_definition
+  #|    (identifier) @name) @definition.class
   #|   (error_type_definition
   #|    (identifier) @name) @definition.class
   #| ]

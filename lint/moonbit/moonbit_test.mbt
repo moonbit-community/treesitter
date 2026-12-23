@@ -41,8 +41,7 @@ fn check_file(
 }
 
 ///|
-/// What `pattern` matches in the body of a function. In the code, no name after
-/// a `;` can start with `f`: the scanner of the grammar loses that letter.
+/// What `pattern` matches in the body of a function.
 #callsite(autofill(loc))
 fn check(
   pattern : String,
@@ -283,6 +282,34 @@ test "cases match in any order" {
   check("p(fn { A => $X; ... })", "p(fn { B => 2; A => 1 })", [
     "p(fn { B => 2; A => 1 })",
   ])
+}
+
+///|
+test "patterns of bytes" {
+  let code = "match x { [u16le(k), ..] => 1; Some(v) => 2 }"
+  check("match $X { [u16le($Y), ..] => 1; ... }", code, [code])
+  check("match $X { [u16be($Y), ..] => 1; ... }", code, [])
+  // `$C` is a constructor.
+  check("match $X { $C($Y) => 2; ... }", code, [code])
+  check("match $X { $C($Y) => 1; ... }", code, [])
+}
+
+///|
+test "after a semicolon" {
+  check("foo($X)", "a(); foo(1); f(2)", ["foo(1)"])
+  check("f($X)", "a(); f(1)\na();\nf(2)", ["f(1)", "f(2)"])
+}
+
+///|
+test "MoonBit 1.0" {
+  check("try? $X", "let a = try? f(); let b = try! f()", ["try? f()"])
+  check("$L~: { ... }", "out~: { break out~ 1 }", ["out~: { break out~ 1 }"])
+  check("not($X)", "not(a); !b", ["not(a)"])
+  let code = "enumview V {\n  A(Int)\n  B\n} for T with view(self) { A(1) }"
+  @debug.assert_eq(
+    matches("enumview $V { ...; B; ... } for T with $F(self) { ... }", code),
+    [code],
+  )
 }
 
 ///|

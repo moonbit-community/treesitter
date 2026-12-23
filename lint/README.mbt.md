@@ -222,9 +222,11 @@ A pattern is read as statements in a block, or else as definitions. So
   pattern that has the `match`, or as `Some($X) => ...`.
 - `...` in the code, for what is still to be written, only matches `$X`.
 - There cannot be metavariables in `\{...}` in a string.
-- After a `;` that ends a statement, the grammar loses the `f` or `fo` at the start
-  of a name, and the `#` of an attribute: in `a(); foo()` it reads `o()`. `moon fmt`
-  leaves no such `;`.
+- In a case, `$C($X)` is a constructor with an argument. For the patterns of bytes
+  write the name, as in `[u16le($X), ..]`.
+- `var x = 1` and `let mut x = 1` are different code. An attribute of a constructor
+  without arguments is not ignored: `enum $E { A }` does not match
+  `enum E { #deprecated A }`.
 
 ## Differences from Semgrep
 

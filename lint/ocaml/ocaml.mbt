@@ -88,6 +88,7 @@ pub let ocaml : @lint.Language = {
   capitalized_after: ["open", "include", "module", "functor"],
   dotted_modules: true,
   foreign_kinds: [],
+  fixed_names: [],
   contexts: [
     { before: "", after: "", prefix: "", suffix: "", select: Whole, },
     // let $X = $E in
