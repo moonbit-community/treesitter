@@ -127,19 +127,20 @@ pub fn[T] Content::deserialize_vec(
 
 ///|
 /// The field index of a struct field key (serde_derive's field identifier
-/// visitor through `ContentDeserializer::deserialize_identifier`), or -1 for
-/// an unknown field, which is ignored.
+/// visitor through `ContentDeserializer::deserialize_identifier`), or `None`
+/// for an unknown field, which is ignored.
 fn Content::field_index(
   self : Content,
   fields : Array[String],
-) -> Int32 raise JsonError {
+) -> Int32? raise JsonError {
   match self {
-    String(s) =>
-      match fields.search(s) {
-        Some(i) => i
-        None => -1
+    String(s) => fields.search(s)
+    U64(v) =>
+      if v < fields.length().to_uint64() {
+        Some(v.to_int())
+      } else {
+        None
       }
-    U64(v) => if v < fields.length().to_uint64() { v.to_int() } else { -1 }
     _ => raise invalid_type(self.unexpected(), "field identifier")
   }
 }
@@ -169,8 +170,7 @@ pub fn[T] Content::deserialize_struct(
       let present = Array::make(n, false)
       for pair in pairs {
         let (key, value) = pair
-        let i = key.field_index(fields)
-        if i >= 0 {
+        if key.field_index(fields) is Some(i) {
           if present[i] {
             raise duplicate_field(fields[i])
           }

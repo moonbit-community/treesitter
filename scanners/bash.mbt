@@ -127,18 +127,11 @@ fn bash_in_error_recovery(valid_symbols : ArrayView[Bool]) -> Bool {
 }
 
 ///|
-fn bash_reset_string(string : Array[Int32]) -> Unit {
-  if string.length() > 0 {
-    string.clear()
-  }
-}
-
-///|
 fn BashHeredoc::reset(self : BashHeredoc) -> Unit {
   self.is_raw = false
   self.started = false
   self.allows_indent = false
-  bash_reset_string(self.delimiter)
+  self.delimiter.clear()
 }
 
 ///|
@@ -326,7 +319,7 @@ fn bash_scan_heredoc_start(
     lexer.lookahead == '\\'
   let found_delimiter = bash_advance_word(lexer, heredoc.delimiter)
   if !found_delimiter {
-    bash_reset_string(heredoc.delimiter)
+    heredoc.delimiter.clear()
     return false
   }
   found_delimiter
@@ -352,7 +345,7 @@ fn bash_scan_heredoc_end_identifier(
   heredoc : BashHeredoc,
   lexer : @runtime.Lexer,
 ) -> Bool {
-  bash_reset_string(heredoc.current_leading_word)
+  heredoc.current_leading_word.clear()
   // Scan the first 'n' characters on this line, to see if they match the
   // heredoc delimiter
   let mut size = 0

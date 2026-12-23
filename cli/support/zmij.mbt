@@ -8,28 +8,25 @@
 ///|
 /// The shortest round-trip digits of a positive finite double and the
 /// decimal exponent of the first digit.
-fn shortest_digits(f : Double) -> (String, Int32) {
+fn shortest_digits(f : Double) -> (StringView, Int32) {
   let s = f.to_string()
-  let (mantissa, exp) = match s.find("e") {
-    Some(i) => {
-      let mut j = i + 1
-      let negative = s[j] == '-'
-      if s[j] == '-' || s[j] == '+' {
+  let (mantissa, exp) = match s.split_once("e") {
+    Some((mantissa, exp_str)) => {
+      let mut j = 0
+      let negative = exp_str[0] == '-'
+      if exp_str[0] == '-' || exp_str[0] == '+' {
         j += 1
       }
       let mut e = 0
-      while j < s.length() {
-        e = e * 10 + (s[j].to_int() - '0')
+      while j < exp_str.length() {
+        e = e * 10 + (exp_str[j].to_int() - '0')
         j += 1
       }
-      (s[:i].to_owned(), if negative { -e } else { e })
+      (mantissa, if negative { -e } else { e })
     }
-    None => (s, 0)
+    None => (s[:], 0)
   }
-  let int_len = match mantissa.find(".") {
-    Some(i) => i
-    None => mantissa.length()
-  }
+  let int_len = mantissa.find(".").unwrap_or(mantissa.length())
   let all = mantissa.replace(old=".", new="")
   let mut lz = 0
   while lz < all.length() && all[lz] == '0' {
@@ -39,7 +36,7 @@ fn shortest_digits(f : Double) -> (String, Int32) {
   while end > lz + 1 && all[end - 1] == '0' {
     end -= 1
   }
-  (all[lz:end].to_owned(), int_len - 1 - lz + exp)
+  (all[lz:end], int_len - 1 - lz + exp)
 }
 
 ///|
@@ -63,26 +60,26 @@ pub fn zmij_format(f : Double) -> String {
   if dec_exp >= -5 && dec_exp <= 15 {
     if length - 1 <= dec_exp {
       // 1234e7 -> 12340000000.0
-      sb.write_string(digits)
+      sb.write_view(digits)
       sb.write_string("0".repeat(dec_exp - (length - 1)))
       sb.write_string(".0")
     } else if 0 <= dec_exp {
       // 1234e-2 -> 12.34
-      sb.write_string(digits[:dec_exp + 1].to_owned())
+      sb.write_view(digits[:dec_exp + 1])
       sb.write_char('.')
-      sb.write_string(digits[dec_exp + 1:].to_owned())
+      sb.write_view(digits[dec_exp + 1:])
     } else {
       // 1234e-6 -> 0.001234
       sb.write_string("0.")
       sb.write_string("0".repeat(-dec_exp - 1))
-      sb.write_string(digits)
+      sb.write_view(digits)
     }
   } else {
     // 1234e30 -> 1.234e33
-    sb.write_string(digits[:1].to_owned())
+    sb.write_view(digits[:1])
     if length > 1 {
       sb.write_char('.')
-      sb.write_string(digits[1:].to_owned())
+      sb.write_view(digits[1:])
     }
     sb.write_char('e')
     sb.write_char(if dec_exp >= 0 { '+' } else { '-' })

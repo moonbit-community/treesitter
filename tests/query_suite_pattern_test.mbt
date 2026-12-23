@@ -138,7 +138,7 @@ fn Pattern::random_pattern_for_node(
 ///|
 fn Pattern::write_to_string(
   self : Pattern,
-  string : StringBuilder,
+  string : &Logger,
   indent : Int32,
 ) -> Unit {
   if self.field is Some(field) {
@@ -176,9 +176,7 @@ fn Pattern::write_to_string(
 
 ///|
 impl Show for Pattern with fn output(self, logger) {
-  let result = StringBuilder()
-  self.write_to_string(result, 0)
-  logger.write_string(result.to_string())
+  self.write_to_string(logger, 0)
 }
 
 ///|
@@ -210,7 +208,7 @@ fn Pattern::matches_in_tree(
 
   // Upstream uses `sort_unstable`; a stable sort is one of its valid
   // outcomes (matches that compare equal keep their discovery order).
-  stable_sort_by(matches, Match::cmp)
+  matches.mut_view().stable_sort_by(Match::cmp)
   for m in matches {
     m.last_node = None
   }
@@ -336,44 +334,6 @@ fn compare_depth_first(a : @treesitter.Node, b : @treesitter.Node) -> Int32 {
     c
   } else {
     b_end.compare(a_end)
-  }
-}
-
-///|
-/// A stable merge sort by `cmp` (Rust's `sort_by`).
-fn[T] stable_sort_by(array : Array[T], cmp : (T, T) -> Int32) -> Unit {
-  let n = array.length()
-  if n < 2 {
-    return
-  }
-  let mut src = array.copy()
-  let mut dst = array.copy()
-  let mut width = 1
-  while width < n {
-    let mut lo = 0
-    while lo < n {
-      let mid = if lo + width < n { lo + width } else { n }
-      let hi = if lo + 2 * width < n { lo + 2 * width } else { n }
-      let mut i = lo
-      let mut j = mid
-      for k in lo..<hi {
-        if i < mid && (j >= hi || cmp(src[i], src[j]) <= 0) {
-          dst[k] = src[i]
-          i += 1
-        } else {
-          dst[k] = src[j]
-          j += 1
-        }
-      }
-      lo = hi
-    }
-    let t = src
-    src = dst
-    dst = t
-    width *= 2
-  }
-  for k in 0..<n {
-    array[k] = src[k]
   }
 }
 

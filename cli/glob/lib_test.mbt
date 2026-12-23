@@ -92,10 +92,7 @@ async test "test_iteration_errors" {
   let iter = @glob.glob(root + "/*")
 
   // GlobErrors shouldn't halt iteration
-  let next = iter.next()
-  assert_true(next is Some(_))
-  let err = next.unwrap()
-  guard err is Err(err) else { fail("expected an error") }
+  guard iter.next() is Some(Err(err)) else { fail("expected an error") }
   assert_true(@support.path_eq(err.path(), root))
   inspect(
     @support.io_error_message(err.error()),
@@ -380,13 +377,7 @@ test "test_matches_path" {
 ///|
 test "test_path_join" {
   let pattern = @support.path_join("one", "**/*.rs")
-  let ok = try {
-    @glob.Pattern::new(pattern) |> ignore
-    true
-  } catch {
-    _ => false
-  }
-  assert_true(ok)
+  @glob.Pattern::new(pattern) |> ignore
 }
 
 // Traversal tests (not upstream). The expected outputs were produced by

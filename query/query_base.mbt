@@ -387,17 +387,6 @@ fn finished_state_precedes(
 }
 
 ///|
-fn finished_state_swap(
-  states : Array[QueryState],
-  a : Int32,
-  b : Int32,
-) -> Unit {
-  let tmp = states[a]
-  states[a] = states[b]
-  states[b] = tmp
-}
-
-///|
 fn finished_state_sift_down(
   states : Array[QueryState],
   index : Int32,
@@ -420,7 +409,7 @@ fn finished_state_sift_down(
     if smallest == index {
       break
     }
-    finished_state_swap(states, index, smallest)
+    states.swap(index, smallest)
     index = smallest
   }
 }
@@ -435,7 +424,7 @@ fn finished_state_sift_up(
   while index > 0 {
     let parent = (index - 1) / 2
     if finished_state_precedes(states[index], states[parent], pool) {
-      finished_state_swap(states, index, parent)
+      states.swap(index, parent)
       index = parent
     } else {
       break
@@ -448,13 +437,7 @@ fn finished_state_pop(
   states : Array[QueryState],
   pool : CaptureListPool,
 ) -> Unit {
-  if states.length() > 1 {
-    states[0] = states[states.length() - 1]
-  }
-  ignore(states.pop())
-  if states.length() > 0 {
-    finished_state_sift_down(states, 0, pool)
-  }
+  finished_state_erase(states, 0, pool)
 }
 
 ///|
@@ -464,18 +447,16 @@ fn finished_state_erase(
   index : Int32,
   pool : CaptureListPool,
 ) -> Unit {
-  if index == states.length() - 1 {
-    ignore(states.pop())
-    return
-  }
-  states[index] = states[states.length() - 1]
-  ignore(states.pop())
-  // The replacement element may need to go up or down.
-  if index > 0 &&
-    finished_state_precedes(states[index], states[(index - 1) / 2], pool) {
-    finished_state_sift_up(states, index, pool)
-  } else {
-    finished_state_sift_down(states, index, pool)
+  guard states.pop() is Some(last) else { return }
+  if index < states.length() {
+    states[index] = last
+    // The replacement element may need to go up or down.
+    if index > 0 &&
+      finished_state_precedes(states[index], states[(index - 1) / 2], pool) {
+      finished_state_sift_up(states, index, pool)
+    } else {
+      finished_state_sift_down(states, index, pool)
+    }
   }
 }
 
@@ -492,80 +473,32 @@ pub(all) enum Quantifier {
 
 ///|
 fn quantifier_mul(left : Quantifier, right : Quantifier) -> Quantifier {
-  match left {
-    Zero => Zero
-    ZeroOrOne =>
-      match right {
-        Zero => Zero
-        ZeroOrOne | One => ZeroOrOne
-        ZeroOrMore | OneOrMore => ZeroOrMore
-      }
-    ZeroOrMore =>
-      match right {
-        Zero => Zero
-        _ => ZeroOrMore
-      }
-    One => right
-    OneOrMore =>
-      match right {
-        Zero => Zero
-        ZeroOrOne | ZeroOrMore => ZeroOrMore
-        One | OneOrMore => OneOrMore
-      }
+  match (left, right) {
+    (Zero, _) | (_, Zero) => Zero
+    (One, q) | (q, One) => q
+    (OneOrMore, OneOrMore) => OneOrMore
+    (ZeroOrOne, ZeroOrOne) => ZeroOrOne
+    _ => ZeroOrMore
   }
 }
 
 ///|
 fn quantifier_join(left : Quantifier, right : Quantifier) -> Quantifier {
-  match left {
-    Zero =>
-      match right {
-        Zero => Zero
-        ZeroOrOne | One => ZeroOrOne
-        ZeroOrMore | OneOrMore => ZeroOrMore
-      }
-    ZeroOrOne =>
-      match right {
-        Zero | ZeroOrOne | One => ZeroOrOne
-        ZeroOrMore | OneOrMore => ZeroOrMore
-      }
-    ZeroOrMore => ZeroOrMore
-    One =>
-      match right {
-        Zero | ZeroOrOne => ZeroOrOne
-        ZeroOrMore => ZeroOrMore
-        One => One
-        OneOrMore => OneOrMore
-      }
-    OneOrMore =>
-      match right {
-        Zero | ZeroOrOne | ZeroOrMore => ZeroOrMore
-        One | OneOrMore => OneOrMore
-      }
+  match (left, right) {
+    (Zero, Zero) => Zero
+    (One, One) => One
+    (One | OneOrMore, One | OneOrMore) => OneOrMore
+    (Zero | ZeroOrOne | One, Zero | ZeroOrOne | One) => ZeroOrOne
+    _ => ZeroOrMore
   }
 }
 
 ///|
 fn quantifier_add(left : Quantifier, right : Quantifier) -> Quantifier {
-  match left {
-    Zero => right
-    ZeroOrOne =>
-      match right {
-        Zero => ZeroOrOne
-        ZeroOrOne | ZeroOrMore => ZeroOrMore
-        One | OneOrMore => OneOrMore
-      }
-    ZeroOrMore =>
-      match right {
-        Zero | ZeroOrOne | ZeroOrMore => ZeroOrMore
-        One | OneOrMore => OneOrMore
-      }
-    One =>
-      match right {
-        Zero => One
-        _ => OneOrMore
-      }
-    OneOrMore => OneOrMore
+  match (left, right) {
+    (Zero, q) | (q, Zero) => q
+    (One | OneOrMore, _) | (_, One | OneOrMore) => OneOrMore
+    _ => ZeroOrMore
   }
 }
 

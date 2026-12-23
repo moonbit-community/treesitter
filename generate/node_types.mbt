@@ -87,12 +87,8 @@ pub impl Default for VariableInfo with fn default() {
 ///|
 /// Upstream `VariableInfo::clone`.
 fn VariableInfo::clone(self : VariableInfo) -> VariableInfo {
-  let fields : Map[StrId, FieldInfo] = Map([])
-  for name, info in self.fields {
-    fields[name] = info.clone()
-  }
   {
-    fields,
+    fields: self.fields.map((_, info) => info.clone()),
     children: self.children.clone(),
     children_without_fields: self.children_without_fields.clone(),
     has_multi_step_production: self.has_multi_step_production,
@@ -505,50 +501,31 @@ fn validate_supertype_structure(
       abort("unreachable")
     }
     if result[supertype_index].has_multi_step_production {
-      let variable = syntax_grammar.variables[supertype_index]
+      let supertype = str_pool.resolve(
+        syntax_grammar.variables[supertype_index].name,
+      )
       // A production can expand to multiple nodes directly or through a hidden child.
       // In the latter case, include that child's name in the diagnostic.
-
-      let mut hidden_child_name : String? = None
       let (prod_start, prod_end) = syntax_grammar.variable_prod_ids(
         supertype_index,
       )
-      // Upstream breaks out of the labeled `'productions` loop; `found` plays
-      // that role here.
-      let mut found = false
       for original_prod_id in prod_start..<prod_end {
-        let production_ids = production_ids_for(inlines, original_prod_id)
-        for prod_id in production_ids {
-          if syntax_grammar.production(prod_id).steps.length() != 1 {
-            continue
+        for prod_id in production_ids_for(inlines, original_prod_id) {
+          if syntax_grammar.production(prod_id).steps is [step] &&
+            !child_type_is_visible(step.child_type(default_aliases)) &&
+            !syntax_grammar.supertype_symbols.contains(step.symbol) &&
+            step.symbol.non_terminal_index() is Some(index) &&
+            result[index].has_multi_step_production {
+            raise InvalidSupertype({
+              supertype,
+              child: Some(
+                str_pool.resolve(syntax_grammar.variables[index].name),
+              ),
+            })
           }
-          let step = syntax_grammar.production(prod_id).steps[0]
-          let child_symbol = step.symbol
-          let child_type = step.child_type(default_aliases)
-          let child_is_hidden = !child_type_is_visible(child_type) &&
-            !syntax_grammar.supertype_symbols.contains(child_symbol)
-          let hidden_child_index = match child_symbol.non_terminal_index() {
-            Some(index) if child_is_hidden => Some(index)
-            _ => None
-          }
-          hidden_child_name = match hidden_child_index {
-            Some(index) if result[index].has_multi_step_production =>
-              Some(str_pool.resolve(syntax_grammar.variables[index].name))
-            _ => None
-          }
-          if hidden_child_name is Some(_) {
-            found = true
-            break
-          }
-        }
-        if found {
-          break
         }
       }
-      raise InvalidSupertype({
-        supertype: str_pool.resolve(variable.name),
-        child: hidden_child_name,
-      })
+      raise InvalidSupertype({ supertype, child: None, })
     }
   }
 }
@@ -591,11 +568,7 @@ fn get_aliases_by_symbol(
 ) -> Map[Symbol, @sorted_set.SortedSet[Alias?]] {
   let aliases_by_symbol : Map[Symbol, @sorted_set.SortedSet[Alias?]] = Map([])
   for symbol, alias in default_aliases {
-    aliases_by_symbol[symbol] = {
-      let aliases = @sorted_set.SortedSet([])
-      aliases.insert(Some(alias))
-      aliases
-    }
+    aliases_by_symbol[symbol] = SortedSet([Some(alias)])
   }
   for extra_symbol in syntax_grammar.extra_symbols {
     if !default_aliases.contains(extra_symbol) {
@@ -625,11 +598,7 @@ fn get_aliases_by_symbol(
       }
     }
   }
-  aliases_by_symbol[Symbol::non_terminal(0)] = {
-    let aliases = @sorted_set.SortedSet([])
-    aliases.insert(None)
-    aliases
-  }
+  aliases_by_symbol[Symbol::non_terminal(0)] = SortedSet([None])
   aliases_by_symbol
 }
 

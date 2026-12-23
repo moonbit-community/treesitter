@@ -52,7 +52,7 @@ async test "next_capture shares a match's capture list between its captures" {
   inspect(i, content="0")
   inspect(m.captures.length(), content="4000")
   inspect(
-    m.captures.iter().all(c => c.index == 0 && c.node.start_byte() > 0),
+    m.captures.all(c => c.index == 0 && c.node.start_byte() > 0),
     content="true",
   )
   inspect(m.captures[1].node.start_byte(), content="4")

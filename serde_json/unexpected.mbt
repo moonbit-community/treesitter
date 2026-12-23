@@ -124,55 +124,26 @@ fn shortest_decimal(f : Double) -> (Bool, String, Int32) {
   // `Double::to_string` prints the shortest round-trip digits, either as a
   // plain decimal or as `d.ddde±x`.
   let text = f.abs().to_string()
-  let (mantissa, exp10) = match text.find("e") {
-    Some(i) => {
-      let exponent = text[i + 1:].to_owned()
-      let exponent = if exponent.has_prefix("+") {
-        exponent[1:].to_owned()
-      } else {
-        exponent
-      }
-      (text[:i].to_owned(), parse_decimal_int(exponent))
-    }
-    None => (text, 0)
+  let (mantissa, exp10) = match text.split_once("e") {
+    Some((m, e)) => (m, parse_decimal_int(e))
+    None => (text[:], 0)
   }
-  // Collect the digits and the position of the decimal point.
-  let sb = StringBuilder()
-  let mut point = -1
-  let mut count = 0
-  for c in mantissa {
-    if c == '.' {
-      point = count
-    } else {
-      sb.write_char(c)
-      count += 1
-    }
-  }
-  if point < 0 {
-    point = count
-  }
-  let all = sb.to_string()
-  // Strip leading zeros (moving the point) and trailing zeros.
-  let mut start = 0
-  while start < all.length() - 1 && all[start] == '0' {
-    start += 1
-  }
-  let mut end = all.length()
-  while end > start + 1 && all[end - 1] == '0' {
-    end -= 1
-  }
-  let digits = all[start:end].to_owned()
+  let point = mantissa.find(".").unwrap_or(mantissa.length())
+  let all = mantissa.replace(old=".", new="")
+  let without_leading = all.trim_start(chars="0")
+  let start = all.length() - without_leading.length()
+  let digits = without_leading.trim_end(chars="0").to_owned()
   (negative, digits, point - start - 1 + exp10)
 }
 
 ///|
-fn parse_decimal_int(s : String) -> Int32 {
+fn parse_decimal_int(s : StringView) -> Int32 {
   let mut negative = false
   let mut value = 0
   for c in s {
     if c == '-' {
       negative = true
-    } else {
+    } else if c != '+' {
       value = value * 10 + (c.to_int() - '0'.to_int())
     }
   }
@@ -274,19 +245,15 @@ fn rust_debug_escapes(c : Char) -> Bool {
   if cp >= 0x20 && cp < 0x7f {
     return false
   }
-  let ranges = rust_debug_escaped_ranges
-  let mut lo = 0
-  let mut hi = ranges.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let (start, end) = ranges[mid]
-    if cp < start {
-      hi = mid
-    } else if cp > end {
-      lo = mid + 1
+  rust_debug_escaped_ranges.binary_search_by(range => {
+    let (start, end) = range
+    if end < cp {
+      -1
+    } else if start > cp {
+      1
     } else {
-      return true
+      0
     }
-  }
-  false
+  })
+  is Ok(_)
 }

@@ -290,11 +290,7 @@ pub fn LookaheadIterator::reset_state(
   self : LookaheadIterator,
   state : Int32,
 ) -> Bool {
-  if state >= self.language.state_count {
-    return false
-  }
-  self.reset_to(self.language.lookaheads(state))
-  true
+  self.reset(self.language, state)
 }
 
 ///|
@@ -542,13 +538,15 @@ pub fn Language::next_state(
     state >= self.state_count {
     0
   } else if symbol < self.token_count {
-    let actions = self.actions(state, symbol)
-    if actions.length() > 0 {
-      if actions[actions.length() - 1] is Shift(state=next, extra~, ..) {
-        return if extra { state } else { next }
+    if self.actions(state, symbol) is [.., Shift(state=next, extra~, ..)] {
+      if extra {
+        state
+      } else {
+        next
       }
+    } else {
+      0
     }
-    0
   } else {
     self.lookup(state, symbol)
   }
@@ -575,12 +573,10 @@ pub fn Language::symbol_for_name(
   string : StringView,
   is_named : Bool,
 ) -> Int32 {
-  let string_bytes = @utf8.encode(string)
-  if is_named &&
-    string_bytes.length() == 5 &&
-    c_name_equals(b"ERROR", string_bytes) {
+  if is_named && string == "ERROR" {
     return ts_builtin_sym_error
   }
+  let string_bytes = @utf8.encode(string)
   let count = self.symbol_count_with_aliases() & 0xFFFF
   for i in 0..<count {
     let metadata = self.symbol_metadata_of(i)
@@ -680,8 +676,8 @@ fn c_byte(s : Bytes, i : Int32) -> Int32 {
 /// the first differing bytes (as the macOS/glibc implementations do).
 fn strncmp(a : Bytes, b : Bytes, n : Int32) -> Int32 {
   for i in 0..<n {
-    let ca = if i < a.length() { a[i].to_int() } else { 0 }
-    let cb = if i < b.length() { b[i].to_int() } else { 0 }
+    let ca = c_byte(a, i)
+    let cb = c_byte(b, i)
     if ca != cb {
       return ca - cb
     }

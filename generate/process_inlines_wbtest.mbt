@@ -23,9 +23,7 @@ fn add_variable(
   for prod in prods {
     let (steps, dynamic_prec) = prod
     let steps_start = out.steps.length()
-    for step in steps {
-      out.steps.push(step)
-    }
+    out.steps.append(steps)
     out.productions.push({
       steps_start,
       steps_len: steps.length(),
@@ -45,19 +43,18 @@ fn inlined(
   prod_id : Int32,
   step : Int32,
 ) -> (Array[Int32], Array[(Array[ProductionStep], Int32)])? {
-  match map.map.get((prod_id, step)) {
-    None => None
-    Some(ids) => {
-      let prods = ids.map(id => {
-        let p = out.productions[id]
-        (
-          out.steps[p.steps_start:p.steps_start + p.steps_len].to_owned(),
-          p.dynamic_precedence,
-        )
-      })
-      Some((ids.copy(), prods))
-    }
-  }
+  map.map
+  .get((prod_id, step))
+  .map(ids => {
+    let prods = ids.map(id => {
+      let p = out.productions[id]
+      (
+        out.steps[p.steps_start:p.steps_start + p.steps_len].to_owned(),
+        p.dynamic_precedence,
+      )
+    })
+    (ids, prods)
+  })
 }
 
 ///|

@@ -81,9 +81,7 @@ pub fn BitVec::resize(self : BitVec, new_len : Int32, val : Bool) -> Unit {
   self.ensure_words(new_words)
   if new_words > old_words {
     let fill : UInt64 = if val { 0UL.lnot() } else { 0 }
-    for i in old_words..<new_words {
-      self.words[i] = fill
-    }
+    self.words.fill(fill, start=old_words, end=new_words)
     // When setting bits to true, clear any bits in the last word that fall
     // beyond new_len.
     if val && new_len % 64 != 0 {
@@ -92,9 +90,7 @@ pub fn BitVec::resize(self : BitVec, new_len : Int32, val : Bool) -> Unit {
     }
   } else if new_words < old_words {
     // Zero out truncated words so stale data is never visible.
-    for i in new_words..<old_words {
-      self.words[i] = 0
-    }
+    self.words.fill(0, start=new_words, end=old_words)
   }
   self.len = new_len
 }
@@ -131,9 +127,7 @@ pub fn BitVec::pop(self : BitVec) -> Bool? {
 ///|
 /// Unsets every bit, keeping the length.
 pub fn BitVec::unset_all(self : BitVec) -> Unit {
-  for i in 0..<self.words_in_use() {
-    self.words[i] = 0
-  }
+  self.words.fill(0, end=self.words_in_use())
 }
 
 ///|
@@ -160,12 +154,7 @@ pub fn BitVec::insert_all(self : BitVec, other : BitVec) -> Bool {
 
 ///|
 pub fn BitVec::copy(self : BitVec) -> BitVec {
-  let n = self.words_in_use()
-  let words = Array::make(n, 0UL)
-  for i in 0..<n {
-    words[i] = self.words[i]
-  }
-  { words, len: self.len, }
+  { words: self.words[:self.words_in_use()].to_owned(), len: self.len, }
 }
 
 ///|

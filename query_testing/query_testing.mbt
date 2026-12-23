@@ -167,16 +167,6 @@ fn char_indices(bytes : BytesView) -> Array[(Int32, Char)] {
 }
 
 ///|
-/// `char::is_whitespace`: the Unicode `White_Space` property.
-fn is_whitespace(c : Char) -> Bool {
-  match c.to_int() {
-    0x09..<=0x0D | 0x20 | 0x85 | 0xA0 | 0x1680 | 0x2000..<=0x200A => true
-    0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 => true
-    _ => false
-  }
-}
-
-///|
 /// Parse the given source code, finding all of the comments that contain
 /// highlighting assertions. Return a vector of (position, expected highlight
 /// name) pairs.
@@ -248,7 +238,7 @@ pub fn parse_position_comments(
                 negative = true
                 arrow_end += i + 1
                 break
-              } else if !is_whitespace(c) {
+              } else if !c.is_whitespace() {
                 break
               }
             }
@@ -297,9 +287,9 @@ pub fn parse_position_comments(
     let mut assertion = assertion
     for ;; {
       let row = assertion.position.row
-      let on_assertion_line = assertion_ranges[i:]
-        .iter()
-        .any(range => range.0.row == row)
+      let on_assertion_line = assertion_ranges[i:].any(range => {
+        range.0.row == row
+      })
       let on_empty_line = lines[row].length() <= assertion.position.column
       if on_assertion_line || on_empty_line {
         if row > 0 {
@@ -328,7 +318,10 @@ pub fn parse_position_comments(
   // Upstream uses `sort_unstable_by_key`; ties (several assertions at one
   // position) are kept in order here, which is what Rust's unstable sort does
   // for slices of up to 20 elements (insertion sort).
-  stable_sort_by_position(result)
+  // Assertions at equal positions keep their order.
+  result
+  .mut_view()
+  .stable_sort_by((a, b) => Compare::compare(a.position, b.position))
   result
 }
 
@@ -351,24 +344,22 @@ pub fn assert_expected_captures(
   assertions : ArrayView[Assertion],
 ) -> Int32 raise QueryTestError {
   for assertion in assertions {
-    let found = infos
+    let end_column = assertion_end_column(
+      assertion.position.column,
+      assertion.length,
+    )
+    let assertion_end = Utf8Point::new(assertion.position.row, end_column)
+    guard infos
       .iter()
-      .find_first(p => {
-        let assertion_end = Utf8Point::new(
-          assertion.position.row,
-          assertion_end_column(assertion.position.column, assertion.length),
-        )
-        assertion.position >= p.start && assertion_end < p.end
-      })
-    if found is Some(found) {
-      if assertion.expected_capture_name != found.name && found.name != "name" {
-        raise Message(
-          "Assertion failed: at \{found.start}, found \{found.name}, expected \{assertion.expected_capture_name}",
-        )
-      }
-    } else {
+      .find_first(p => assertion.position >= p.start && assertion_end < p.end)
+      is Some(found) else {
       raise Message(
-        "Assertion failed: could not match \{assertion.expected_capture_name} at row \{assertion.position.row}, column \{assertion_end_column(assertion.position.column, assertion.length)}",
+        "Assertion failed: could not match \{assertion.expected_capture_name} at row \{assertion.position.row}, column \{end_column}",
+      )
+    }
+    if assertion.expected_capture_name != found.name && found.name != "name" {
+      raise Message(
+        "Assertion failed: at \{found.start}, found \{found.name}, expected \{assertion.expected_capture_name}",
       )
     }
   }
@@ -382,20 +373,5 @@ fn has_utf8_text(node : @treesitter.Node, source : Bytes) -> Bool {
     _ => false
   } noraise {
     _ => true
-  }
-}
-
-///|
-/// Sort assertions by position, keeping assertions at equal positions in
-/// order (insertion sort).
-fn stable_sort_by_position(assertions : Array[Assertion]) -> Unit {
-  for i in 1..<assertions.length() {
-    let item = assertions[i]
-    let mut j = i
-    while j > 0 && assertions[j - 1].position > item.position {
-      assertions[j] = assertions[j - 1]
-      j -= 1
-    }
-    assertions[j] = item
   }
 }

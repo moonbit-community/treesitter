@@ -4,30 +4,6 @@
 // generator (`generate_parser` + `get_test_language`).
 
 ///|
-/// The number of matches a `QueryMatches` iterator yields (`.count()`).
-fn[T : @treesitter.TextProvider] m5_count_matches(
-  matches : @treesitter.QueryMatches[T],
-) -> Int32 {
-  let mut count = 0
-  while matches.next() is Some(_) {
-    count += 1
-  }
-  count
-}
-
-///|
-/// The number of captures a `QueryCaptures` iterator yields (`.count()`).
-fn[T : @treesitter.TextProvider] m5_count_captures(
-  captures : @treesitter.QueryCaptures[T],
-) -> Int32 {
-  let mut count = 0
-  while captures.next() is Some(_) {
-    count += 1
-  }
-  count
-}
-
-///|
 async test "grammar_with_aliased_literal_query" {
   // module.exports = grammar({
   //   name: 'test',
@@ -186,18 +162,20 @@ async test "query_execution_with_timeout" {
     }
   }
   let cursor = @treesitter.QueryCursor::new()
-  let matches = m5_count_matches(
-    cursor.matches_with_options(
+  let matches = cursor
+    .matches_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
       @treesitter.QueryCursorOptions::new(progress_callback~),
-    ),
-  )
+    )
+    .iter()
+    .count()
   assert_true(matches < count)
-  let matches = m5_count_matches(
-    cursor.matches(query, tree.root_node(), utf8(source_code)),
-  )
+  let matches = cursor
+    .matches(query, tree.root_node(), utf8(source_code))
+    .iter()
+    .count()
   assert_eq(matches, count)
 }
 
@@ -222,7 +200,7 @@ async test "query_progress_callback_lives_as_long_as_matches" {
     utf8(source_code),
     @treesitter.QueryCursorOptions::new(progress_callback~),
   )
-  assert_eq(m5_count_matches(matches), 1000)
+  assert_eq(matches.iter().count(), 1000)
   assert_true(callback_was_called)
 }
 
@@ -245,14 +223,15 @@ async test "query_captures_progress_callback_stops_behind_an_open_match" {
     @treesitter.ControlFlow::Break
   }
   let cursor = @treesitter.QueryCursor::new()
-  let captures = m5_count_captures(
-    cursor.captures_with_options(
+  let captures = cursor
+    .captures_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
       @treesitter.QueryCursorOptions::new(progress_callback~),
-    ),
-  )
+    )
+    .iter()
+    .count()
   assert_true(captures < 1000)
   assert_eq(calls, 1)
 }
@@ -333,11 +312,7 @@ async test "query_progress_callback_halts_for_good" {
     utf8(source_code),
     @treesitter.QueryCursorOptions::new(progress_callback~),
   )
-  let mut count = 0
-  while matches.next() is Some(_) {
-    count += 1
-  }
-  assert_true(count < 1000)
+  assert_true(matches.iter().count() < 1000)
 
   // Asking the cursor for more after a cancellation does not resume the query.
   stop.val = false
@@ -361,14 +336,15 @@ async test "query_progress_callback_keeps_up_with_in_progress_states" {
     @treesitter.ControlFlow::Continue
   }
   let cursor = @treesitter.QueryCursor::new()
-  let matches = m5_count_matches(
-    cursor.matches_with_options(
+  let matches = cursor
+    .matches_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
       @treesitter.QueryCursorOptions::new(progress_callback~),
-    ),
-  )
+    )
+    .iter()
+    .count()
   assert_eq(matches, 0)
   assert_true(calls > depth, msg="\{calls} calls for \{depth} nested arrays")
 }
@@ -419,7 +395,6 @@ async test "query_execution_with_points_causing_underflow" {
 ///|
 async test "wildcard_behavior_before_anchor" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let _ = parser_for(language)
   let source =
     #|
     #|        (a, b)
@@ -499,7 +474,6 @@ async test "pattern_alternatives_follow_last_child_constraint" {
 ///|
 async test "wildcard_parent_allows_fallible_child_patterns" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let _ = parser_for(language)
   let source_code =
     #|
     #|function foo() {
@@ -759,23 +733,14 @@ async test "query_assertion_on_unreachable_node_with_child" {
     #|}
   let (parser_name, parser_code) = generate_parser(grammar_json)
   let language = get_test_language(parser_name, parser_code, None)
-  let query_result = try
-    @treesitter.Query::new(language, "(await_binding \"await\")")
-  catch {
-    e => Err(e)
-  } noraise {
-    q => Ok(q)
-  }
-  assert_true(query_result is Err(_))
-  guard query_result is Err(error) else { return }
   assert_eq(
-    error,
+    query_error(language, "(await_binding \"await\")"),
     QueryError(
       kind=Structure,
       row=0,
       offset=0,
       column=0,
-      message=["(await_binding \"await\")", "^"].join("\n"),
+      message="(await_binding \"await\")\n^",
     ),
   )
 }

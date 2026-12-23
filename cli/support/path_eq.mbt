@@ -118,14 +118,7 @@ pub fn path_file_name(path : String) -> String? {
 pub fn path_strip_prefix(path : String, base : String) -> String? {
   let (comps, ends) = components_with_ends(path)
   let prefix = path_components(base)
-  if prefix.length() > comps.length() {
-    return None
-  }
-  for i, c in prefix {
-    if comps[i] != c {
-      return None
-    }
-  }
+  guard comps.has_prefix(prefix) else { return None }
   let k = prefix.length()
   let mut start = 0
   // `len_before_body` while the front is still before the body.

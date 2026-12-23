@@ -709,7 +709,7 @@ fn HsEnv::advance_until_char(self : HsEnv, i : Int32, c : Int32) -> Int32 {
 
 ///|
 fn HsEnv::has_contexts(self : HsEnv) -> Bool {
-  self.state.contexts.length() != 0
+  !self.state.contexts.is_empty()
 }
 
 ///|
@@ -721,17 +721,14 @@ fn HsEnv::push_context(self : HsEnv, sort : Int32, indent : UInt32) -> Unit {
 ///|
 /// Remove a layout context from the stack.
 fn HsEnv::pop(self : HsEnv) -> Unit {
-  if self.has_contexts() {
-    self.state.contexts.pop() |> ignore
-  }
+  self.state.contexts.pop() |> ignore
 }
 
 ///|
 fn HsEnv::current_context(self : HsEnv) -> Int32 {
-  if self.has_contexts() {
-    self.state.contexts[self.state.contexts.length() - 1].sort
-  } else {
-    HS_NO_CONTEXT
+  match self.state.contexts.last() {
+    Some(ctx) => ctx.sort
+    None => HS_NO_CONTEXT
   }
 }
 
@@ -1483,15 +1480,11 @@ fn HsEnv::token_end_layout_texp(self : HsEnv) -> Int32 {
 
 ///|
 fn HsEnv::force_end_context(self : HsEnv) -> Int32 {
-  let mut i = self.state.contexts.length() - 1
-  while i >= 0 {
-    let ctx = self.state.contexts[i].sort
-    let s = hs_context_end_sym(ctx)
-    self.pop()
+  while self.state.contexts.pop() is Some(ctx) {
+    let s = hs_context_end_sym(ctx.sort)
     if s != HS_FAIL && self.valid(s) {
       return hs_finish(s, "force_end_context")
     }
-    i -= 1
   }
   HS_FAIL
 }

@@ -201,11 +201,7 @@ test "parse_grammar regex flags and interning order" {
   // Strings are interned in upstream's order: precedences, then each rule's
   // name followed by its body (content before the wrapper's own strings), the
   // word, and finally the grammar name.
-  let strings = []
-  for i in 0..<grammar.pool.str_pool.strings.length() {
-    strings.push(grammar.pool.str_pool.strings[i])
-  }
-  assert_eq(strings, [
+  assert_eq(grammar.pool.str_pool.strings, [
     "", "end", "p", "source", "id", "a+", "i", "f", "[a-z]+", "flags",
   ])
 }

@@ -23,18 +23,20 @@ fn look_matches(look : @hir.Look, hay : BytesView, at : Int32) -> Bool {
     WordUnicodeNegate => {
       // Neither `\b` nor `\B` is satisfied inside invalid UTF-8.
       let before = if at > 0 {
-        if !decode_last_ok(hay, at) {
+        let cp = decode_last(hay, at)
+        if cp < 0 {
           return false
         }
-        word_char_rev(hay, at)
+        @hir.is_word_character(cp)
       } else {
         false
       }
       let after = if at < len {
-        if decode_utf8(hay, at).0 < 0 {
+        let (cp, _) = decode_utf8(hay, at)
+        if cp < 0 {
           return false
         }
-        word_char_fwd(hay, at)
+        @hir.is_word_character(cp)
       } else {
         false
       }
@@ -46,28 +48,20 @@ fn look_matches(look : @hir.Look, hay : BytesView, at : Int32) -> Bool {
     WordEndUnicode => word_char_rev(hay, at) && !word_char_fwd(hay, at)
     WordStartHalfAscii => !word_byte_before(hay, at)
     WordEndHalfAscii => !word_byte_after(hay, at)
-    WordStartHalfUnicode => {
-      let before = if at > 0 {
-        if !decode_last_ok(hay, at) {
-          return false
-        }
-        word_char_rev(hay, at)
+    WordStartHalfUnicode =>
+      if at <= 0 {
+        true
       } else {
-        false
+        let cp = decode_last(hay, at)
+        cp >= 0 && !@hir.is_word_character(cp)
       }
-      !before
-    }
-    WordEndHalfUnicode => {
-      let after = if at < len {
-        if decode_utf8(hay, at).0 < 0 {
-          return false
-        }
-        word_char_fwd(hay, at)
+    WordEndHalfUnicode =>
+      if at >= len {
+        true
       } else {
-        false
+        let (cp, _) = decode_utf8(hay, at)
+        cp >= 0 && !@hir.is_word_character(cp)
       }
-      !after
-    }
   }
 }
 
@@ -104,12 +98,6 @@ fn word_char_fwd(hay : BytesView, at : Int32) -> Bool {
 fn word_char_rev(hay : BytesView, at : Int32) -> Bool {
   let cp = decode_last(hay, at)
   cp >= 0 && @hir.is_word_character(cp)
-}
-
-///|
-/// Whether regex-automata's `utf8::decode_last(&hay[..at])` succeeds.
-fn decode_last_ok(hay : BytesView, at : Int32) -> Bool {
-  decode_last(hay, at) >= 0
 }
 
 ///|

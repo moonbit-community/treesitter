@@ -138,16 +138,6 @@ fn Deserializer::next_or_eof(self : Deserializer) -> Byte raise JsonError {
 }
 
 ///|
-/// `peek_or_eof`.
-fn Deserializer::peek_or_eof(self : Deserializer) -> Byte raise JsonError {
-  if self.index < self.slice.length() {
-    self.slice[self.index]
-  } else {
-    raise self.read_error(EofWhileParsingString)
-  }
-}
-
-///|
 /// `parse_escape` with `validate`: the escape after a consumed `\`.
 fn Deserializer::parse_escape(
   self : Deserializer,
@@ -183,16 +173,7 @@ fn Deserializer::parse_unicode_escape(
     return
   }
   let n1 = n
-  if self.peek_or_eof() == b'\\' {
-    self.index += 1
-  } else {
-    self.index += 1
-    raise self.read_error(UnexpectedEndOfHexEscape)
-  }
-  if self.peek_or_eof() == b'u' {
-    self.index += 1
-  } else {
-    self.index += 1
+  if self.next_or_eof() != b'\\' || self.next_or_eof() != b'u' {
     raise self.read_error(UnexpectedEndOfHexEscape)
   }
   let n2 = self.decode_hex_escape()

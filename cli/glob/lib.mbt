@@ -63,57 +63,22 @@ pub async fn glob(pattern : String) -> Paths {
 }
 
 ///|
-/// Return an iterator that produces all the `Path`s that match the given
-/// pattern using the specified match options, which may be absolute or relative
-/// to the current working directory.
-///
-/// This may return an error (a `PatternError`) if the pattern is invalid.
-///
-/// This function accepts Unix shell style patterns as described by
-/// `Pattern::new(..)`.  The options given are passed through unchanged to
-/// `Pattern::matches_with(..)` with the exception that
-/// `require_literal_separator` is always set to `true` regardless of the value
-/// passed to this function.
-///
-/// Paths are yielded in alphabetical order.
 pub async fn glob_with(pattern : String, options : MatchOptions) -> Paths {
   // (`check_windows_verbatim` is always false and `to_scope` is the identity
   // on Unix.)
 
   // make sure that the pattern is valid first, else early return with error
   let _ = Pattern::new(pattern)
-  let components = @support.path_components(pattern)
-  let mut first = 0
-  while first < components.length() && components[first] is RootDir {
-    first += 1
+  let (scope, rest) = match pattern.strip_prefix("/") {
+    Some(rest) => ("/", rest)
+    None => (".", pattern.clamped_view())
   }
-  let rest = collect_path(components[first:])
-  let normalized_pattern = collect_path(components[:])
-  let root_len = @support.utf8_len(normalized_pattern) - @support.utf8_len(rest)
-  let root = if root_len > 0 {
-    Some(pattern.unsafe_substring(start=0, end=utf8_index(pattern, root_len)))
-  } else {
-    None
-  }
-  let scope = root.unwrap_or(".")
   let scope = PathWrapper::from_path(scope)
   let dir_patterns = []
-  let pattern_len = @support.utf8_len(pattern)
-  let start = utf8_index(
-    pattern,
-    if root_len < pattern_len {
-      root_len
-    } else {
-      pattern_len
-    },
-  )
-  let components = split_terminator(
-    pattern.unsafe_substring(start~, end=pattern.length()),
-  )
-  for component in components {
+  for component in split_terminator(rest) {
     dir_patterns.push(Pattern::new(component))
   }
-  if root_len == pattern_len {
+  if rest.is_empty() {
     dir_patterns.push({
       original: "",
       tokens: [],
@@ -128,11 +93,11 @@ pub async fn glob_with(pattern : String, options : MatchOptions) -> Paths {
 
 ///|
 /// `str::split_terminator(path::is_separator)`.
-fn split_terminator(s : String) -> Array[String] {
+fn split_terminator(s : StringView) -> Array[String] {
   if s.is_empty() {
     return []
   }
-  let parts = s.split("/").map(p => p.to_owned()).collect()
+  let parts = s.split("/").map(p => p.to_owned()).to_array()
   if parts.last() is Some("") {
     parts.pop() |> ignore
   }
@@ -140,57 +105,16 @@ fn split_terminator(s : String) -> Array[String] {
 }
 
 ///|
-/// The index in `s` of the character that starts at UTF-8 byte offset
-/// `bytes` (Rust's `&s[..bytes]`).
-fn utf8_index(s : String, bytes : Int32) -> Int32 {
-  let mut n = 0
-  let mut index = 0
-  for c in s {
-    if n >= bytes {
-      break
-    }
-    let code = c.to_int()
-    n += if code < 0x80 {
-      1
-    } else if code < 0x800 {
-      2
-    } else if code < 0x10000 {
-      3
-    } else {
-      4
-    }
-    index += if code >= 0x10000 { 2 } else { 1 }
-  }
-  index
-}
-
-///|
-/// `PathBuf::push` (Unix): an absolute `path` replaces `buf`; otherwise a
-/// separator is added unless `buf` is empty or already ends with one.
-fn path_push(buf : String, path : String) -> String {
+/// `Path::join` (Unix): an absolute `path` replaces `base`; otherwise a
+/// separator is added unless `base` is empty or already ends with one.
+fn path_join(base : String, path : String) -> String {
   if path.has_prefix("/") {
     path
-  } else if buf.is_empty() || buf.has_suffix("/") {
-    buf + path
+  } else if base.is_empty() || base.has_suffix("/") {
+    base + path
   } else {
-    buf + "/" + path
+    base + "/" + path
   }
-}
-
-///|
-/// `Path::join`.
-fn path_join(base : String, path : String) -> String {
-  path_push(base, path)
-}
-
-///|
-/// `components.collect::<PathBuf>()`.
-fn collect_path(components : ArrayView[@support.PathComponent]) -> String {
-  let mut buf = ""
-  for c in components {
-    buf = path_push(buf, c.as_str())
-  }
-  buf
 }
 
 ///|
@@ -294,11 +218,8 @@ pub async fn Paths::next(self : Paths) -> GlobResult? {
       fill_todo(self.todo, self.dir_patterns, 0, scope, self.options)
     }
   }
-  for ;; {
-    if self.dir_patterns.is_empty() || self.todo.is_empty() {
-      return None
-    }
-    let (path, idx) = match self.todo.pop().unwrap() {
+  while self.todo.pop() is Some(entry) {
+    let (path, idx) = match entry {
       Ok(pair) => pair
       Err(e) => return Some(Err(e))
     }
@@ -344,12 +265,11 @@ pub async fn Paths::next(self : Paths) -> GlobResult? {
     }
 
     // not recursive, so match normally
-    let file_name = match @support.path_file_name(path.path) {
-      // FIXME (#9639): How do we handle non-utf8 filenames?
-      // Ignore them for now; ideally we'd still match them
-      // against a *
-      None => continue
-      Some(x) => x
+    // FIXME (#9639): How do we handle non-utf8 filenames?
+    // Ignore them for now; ideally we'd still match them
+    // against a *
+    guard @support.path_file_name(path.path) is Some(file_name) else {
+      continue
     }
     if self.dir_patterns[idx].matches_with(file_name, self.options) {
       if idx == self.dir_patterns.length() - 1 {
@@ -365,6 +285,7 @@ pub async fn Paths::next(self : Paths) -> GlobResult? {
       }
     }
   }
+  None
 }
 
 ///|
@@ -486,7 +407,7 @@ fn is_separator(c : Char) -> Bool {
 ///
 /// An invalid glob pattern will yield a `PatternError`.
 pub fn Pattern::new(pattern : String) -> Pattern raise PatternError {
-  let chars : Array[Char] = pattern.iter().collect()
+  let chars = pattern.to_array()
   let tokens = []
   let mut is_recursive = false
   let mut has_metachars = false
@@ -510,34 +431,25 @@ pub fn Pattern::new(pattern : String) -> Pattern raise PatternError {
         } else if count == 2 {
           // ** can only be an entire path component
           // i.e. a/**/b is valid, but a**/b or a/**b is not
-          // invalid matches are treated literally
-          let is_valid = if i == 2 || is_separator(chars[i - count - 1]) {
-            // it ends in a '/'
-            if i < chars.length() && is_separator(chars[i]) {
-              i += 1
-              true
-              // or the pattern ends here
-              // this enables the existing globbing mechanism
-            } else if i == chars.length() {
-              true
-              // `**` ends in non-separator
-            } else {
-              raise PatternError(pos=i, msg=error_recursive_wildcards)
-            }
+          if old > 0 && !is_separator(chars[old - 1]) {
             // `**` begins with non-separator
-          } else {
             raise PatternError(pos=old - 1, msg=error_recursive_wildcards)
           }
-          if is_valid {
-            // collapse consecutive AnyRecursiveSequence to a
-            // single one
-
-            let tokens_len = tokens.length()
-            if !(tokens_len > 1 &&
-              tokens[tokens_len - 1] == AnyRecursiveSequence) {
-              is_recursive = true
-              tokens.push(AnyRecursiveSequence)
-            }
+          // it ends in a '/'
+          if i < chars.length() && is_separator(chars[i]) {
+            i += 1
+            // or the pattern ends here
+            // this enables the existing globbing mechanism
+          } else if i < chars.length() {
+            // `**` ends in non-separator
+            raise PatternError(pos=i, msg=error_recursive_wildcards)
+          }
+          // collapse consecutive AnyRecursiveSequence to a
+          // single one
+          let tokens_len = tokens.length()
+          if !(tokens_len > 1 && tokens[tokens_len - 1] == AnyRecursiveSequence) {
+            is_recursive = true
+            tokens.push(AnyRecursiveSequence)
           }
         } else {
           tokens.push(AnySequence)
@@ -545,25 +457,15 @@ pub fn Pattern::new(pattern : String) -> Pattern raise PatternError {
       }
       '[' => {
         has_metachars = true
-        if i + 4 <= chars.length() && chars[i + 1] == '!' {
-          match position(chars, i + 3, ']') {
-            None => ()
-            Some(j) => {
-              let cs = parse_char_specifiers(chars[i + 2:i + 3 + j])
-              tokens.push(AnyExcept(cs))
-              i += j + 4
-              continue
-            }
-          }
-        } else if i + 3 <= chars.length() && chars[i + 1] != '!' {
-          match position(chars, i + 2, ']') {
-            None => ()
-            Some(j) => {
-              let cs = parse_char_specifiers(chars[i + 1:i + 2 + j])
-              tokens.push(AnyWithin(cs))
-              i += j + 3
-              continue
-            }
+        if i + 1 < chars.length() {
+          let negated = chars[i + 1] == '!'
+          let start = if negated { i + 2 } else { i + 1 }
+          if start + 2 <= chars.length() &&
+            chars[start + 1:].search(']') is Some(j) {
+            let cs = parse_char_specifiers(chars[start:start + 1 + j])
+            tokens.push(if negated { AnyExcept(cs) } else { AnyWithin(cs) })
+            i = start + j + 2
+            continue
           }
         }
 
@@ -577,17 +479,6 @@ pub fn Pattern::new(pattern : String) -> Pattern raise PatternError {
     }
   }
   { tokens, original: pattern, is_recursive, has_metachars, }
-}
-
-///|
-/// `chars[start..].iter().position(|x| *x == c)`.
-fn position(chars : Array[Char], start : Int32, c : Char) -> Int32? {
-  for k in start..<chars.length() {
-    if chars[k] == c {
-      return Some(k - start)
-    }
-  }
-  None
 }
 
 ///|
@@ -633,8 +524,7 @@ pub fn Pattern::matches_with(
   str : String,
   options : MatchOptions,
 ) -> Bool {
-  let file : Array[Char] = str.iter().collect()
-  self.matches_from(true, file, 0, 0, options) == Match
+  self.matches_from(true, str.to_array(), 0, 0, options) == Match
 }
 
 ///|
@@ -795,54 +685,34 @@ async fn fill_todo(
       }
     }
     (true, true) => {
-      let dirs : Result[Array[(PathWrapper, String)], Error] = try
-        @fs.readdir(path.path)
-      catch {
-        e => Err(e)
-      } noraise {
-        names => {
-          let children = []
-          for name in names {
-            // We sort by filename a few lines below. However, it is actually quite
-            // expensive to extract the filename from PathBuf. Since we already know the
-            // filename from `DirEntry` here, we store it proactively (we still
-            // have to heap allocate it).
-            // Then we use this cached filename for sorting, and further on work only
-            // with the full path.
-            let child = if curdir { name } else { path_join(path.path, name) }
-            children.push((PathWrapper::from_dir_entry(child), name))
-          }
-          Ok(children)
+      let names = @fs.readdir(path.path) catch {
+        e => {
+          todo.push(Err(GlobError(path=path.path, error=e)))
+          return
         }
       }
-      match dirs {
-        Ok(children) => {
-          let children = if options.require_literal_leading_dot {
-            children.filter(x => !x.1.has_prefix("."))
-          } else {
-            children
-          }
-          // Rust's stable `sort_by` on `OsString`s (bytes, descending); the
-          // names in one directory are distinct, so there are no ties.
-          children.sort_by((p1, p2) => compare_os_str(p2.1, p1.1))
-          for x in children {
-            todo.push(Ok((x.0, idx)))
-          }
+      if options.require_literal_leading_dot {
+        names.retain(name => !name.has_prefix("."))
+      }
+      // Rust's stable `sort_by` on `OsString`s (bytes, descending); the
+      // names in one directory are distinct, so there are no ties.
+      names.sort_by((a, b) => compare_os_str(b, a))
+      for name in names {
+        let child = if curdir { name } else { path_join(path.path, name) }
+        todo.push(Ok((PathWrapper::from_dir_entry(child), idx)))
+      }
 
-          // Matching the special directory entries . and .. that
-          // refer to the current and parent directory respectively
-          // requires that the pattern has a leading dot, even if the
-          // `MatchOptions` field `require_literal_leading_dot` is not
-          // set.
-          if !pattern.tokens.is_empty() && pattern.tokens[0] == Char('.') {
-            for special in [".", ".."] {
-              if pattern.matches_with(special, options) {
-                add(todo, PathWrapper::from_path(path_join(path.path, special)))
-              }
-            }
+      // Matching the special directory entries . and .. that
+      // refer to the current and parent directory respectively
+      // requires that the pattern has a leading dot, even if the
+      // `MatchOptions` field `require_literal_leading_dot` is not
+      // set.
+      if pattern.tokens is [Char('.'), ..] {
+        for special in [".", ".."] {
+          if pattern.matches_with(special, options) {
+            add(todo, PathWrapper::from_path(path_join(path.path, special)))
           }
         }
-        Err(e) => todo.push(Err(GlobError(path=path.path, error=e)))
       }
     }
     (true, false) => () // not a directory, nothing more to find
@@ -853,16 +723,7 @@ async fn fill_todo(
 /// `Ord for OsStr` on Unix: byte-wise comparison of the UTF-8 encodings,
 /// which orders like a comparison of the Unicode scalar values.
 fn compare_os_str(a : String, b : String) -> Int32 {
-  let a : Array[Char] = a.iter().collect()
-  let b : Array[Char] = b.iter().collect()
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let c = a[i].compare(b[i])
-    if c != 0 {
-      return c
-    }
-  }
-  a.length().compare(b.length())
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|
@@ -897,20 +758,11 @@ fn in_char_specifiers(
         // FIXME: work with non-ascii chars properly (issue #1347)
         if !options.case_sensitive &&
           c.is_ascii() &&
-          start.is_ascii() &&
-          end.is_ascii() {
-          let start = ascii_lowercase(start)
-          let end = ascii_lowercase(end)
-          let start_up = ascii_uppercase(start)
-          let end_up = ascii_uppercase(end)
-
-          // only allow case insensitive matching when
-          // both start and end are within a-z or A-Z
-          if start != start_up && end != end_up {
-            let c = ascii_lowercase(c)
-            if c >= start && c <= end {
-              return true
-            }
+          start.is_ascii_alphabetic() &&
+          end.is_ascii_alphabetic() {
+          let c = c.to_ascii_lowercase()
+          if c >= start.to_ascii_lowercase() && c <= end.to_ascii_lowercase() {
+            return true
           }
         }
         if c >= start && c <= end {
@@ -923,29 +775,11 @@ fn in_char_specifiers(
 }
 
 ///|
-fn ascii_lowercase(c : Char) -> Char {
-  if c >= 'A' && c <= 'Z' {
-    (c.to_int() + 32).unsafe_to_char()
-  } else {
-    c
-  }
-}
-
-///|
-fn ascii_uppercase(c : Char) -> Char {
-  if c >= 'a' && c <= 'z' {
-    (c.to_int() - 32).unsafe_to_char()
-  } else {
-    c
-  }
-}
-
-///|
 /// A helper function to determine if two chars are (possibly case-insensitively) equal.
 fn chars_eq(a : Char, b : Char, case_sensitive : Bool) -> Bool {
-  if !case_sensitive && a.is_ascii() && b.is_ascii() {
+  if !case_sensitive {
     // FIXME: work with non-ascii chars properly (issue #9084)
-    ascii_lowercase(a) == ascii_lowercase(b)
+    a.to_ascii_lowercase() == b.to_ascii_lowercase()
   } else {
     a == b
   }

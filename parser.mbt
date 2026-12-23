@@ -111,10 +111,10 @@ pub fn Parser::set_language(
   if !language.is_parseable() {
     raise NotParseable
   }
-  let ok = match language.external_scanner {
-    Some(scanner) => self.raw.set_language(Some(language.raw), scanner~)
-    None => self.raw.set_language(Some(language.raw))
-  }
+  let ok = self.raw.set_language(
+    Some(language.raw),
+    scanner?=language.external_scanner,
+  )
   if !ok {
     self.language = None
     raise NotParseable
@@ -424,7 +424,7 @@ pub fn Parser::set_included_ranges(
   self : Parser,
   ranges : ArrayView[Range],
 ) -> Unit raise IncludedRangesError {
-  let ts_ranges = ranges.iter().map(r => r.to_ts()).to_array()
+  let ts_ranges = ranges.map(Range::to_ts)
   if !self.raw.set_included_ranges(ts_ranges) {
     let mut prev_end_byte = 0
     for i, range in ranges {

@@ -7,7 +7,7 @@
 fn all_subcommands(cmd : @clap.Command) -> Array[(String, String)] {
   let subcmds = subcommands(cmd)
   for sc in cmd.get_subcommands() {
-    subcmds.push_iter(all_subcommands(sc).iter())
+    subcmds.append(all_subcommands(sc))
   }
   subcmds
 }
@@ -32,9 +32,8 @@ fn subcommands(p : @clap.Command) -> Array[(String, String)] {
   let subcmds = []
   for sc in p.get_subcommands() {
     let sc_bin_name = sc.get_bin_name().unwrap()
-    subcmds.push((sc.get_name(), sc_bin_name))
-    for alias in sc.get_visible_aliases() {
-      subcmds.push((alias, sc_bin_name))
+    for name in sc.get_name_and_visible_aliases() {
+      subcmds.push((name, sc_bin_name))
     }
   }
   subcmds
@@ -45,16 +44,11 @@ fn subcommands(p : @clap.Command) -> Array[(String, String)] {
 fn shorts_and_visible_aliases(p : @clap.Command) -> Array[Char] {
   let result = []
   for a in p.get_arguments() {
-    if a.is_positional() {
-      continue
-    }
-    match (a.get_visible_short_aliases(), a.get_short()) {
-      (Some(aliases), Some(short)) => {
-        result.push_iter(aliases.iter())
-        result.push(short)
+    if !a.is_positional() && a.get_short() is Some(short) {
+      if a.get_visible_short_aliases() is Some(aliases) {
+        result.append(aliases)
       }
-      (None, Some(short)) => result.push(short)
-      _ => ()
+      result.push(short)
     }
   }
   result
@@ -65,16 +59,11 @@ fn shorts_and_visible_aliases(p : @clap.Command) -> Array[Char] {
 fn longs_and_visible_aliases(p : @clap.Command) -> Array[String] {
   let result = []
   for a in p.get_arguments() {
-    if a.is_positional() {
-      continue
-    }
-    match (a.get_visible_aliases(), a.get_long()) {
-      (Some(aliases), Some(long)) => {
-        result.push_iter(aliases.iter())
-        result.push(long)
+    if !a.is_positional() && a.get_long() is Some(long) {
+      if a.get_visible_aliases() is Some(aliases) {
+        result.append(aliases)
       }
-      (None, Some(long)) => result.push(long)
-      _ => ()
+      result.push(long)
     }
   }
   result
@@ -122,30 +111,15 @@ fn value_parser_possible_values(
 /// Rust's `str::cmp`: lexicographic by UTF-8 bytes (equivalently, by code
 /// point). MoonBit's `String::compare` orders by length first.
 fn str_cmp(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  for ;; {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-    }
-  }
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|
 /// Rust's `Vec<String>::sort` followed by `dedup`.
 fn sort_dedup(v : Array[String]) -> Array[String] {
   v.sort_by(str_cmp)
-  let result = []
-  for s in v {
-    if result.last() is Some(last) && last == s {
-      continue
-    }
-    result.push(s)
-  }
-  result
+  v.dedup()
+  v
 }
 
 ///|
@@ -174,15 +148,3 @@ fn or_empty(s : String?) -> String {
 }
 
 ///|
-/// A stable sort (Rust's `slice::sort_by`), as insertion sort.
-fn[T] stable_sort_by(v : Array[T], cmp : (T, T) -> Int32) -> Unit {
-  for i in 1..<v.length() {
-    let x = v[i]
-    let mut j = i
-    while j > 0 && cmp(v[j - 1], x) > 0 {
-      v[j] = v[j - 1]
-      j -= 1
-    }
-    v[j] = x
-  }
-}

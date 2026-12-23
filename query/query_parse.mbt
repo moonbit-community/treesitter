@@ -37,18 +37,8 @@ fn symbol_name_bytes(language : @language.Language, symbol : Int32) -> Bytes {
 /// `strncmp(name, string, length) == 0 && !name[length]` over bytes.
 fn c_name_equals(name : Bytes, string : BytesView) -> Bool {
   let length = string.length()
-  for i in 0..<length {
-    let a = if i < name.length() { name[i] } else { b'\x00' }
-    let b = string[i]
-    if a != b {
-      return false
-    }
-    // `strncmp` stops at the first NUL; `!name[length]` is still checked.
-    if a == 0 {
-      break
-    }
-  }
-  name.length() <= length || name[length] == 0
+  c_strncmp(string, name, length) == 0 &&
+  (name.length() <= length || name[length] == 0)
 }
 
 ///|
@@ -58,7 +48,7 @@ fn symbol_for_name(
   string : BytesView,
   is_named : Bool,
 ) -> Int32 {
-  if is_named && string.length() == 5 && c_name_equals(b"ERROR", string) {
+  if is_named && string == b"ERROR"[:] {
     return @language.ts_builtin_sym_error
   }
   let count = language.symbol_count_with_aliases() & 0xFFFF
@@ -428,12 +418,11 @@ fn Query::parse_pattern(
       if stream.is_ident_start() {
         // Parse a normal node name
         stream.scan_identifier()
-        let length = stream.input - node_name
         let name = stream.source[node_name:stream.input]
-        if length == 1 && name[0] == b'_' {
+        if name == b"_"[:] {
           // Parse the wildcard symbol
           symbol = wildcard_symbol
-        } else if length == 7 && c_strncmp(name, b"MISSING", length) == 0 {
+        } else if name == b"MISSING"[:] {
           is_missing = true
           stream.skip_whitespace()
           if stream.is_ident_start() {
@@ -531,7 +520,7 @@ fn Query::parse_pattern(
         if self.language.abi_version >=
           @language.language_version_with_reserved_words {
           let subtypes = self.language.subtypes(step.supertype_symbol)
-          let subtype_is_valid = subtypes.iter().any(s => s == step.symbol)
+          let subtype_is_valid = subtypes.contains(step.symbol)
           // This subtype is not valid for the given supertype.
           if !subtype_is_valid {
             stream.reset(node_name - 1) // reset to the start of the node

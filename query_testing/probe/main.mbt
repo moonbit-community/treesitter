@@ -96,7 +96,7 @@ async fn load_language(name : String) -> @treesitter.Language? {
     return Some(language)
   }
   let allowed = match @env.get_env_var("TS_LANGS") {
-    Some(list) => list.split(",").any(l => l == name)
+    Some(list) => list.split(",").contains(name)
     None => true
   }
   guard allowed else { return None }

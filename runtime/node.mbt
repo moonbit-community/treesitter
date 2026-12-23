@@ -745,7 +745,7 @@ fn Node::child_with_empty_descendant_iterative(
     if resume {
       resume = false
       // resume:
-      if !(iterator.position.bytes <= target_byte || child.child_count() == 0) {
+      if iterator.position.bytes > target_byte && child.child_count() > 0 {
         if child.is_relevant(true) {
           result = child
           found = true
@@ -756,11 +756,9 @@ fn Node::child_with_empty_descendant_iterative(
     }
     // scan:
     let mut descended = false
-    let mut no_descendant = false
     while iterator.next() is Some(next) {
       child = next
       if child.start_byte() > target_byte {
-        no_descendant = true
         break
       }
       if child.same_id(descendant) {
@@ -774,18 +772,6 @@ fn Node::child_with_empty_descendant_iterative(
         descended = true
         break
       }
-      // resume:
-      if iterator.position.bytes <= target_byte || child.child_count() == 0 {
-        continue
-      }
-      if child.is_relevant(true) {
-        result = child
-        found = true
-        break
-      }
-      iterator = child.iterate_children()
-      descended = true
-      break
     }
     if found {
       break
@@ -793,7 +779,6 @@ fn Node::child_with_empty_descendant_iterative(
     if descended {
       continue
     }
-    ignore(no_descendant)
     // no_descendant:
     match stack.pop() {
       Some(frame) => {

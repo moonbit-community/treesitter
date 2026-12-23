@@ -57,8 +57,8 @@ pub async fn Config::find_config_file() -> String? {
   if is_file(xdg_path) {
     return Some(xdg_path)
   }
+  guard @support.home_dir() is Some(home) else { raise HomeDir }
   if @support.current_os == "macos" {
-    guard @support.home_dir() is Some(home) else { raise HomeDir }
     // `etcetera::base_strategy::Apple::data_dir`.
     let legacy_apple_path = @support.path_join(
       home, "Library/Application Support/tree-sitter/config.json",
@@ -77,7 +77,6 @@ pub async fn Config::find_config_file() -> String? {
       return Some(xdg_path)
     }
   }
-  guard @support.home_dir() is Some(home) else { raise HomeDir }
   let legacy_path = @support.path_join(home, ".tree-sitter/config.json")
   if is_file(legacy_path) {
     return Some(legacy_path)

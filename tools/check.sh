@@ -43,4 +43,6 @@ done
   "$ts" parse sample.quoted
 )
 
+sh tools/lint/check.sh
+
 echo "check passed"

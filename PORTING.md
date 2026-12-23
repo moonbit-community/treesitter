@@ -103,8 +103,7 @@ Packages:
      iterates one in a way that can influence output, stop and report it.
    - Rust `sort`, `sort_by`, `sort_by_key` are **stable**. For a natural-order
      sort use core's `arr.mut_view().stable_sort()`; with a comparator or key
-     use `stable_sort_by`/`stable_sort_by_key` (util.mbt; core has no stable
-     `_by` variants). MoonBit's `Array::sort*` are unstable. Rust `sort_unstable*` with possible ties
+     use `stable_sort_by`/`stable_sort_by_key` (util.mbt). MoonBit's `Array::sort*` are unstable. Rust `sort_unstable*` with possible ties
      between distinguishable elements must be flagged in a comment and
      reported.
    - `Vec::dedup` → `dedup` (util.mbt); `Vec::swap_remove` → `swap_remove`.

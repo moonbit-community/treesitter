@@ -83,13 +83,15 @@ fn RenderedParser::to_language(self : RenderedParser) -> @language.Language {
       }
     }
   }
-  let external_scanner_states = []
-  for externals in self.external_lex_states {
-    let row = Array::make(self.external_token_count, false)
+  let external_scanner_states = Array::make(
+    self.external_lex_states.length() * self.external_token_count,
+    false,
+  )
+  for i, externals in self.external_lex_states {
+    let base = i * self.external_token_count
     for index in externals {
-      row[index] = true
+      external_scanner_states[base + index] = true
     }
-    external_scanner_states.push_iter(row.iter())
   }
   let reserved_words = []
   if with_reserved_words && self.reserved_word_sets.length() > 1 {
@@ -250,67 +252,50 @@ fn c_lex_program(program : @language.LexProgram) -> @language.LexProgram {
 /// that are not UTF-8 decode to U+FFFD.
 fn c_string_literal_value(literal : String) -> String {
   let bytes = Buffer(capacity=literal.length())
-  let chars = literal.to_array()
-  let n = chars.length()
-  let mut i = 0
-  while i < n {
-    let c = chars[i]
-    i += 1
-    if c != '\\' || i >= n {
-      bytes.write_char_utf8(c)
-      continue
-    }
-    let e = chars[i]
-    i += 1
-    let byte = match e {
-      'a' => 7
-      'b' => 8
-      'f' => 12
-      'n' => 10
-      'r' => 13
-      't' => 9
-      'v' => 11
-      '0'..<='7' => {
-        let mut value = e.to_int() - '0'.to_int()
-        let mut digits = 1
-        while digits < 3 && i < n && chars[i] is ('0'..<='7') {
-          value = value * 8 + (chars[i].to_int() - '0'.to_int())
-          i += 1
-          digits += 1
-        }
-        value & 0xFF
+  let write_code_point = (digits : StringView) => {
+    bytes.write_char_utf8(
+      digits_value(digits, 16).to_char().unwrap_or('\u{FFFD}'),
+    )
+  }
+  for rest = literal[:] {
+    lexmatch rest {
+      (re"^\\" + (re"[0-7]{1,3}" as digits), after~) => {
+        bytes.write_byte(digits_value(digits, 8).to_byte())
+        continue after
       }
-      'x' => {
-        let mut value = 0
-        while i < n && c_hex_digit(chars[i]) is Some(d) {
-          value = ((value << 4) | d) & 0xFFFF
-          i += 1
-        }
-        value & 0xFF
+      (re"^\\x" + (re"[0-9A-Fa-f]*" as digits), after~) => {
+        bytes.write_byte(digits_value(digits, 16).to_byte())
+        continue after
       }
-      'u' | 'U' => {
-        let len = if e == 'u' { 4 } else { 8 }
-        let mut value = 0
-        let mut digits = 0
-        while digits < len && i < n && c_hex_digit(chars[i]) is Some(d) {
-          value = (value << 4) | d
-          i += 1
-          digits += 1
+      (re"^\\u" + (re"[0-9A-Fa-f]{0,4}" as digits), after~) => {
+        write_code_point(digits)
+        continue after
+      }
+      (re"^\\U" + (re"[0-9A-Fa-f]{0,8}" as digits), after~) => {
+        write_code_point(digits)
+        continue after
+      }
+      (re"^\\" + (re"[abfnrtv]" as escape), after~) => {
+        let byte : Byte = match escape {
+          'a' => 7
+          'b' => 8
+          'f' => 12
+          'n' => 10
+          'r' => 13
+          't' => 9
+          _ => 11
         }
-        match value.to_char() {
-          Some(ch) => bytes.write_char_utf8(ch)
-          None => bytes.write_char_utf8('\u{FFFD}')
-        }
-        continue
+        bytes.write_byte(byte)
+        continue after
       }
       // `\"`, `\'`, `\?`, `\\`, and unknown escapes (which compilers warn
       // about) denote the character itself.
-      _ => {
-        bytes.write_char_utf8(e)
-        continue
+      (re"^\\?" + (re"[^\u{0}]|\u{0}" as c), after~) => {
+        bytes.write_char_utf8(c)
+        continue after
       }
+      _ => break
     }
-    bytes.write_byte(byte.to_byte())
   }
   let data = bytes.to_bytes()
   let mut end = 0
@@ -321,11 +306,16 @@ fn c_string_literal_value(literal : String) -> String {
 }
 
 ///|
-fn c_hex_digit(c : Char) -> Int32? {
-  match c {
-    '0'..<='9' => Some(c.to_int() - '0'.to_int())
-    'a'..<='f' => Some(c.to_int() - 'a'.to_int() + 10)
-    'A'..<='F' => Some(c.to_int() - 'A'.to_int() + 10)
-    _ => None
-  }
+/// The value of `digits`, which are all digits of `radix`, modulo 2^32.
+fn digits_value(digits : StringView, radix : Int32) -> Int32 {
+  digits
+  .iter()
+  .fold(init=0, (value, c) => {
+    let digit = match c {
+      '0'..<='9' => c.to_int() - '0'.to_int()
+      'a'..<='f' => c.to_int() - 'a'.to_int() + 10
+      _ => c.to_int() - 'A'.to_int() + 10
+    }
+    value * radix + digit
+  })
 }

@@ -100,19 +100,14 @@ async fn read_all_stdin() -> Bytes {
 /// `str::lines`: a `\r` is removed only before a `\n`.
 pub fn rust_lines(text : String) -> Array[String] {
   let result = []
-  let parts = text.split("\n").map(p => p.to_owned()).collect()
-  for i, part in parts {
-    let is_last = i == parts.length() - 1
-    if is_last && part.is_empty() {
-      break
-    }
-    result.push(
-      if !is_last && part.has_suffix("\r") {
-        part.unsafe_substring(start=0, end=part.length() - 1)
-      } else {
-        part
-      },
-    )
+  let mut rest = text.clamped_view()
+  while rest.split_once("\n") is Some((line, after)) {
+    let line = line.strip_suffix("\r").unwrap_or(line)
+    result.push(line.to_owned())
+    rest = after
+  }
+  if !rest.is_empty() {
+    result.push(rest.to_owned())
   }
   result
 }

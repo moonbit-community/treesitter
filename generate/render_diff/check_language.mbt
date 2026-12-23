@@ -4,31 +4,35 @@
 ///|
 /// The text between the `{` that ends the line declaring `name` and the
 /// matching `};` line.
-fn c_array_body(c : String, name : String) -> String? {
-  guard c.find(" " + name + "[") is Some(start) else { return None }
-  guard c[start:].find("{\n") is Some(open) else { return None }
-  let body_start = start + open + 2
-  guard c[body_start:].find("\n};") is Some(close) else { return None }
-  Some(c[body_start:body_start + close].to_owned())
+fn c_array_body(c : String, name : String) -> StringView? {
+  guard c.after(" \{name}[") is Some(rest) && rest.after("{\n") is Some(body) else {
+    return None
+  }
+  body.before("\n};")
 }
 
 ///|
 /// The C identifiers of `enum ts_symbol_identifiers`.
 fn symbol_enum(c : String) -> Map[String, Int32] {
   let result : Map[String, Int32] = { "ts_builtin_sym_end": 0 }
-  guard c.find("enum ts_symbol_identifiers {\n") is Some(start) else {
+  guard c.after("enum ts_symbol_identifiers {\n") is Some(rest) else {
     return result
   }
-  let rest = c[start:].to_owned()
   for line in rest.split("\n") {
     let line = line.trim()
     if line == "};" {
       break
     }
-    if line.find(" = ") is Some(eq) {
-      let ident = line[:eq].to_owned()
-      let value = line[eq + 3:line.length() - 1].to_owned()
-      result[ident] = @string.parse_int(value) catch { _ => continue }
+    if line =~ (
+        re"^" +
+        (re"[^ ]+" as ident) +
+        re" = " +
+        (re"[0-9]+" as value) +
+        re",$"
+      ) {
+      result[ident.to_owned()] = @string.parse_int(value) catch {
+        _ => continue
+      }
     }
   }
   result
@@ -37,18 +41,15 @@ fn symbol_enum(c : String) -> Map[String, Int32] {
 ///|
 /// Resolve one initializer value: a number, `STATE(n)`, `ACTIONS(n)` or a
 /// symbol identifier.
-fn c_value(enum_values : Map[String, Int32], token : String) -> Int32? {
-  let token = token.trim().to_owned()
+fn c_value(enum_values : Map[String, Int32], token : StringView) -> Int32? {
+  let token = token.trim()
   for prefix in ["STATE(", "ACTIONS("] {
-    if token.has_prefix(prefix) && token.has_suffix(")") {
-      return c_value(
-        enum_values,
-        token[prefix.length():token.length() - 1].to_owned(),
-      )
+    if strip_call(token, prefix) is Some(inner) {
+      return c_value(enum_values, inner)
     }
   }
   try @string.parse_int(token) catch {
-    _ => enum_values.get(token)
+    _ => enum_values.get_from_string(token)
   } noraise {
     value => Some(value)
   }
@@ -58,7 +59,7 @@ fn c_value(enum_values : Map[String, Int32], token : String) -> Int32? {
 /// The values of a flat initializer, skipping `[index] =` designators.
 fn flat_values(
   enum_values : Map[String, Int32],
-  body : String,
+  body : StringView,
 ) -> Array[Int32?] {
   let cleaned = StringBuilder()
   let mut depth = 0
@@ -81,8 +82,8 @@ fn flat_values(
   }
   let result = []
   for token in cleaned.to_string().split(",") {
-    let token = token.trim().to_owned()
-    if token != "" {
+    let token = token.trim()
+    if !token.is_empty() {
       result.push(c_value(enum_values, token))
     }
   }
@@ -91,57 +92,52 @@ fn flat_values(
 
 ///|
 /// `[key] = value,` lines of a designated initializer.
-fn designated(body : String) -> Array[(String, String)] {
+fn designated(body : StringView) -> Array[(String, String)] {
   let result = []
   for line in body.split("\n") {
-    let line = line.trim().to_owned()
-    guard line.has_prefix("[") && line.find("] = ") is Some(close) else {
-      continue
+    if line.trim() =~ (
+        re"^\[" +
+        (re".*?" as key) +
+        re"\] = " +
+        (re".*?" as value) +
+        re",?$"
+      ) {
+      result.push((key.to_owned(), value.to_owned()))
     }
-    let key = line[1:close].to_owned()
-    let value = line[close + 4:].to_owned()
-    let value = if value.has_suffix(",") {
-      value[:value.length() - 1].to_owned()
-    } else {
-      value
-    }
-    result.push((key, value))
   }
   result
 }
 
 ///|
-fn strip_call(s : String, prefix : String) -> String? {
-  if s.has_prefix(prefix) && s.has_suffix(")") {
-    Some(s[prefix.length():s.length() - 1].to_owned())
-  } else {
-    None
-  }
+fn strip_call(s : StringView, prefix : String) -> StringView? {
+  guard s.strip_prefix(prefix) is Some(rest) else { return None }
+  rest.strip_suffix(")")
 }
 
 ///|
 /// `ts_parse_actions`, read back as `ParseActionEntry` values.
 fn c_parse_actions(
   enum_values : Map[String, Int32],
-  body : String,
+  body : StringView,
 ) -> Array[@language.ParseActionEntry]? {
   let result : Array[@language.ParseActionEntry] = []
   for line in body.split("\n") {
-    let line = line.trim().to_owned()
-    if line == "" {
+    let line = line.trim()
+    if line.is_empty() {
       continue
     }
-    guard line.find(".count = ") is Some(count_at) &&
-      line.find(", .reusable = ") is Some(reusable_at) &&
-      line.find("}},") is Some(header_end) else {
+    guard line =~ (
+      re"\.count = " +
+      (re"[0-9]+" as count) +
+      re", \.reusable = " +
+      (re"true|false" as reusable) +
+      re"\}\},",
+      after=actions,
+    ) else {
       return None
     }
-    let count = @string.parse_int(line[count_at + 9:reusable_at]) catch {
-      _ => return None
-    }
-    let reusable = line[reusable_at + 14:header_end].to_owned()
+    let count = @string.parse_int(count) catch { _ => return None }
     result.push(Entry(count~, reusable=reusable == "true"))
-    let actions = line[header_end + 3:].to_owned()
     // Split on the `,` that ends each action (actions contain commas inside
     // `REDUCE(...)`).
     let mut depth = 0
@@ -153,7 +149,7 @@ fn c_parse_actions(
         depth -= 1
       }
       if ch == ',' && depth == 0 {
-        let action = current.to_string().trim().to_owned()
+        let action = current.to_string().trim()
         current.reset()
         let entry : @language.ParseActionEntry = if action == "ACCEPT_INPUT()" {
           Accept
@@ -174,9 +170,9 @@ fn c_parse_actions(
             repetition=false,
           )
         } else if strip_call(action, "REDUCE(") is Some(args) {
-          let args = args.split(",").map(a => a.trim().to_owned()).collect()
+          let args = args.split(",").map(a => a.trim()).to_array()
           Reduce(
-            symbol=enum_values.get(args[0]).unwrap_or(-1),
+            symbol=enum_values.get_from_string(args[0]).unwrap_or(-1),
             child_count=@string.parse_int(args[1]) catch { _ => return None },
             dynamic_precedence=@string.parse_int(args[2]) catch {
               _ => return None
@@ -202,11 +198,23 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
   let enum_values = symbol_enum(c)
   let check = (name : String, ok : Bool) => if !ok { problems.push(name) }
   let defined = (name : String) => {
-    guard c.find("#define \{name} ") is Some(at) else { return -1 }
-    let rest = c[at + name.length() + 9:].to_owned()
-    guard rest.find("\n") is Some(end) else { return -1 }
-    @string.parse_int(rest[:end]) catch {
+    guard c.after("#define \{name} ") is Some(rest) &&
+      rest.before("\n") is Some(value) else {
+      return -1
+    }
+    @string.parse_int(value) catch {
       _ => -1
+    }
+  }
+  // A flat array of numbers; if `optional`, it is left out when empty.
+  let check_flat = (name, expected : Array[Int32], optional) => {
+    match c_array_body(c, name) {
+      Some(body) =>
+        check(
+          name,
+          flat_values(enum_values, body) == expected.map(v => Some(v)),
+        )
+      None => check(name, optional && expected.is_empty())
     }
   }
   check("STATE_COUNT", defined("STATE_COUNT") == language.state_count)
@@ -234,8 +242,7 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
         "ts_symbol_names",
         entries.length() == language.symbol_names.length(),
       )
-      for entry in entries {
-        let (key, value) = entry
+      for (key, value) in entries {
         if !value.contains("\\") {
           check(
             "ts_symbol_names",
@@ -252,8 +259,7 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
   // ts_symbol_map
   match c_array_body(c, "ts_symbol_map") {
     Some(body) =>
-      for entry in designated(body) {
-        let (key, value) = entry
+      for (key, value) in designated(body) {
         check(
           "ts_symbol_map",
           enum_values.get(key).map(k => language.public_symbol_map[k]) ==
@@ -262,38 +268,20 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
       }
     None => check("ts_symbol_map", false)
   }
-  // ts_primary_state_ids
-  match c_array_body(c, "ts_primary_state_ids") {
-    Some(body) =>
-      check(
-        "ts_primary_state_ids",
-        flat_values(enum_values, body) ==
-        language.primary_state_ids.map(v => Some(v)),
-      )
-    None => check("ts_primary_state_ids", false)
-  }
-  // ts_non_terminal_alias_map
-  match c_array_body(c, "ts_non_terminal_alias_map") {
-    Some(body) =>
-      check(
-        "ts_non_terminal_alias_map",
-        flat_values(enum_values, body) == language.alias_map.map(v => Some(v)),
-      )
-    None => check("ts_non_terminal_alias_map", false)
-  }
+  check_flat("ts_primary_state_ids", language.primary_state_ids, false)
+  check_flat("ts_non_terminal_alias_map", language.alias_map, false)
   // ts_parse_table
   match c_array_body(c, "ts_parse_table") {
     Some(body) => {
       let table = Array::make(language.parse_table.length(), 0)
       let mut row = -1
       for line in body.split("\n") {
-        let line = line.trim().to_owned()
-        if strip_call(line, "[STATE(") is Some(_) || line.has_prefix("[STATE(") {
+        let line = line.trim()
+        if line.has_prefix("[STATE(") {
           row += 1
           continue
         }
-        for entry in designated(line) {
-          let (key, value) = entry
+        for (key, value) in designated(line) {
           match (enum_values.get(key), c_value(enum_values, value)) {
             (Some(k), Some(v)) => table[row * language.symbol_count + k] = v
             _ => check("ts_parse_table", false)
@@ -305,28 +293,8 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
     None => check("ts_parse_table", false)
   }
   // ts_small_parse_table / ts_small_parse_table_map
-  match c_array_body(c, "ts_small_parse_table") {
-    Some(body) =>
-      check(
-        "ts_small_parse_table",
-        flat_values(enum_values, body) ==
-        language.small_parse_table.map(v => Some(v)),
-      )
-    None => check("ts_small_parse_table", language.small_parse_table.is_empty())
-  }
-  match c_array_body(c, "ts_small_parse_table_map") {
-    Some(body) =>
-      check(
-        "ts_small_parse_table_map",
-        flat_values(enum_values, body) ==
-        language.small_parse_table_map.map(v => Some(v)),
-      )
-    None =>
-      check(
-        "ts_small_parse_table_map",
-        language.small_parse_table_map.is_empty(),
-      )
-  }
+  check_flat("ts_small_parse_table", language.small_parse_table, true)
+  check_flat("ts_small_parse_table_map", language.small_parse_table_map, true)
   // ts_parse_actions
   match c_array_body(c, "ts_parse_actions") {
     Some(body) =>
@@ -340,8 +308,7 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
   match c_array_body(c, "ts_lex_modes") {
     Some(body) => {
       let modes = []
-      for entry in designated(body) {
-        let value = entry.1
+      for (_, value) in designated(body) {
         if value == "{(TSStateId)(-1),}" {
           modes.push(@language.LexMode::{
             lex_state: 65535,
@@ -354,15 +321,15 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
         let mut external_lex_state = 0
         let mut reserved_word_set_id = 0
         for part in value[1:value.length() - 1].split(",") {
-          let part = part.trim().to_owned()
-          guard part.find(" = ") is Some(eq) else { continue }
-          let number = @string.parse_int(part[eq + 3:]) catch { _ => -1 }
-          if part.has_prefix(".lex_state") {
-            lex_state = number
-          } else if part.has_prefix(".external_lex_state") {
-            external_lex_state = number
-          } else if part.has_prefix(".reserved_word_set_id") {
-            reserved_word_set_id = number
+          guard part.trim().split_once(" = ") is Some((field, value)) else {
+            continue
+          }
+          let number = @string.parse_int(value) catch { _ => -1 }
+          match field {
+            ".lex_state" => lex_state = number
+            ".external_lex_state" => external_lex_state = number
+            ".reserved_word_set_id" => reserved_word_set_id = number
+            _ => ()
           }
         }
         modes.push({ lex_state, external_lex_state, reserved_word_set_id, })
@@ -396,20 +363,7 @@ fn check_language(language : @language.Language, c : String) -> Array[String] {
         language.external_scanner.symbol_map.is_empty(),
       )
   }
-  // ts_supertype_map_entries
-  match c_array_body(c, "ts_supertype_map_entries") {
-    Some(body) =>
-      check(
-        "ts_supertype_map_entries",
-        flat_values(enum_values, body) ==
-        language.supertype_map_entries.map(v => Some(v)),
-      )
-    None =>
-      check(
-        "ts_supertype_map_entries",
-        language.supertype_map_entries.is_empty(),
-      )
-  }
+  check_flat("ts_supertype_map_entries", language.supertype_map_entries, true)
   // ts_reserved_words: rows of identifiers, zero padded in the Language.
   match c_array_body(c, "ts_reserved_words") {
     Some(body) => {

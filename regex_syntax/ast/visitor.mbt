@@ -184,11 +184,7 @@ fn[V : Visitor] HeapVisitor::visit(
 
     // At this point, we now try to pop our call stack until it is
     // either empty or we hit another inductive case.
-    while true {
-      let (post_ast, frame) = match self.stack.pop() {
-        None => return
-        Some(item) => item
-      }
+    while self.stack.pop() is Some((post_ast, frame)) {
       // If this is a concat/alternate, then we might have additional
       // inductive steps to process.
       if self.pop(frame) is Some(x) {
@@ -204,6 +200,8 @@ fn[V : Visitor] HeapVisitor::visit(
       // Otherwise, we've finished visiting all the child nodes for
       // this AST, so we can post visit it now.
       visitor.visit_post(post_ast)
+    } nobreak {
+      return
     }
   }
 }
@@ -275,11 +273,7 @@ fn[V : Visitor] HeapVisitor::visit_class(
 
     // At this point, we now try to pop our call stack until it is
     // either empty or we hit another inductive case.
-    while true {
-      let (post_ast, frame) = match self.stack_class.pop() {
-        None => return
-        Some(item) => item
-      }
+    while self.stack_class.pop() is Some((post_ast, frame)) {
       // If this is a union or a binary op, then we might have
       // additional inductive steps to process.
       if self.pop_class(frame) is Some(x) {
@@ -293,6 +287,8 @@ fn[V : Visitor] HeapVisitor::visit_class(
       // Otherwise, we've finished visiting all the child nodes for
       // this class node, so we can post visit it now.
       self.visit_class_post(post_ast, visitor)
+    } nobreak {
+      return
     }
   }
 }

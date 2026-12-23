@@ -192,8 +192,7 @@ fn[T] search_sorted_with(
 ///|
 /// `array_insert_sorted_by` for an array of integers.
 fn insert_sorted_int(array : Array[Int32], value : Int32) -> Unit {
-  let (index, exists) = search_sorted_by(array, x => x, value)
-  if !exists {
+  if array.binary_search(value) is Err(index) {
     array.insert(index, value)
   }
 }

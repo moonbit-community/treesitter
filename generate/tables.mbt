@@ -205,30 +205,11 @@ pub fn[V] ParseStateEntries::set_value_at(
 }
 
 ///|
-/// The index of `symbol`'s entry, or `-1`.
-fn[V] ParseStateEntries::position(
-  self : ParseStateEntries[V],
-  symbol : Symbol,
-) -> Int32 {
-  for i, s in self.syms {
-    if s == symbol {
-      return i
-    }
-  }
-  -1
-}
-
-///|
 pub fn[V] ParseStateEntries::get(
   self : ParseStateEntries[V],
   symbol : Symbol,
 ) -> V? {
-  let i = self.position(symbol)
-  if i >= 0 {
-    Some(self.vals[i])
-  } else {
-    None
-  }
+  self.syms.search(symbol).map(i => self.vals[i])
 }
 
 ///|
@@ -255,7 +236,7 @@ pub fn[V] ParseStateEntries::contains_key(
   self : ParseStateEntries[V],
   symbol : Symbol,
 ) -> Bool {
-  self.position(symbol) >= 0
+  self.syms.contains(symbol)
 }
 
 ///|
@@ -264,8 +245,7 @@ pub fn[V] ParseStateEntries::insert(
   symbol : Symbol,
   value : V,
 ) -> Unit {
-  let i = self.position(symbol)
-  if i >= 0 {
+  if self.syms.search(symbol) is Some(i) {
     self.vals[i] = value
   } else {
     self.syms.push(symbol)

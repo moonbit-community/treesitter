@@ -59,12 +59,19 @@ pub let bright_cyan : Color = Ansi(14)
 pub let bright_white : Color = Ansi(15)
 
 ///|
-/// The SGR sequence that sets `color` as the foreground.
-fn Color::render_fg(self : Color) -> String {
+/// The SGR sequence that sets `color` as the foreground (`bg = false`) or
+/// background (`bg = true`).
+fn Color::render_sgr(self : Color, bg~ : Bool) -> String {
+  let base = if bg { 10 } else { 0 }
   match self {
-    Ansi(n) => if n < 8 { "\u{1b}[\{30 + n}m" } else { "\u{1b}[\{90 + n - 8}m" }
-    Ansi256(n) => "\u{1b}[38;5;\{n}m"
-    Rgb(r, g, b) => "\u{1b}[38;2;\{r};\{g};\{b}m"
+    Ansi(n) =>
+      if n < 8 {
+        "\u{1b}[\{30 + base + n}m"
+      } else {
+        "\u{1b}[\{90 + base + n - 8}m"
+      }
+    Ansi256(n) => "\u{1b}[\{38 + base};5;\{n}m"
+    Rgb(r, g, b) => "\u{1b}[\{38 + base};2;\{r};\{g};\{b}m"
   }
 }
 
@@ -119,21 +126,10 @@ pub fn Style::render(self : Style) -> String {
     sb.write_string("\u{1b}[4m")
   }
   if self.fg is Some(c) {
-    sb.write_string(c.render_fg())
+    sb.write_string(c.render_sgr(bg=false))
   }
   if self.bg is Some(c) {
-    sb.write_string(
-      match c {
-        Ansi(n) =>
-          if n < 8 {
-            "\u{1b}[\{40 + n}m"
-          } else {
-            "\u{1b}[\{100 + n - 8}m"
-          }
-        Ansi256(n) => "\u{1b}[48;5;\{n}m"
-        Rgb(r, g, b) => "\u{1b}[48;2;\{r};\{g};\{b}m"
-      },
-    )
+    sb.write_string(c.render_sgr(bg=true))
   }
   sb.to_string()
 }

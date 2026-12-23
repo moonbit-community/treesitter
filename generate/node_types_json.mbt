@@ -266,13 +266,12 @@ fn build_supertype_entries(
     })
     sort_node_type_refs(subtypes, str_pool)
     dedup(subtypes)
-    let supertype : NodeTypeRef = { kind: node_type_json.kind, named: true, }
 
     // We only add to the subtype map if there are visible subtypes.
     // A supertype may have zero subtypes if its children are all
     // hidden (e.g., wrapping a hidden external token).
     if !subtypes.is_empty() {
-      subtype_map.push((supertype, subtypes.copy()))
+      subtype_map.push((node_type, subtypes))
     }
     node_type_json.subtypes = Some(subtypes)
   }
@@ -394,26 +393,16 @@ fn sort_subtype_map_topologically(
       top_sort.add_dependency(subtype, supertype)
     }
   }
-  while true {
+  while !top_sort.is_empty() {
     let next_node_types = top_sort.pop_all()
-    match (next_node_types.is_empty(), top_sort.is_empty()) {
-      (true, true) => break
-      (true, false) => {
-        // Upstream maps the `TopologicalSort` iterator, which pops nodes with
-        // no remaining predecessors. In a cycle there are none, so this
-        // yields nothing, exactly as upstream.
-        let items = []
-        while top_sort.pop() is Some(node_type) {
-          items.push(str_pool.resolve(node_type.kind))
-        }
-        stable_sort_by(items, cmp_str)
-        raise SuperTypeCycleError(items~)
-      }
-      (false, _) => {
-        sort_node_type_refs(next_node_types, str_pool)
-        sorted_node_types.append(next_node_types)
-      }
+    if next_node_types.is_empty() {
+      // Upstream maps the `TopologicalSort` iterator, which pops nodes with
+      // no remaining predecessors. In a cycle there are none, so its list of
+      // items is always empty.
+      raise SuperTypeCycleError(items=[])
     }
+    sort_node_type_refs(next_node_types, str_pool)
+    sorted_node_types.append(next_node_types)
   }
   stable_sort_by_key(subtype_map, entry => {
     sorted_node_types.search(entry.0).unwrap()
@@ -528,30 +517,8 @@ fn process_supertypes(
 }
 
 ///|
-/// Rust's `str::cmp`: lexicographic UTF-8 byte order, which equals Unicode
-/// scalar value order. MoonBit's `String::compare` orders by length first.
-fn cmp_str(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  while true {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => {
-        let c = x.compare(y)
-        if c != 0 {
-          return c
-        }
-      }
-    }
-  }
-  0
-}
-
-///|
 fn cmp_str_ids(a : StrId, b : StrId, str_pool : StrPool) -> Int32 {
-  cmp_str(str_pool.resolve(a), str_pool.resolve(b))
+  rust_str_cmp(str_pool.resolve(a), str_pool.resolve(b))
 }
 
 ///|
@@ -596,23 +563,16 @@ fn[T : Hash + Eq] TopologicalSort::add_dependency(
   prec : T,
   succ : T,
 ) -> Unit {
-  match self.top.get(prec) {
-    None => {
-      let dep = { num_prec: 0, succ: Map([]), }
-      dep.succ[succ] = ()
-      self.top[prec] = dep
-    }
-    Some(dep) => {
-      if dep.succ.contains(succ) {
-        return
-      }
-      dep.succ[succ] = ()
-    }
+  let dep = self.top.get_or_init(prec, () => { num_prec: 0, succ: Map([]), })
+  if dep.succ.contains(succ) {
+    return
   }
-  match self.top.get(succ) {
-    None => self.top[succ] = { num_prec: 1, succ: Map([]), }
-    Some(dep) => dep.num_prec += 1
-  }
+  dep.succ[succ] = ()
+  let succ_dep = self.top.get_or_init(succ, () => {
+    num_prec: 0,
+    succ: Map([]),
+  })
+  succ_dep.num_prec += 1
 }
 
 ///|
@@ -634,27 +594,11 @@ fn[T : Hash + Eq] TopologicalSort::pop_all(
 }
 
 ///|
-fn[T : Hash + Eq] TopologicalSort::pop(self : TopologicalSort[T]) -> T? {
-  let mut key = None
-  for k, v in self.top {
-    if v.num_prec == 0 {
-      key = Some(k)
-      break
-    }
-  }
-  if key is Some(k) {
-    self.remove(k)
-  }
-  key
-}
-
-///|
 fn[T : Hash + Eq] TopologicalSort::remove(
   self : TopologicalSort[T],
   prec : T,
 ) -> Unit {
-  guard self.top.get(prec) is Some(p) else { return }
-  self.top.remove(prec)
+  guard self.top.remove_and_get(prec) is Some(p) else { return }
   for s, _ in p.succ {
     if self.top.get(s) is Some(y) {
       y.num_prec -= 1

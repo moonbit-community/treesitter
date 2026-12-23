@@ -102,13 +102,7 @@ pub fn Value::to_json(self : Value) -> Json {
     Number(Float(f)) => Json::number(f, repr=zmij_format(f))
     String(s) => Json::string(s)
     Array(items) => Json::array(items.map(Value::to_json))
-    Object(map) => {
-      let out : Map[String, Json] = Map([])
-      for k, v in map {
-        out[k] = v.to_json()
-      }
-      Json::object(out)
-    }
+    Object(map) => Json::object(map.map((_, v) => v.to_json()))
   }
 }
 
@@ -140,13 +134,7 @@ pub fn Value::from_json(json : Json) -> Value {
     }
     String(s) => String(s)
     Array(items) => Array(items.map(Value::from_json))
-    Object(map) => {
-      let out : Map[String, Value] = Map([])
-      for k, v in map {
-        out[k] = Value::from_json(v)
-      }
-      Object(out)
-    }
+    Object(map) => Object(map.map((_, v) => Value::from_json(v)))
   }
 }
 

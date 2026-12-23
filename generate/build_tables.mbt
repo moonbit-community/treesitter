@@ -208,16 +208,13 @@ fn populate_error_state(
   // any other token in any way, besides matching exactly the same string.
   let conflict_free_tokens = TokenSet::new()
   for i in 0..<n {
-    let mut conflicts_with_other_tokens = false
     for j in 0..<n {
       if j != i &&
         !coincident_token_index.contains(i, j) &&
         token_conflict_map.does_match_shorter_or_longer(i, j) {
-        conflicts_with_other_tokens = true
         break
       }
-    }
-    if !conflicts_with_other_tokens {
+    } nobreak {
       // (Upstream logs "error recovery - token {} has no conflicts" at debug level.)
       conflict_free_tokens.insert(Symbol::terminal(i))
     }
@@ -236,9 +233,7 @@ fn populate_error_state(
     if !conflict_free_tokens.contains(symbol) &&
       !keywords.contains(symbol) &&
       syntax_grammar.word_token != Some(symbol) &&
-      conflict_free_terminals
-      .iter()
-      .any(other => {
+      conflict_free_terminals.any(other => {
         !coincident_token_index.contains(i, other) &&
         token_conflict_map.does_conflict(i, other)
       }) {
@@ -351,18 +346,15 @@ fn populate_external_lex_states(
         NonTerminal => abort("unreachable")
       }
     }
-    let mut id = -1
-    for i, tokens in parse_table.external_lex_states {
-      if tokens == external_tokens {
-        id = i
-        break
+    state.external_lex_state_id = match
+      parse_table.external_lex_states.search(external_tokens) {
+      Some(i) => i
+      None => {
+        let id = parse_table.external_lex_states.length()
+        parse_table.external_lex_states.push(external_tokens)
+        id
       }
     }
-    if id == -1 {
-      parse_table.external_lex_states.push(external_tokens)
-      id = parse_table.external_lex_states.length() - 1
-    }
-    state.external_lex_state_id = id
   }
 }
 
@@ -400,16 +392,13 @@ fn identify_keywords(
   let candidate_terminals = keyword_candidates.terminals()
   let keywords = TokenSet::new()
   for token in candidate_terminals {
-    let mut shadows = false
     for other in candidate_terminals {
       if other != token &&
         token_conflict_map.does_match_same_string(other, token) {
         // (Upstream logs the exclusion at debug level.)
-        shadows = true
         break
       }
-    }
-    if !shadows {
+    } nobreak {
       keywords.insert(Symbol::terminal(token))
     }
   }
@@ -418,8 +407,6 @@ fn identify_keywords(
   // token would introduce new lexical conflicts with other tokens.
   let result = TokenSet::new()
   for token in keywords.terminals() {
-    let token_index = token
-    let mut include = true
     for other_index in 0..<lexical_grammar.variables.length() {
       if keyword_candidates.contains(Symbol::terminal(other_index)) {
         continue
@@ -434,14 +421,12 @@ fn identify_keywords(
         continue
       }
       if !token_conflict_map.has_same_conflict_status(
-          token_index, word_token_index, other_index,
+          token, word_token_index, other_index,
         ) {
         // (Upstream logs the exclusion at debug level.)
-        include = false
         break
       }
-    }
-    if include {
+    } nobreak {
       // (Upstream logs "Keywords - include {}" at debug level.)
       result.insert(Symbol::terminal(token))
     }
@@ -487,14 +472,12 @@ fn report_state_info(
   str_pool : StrPool,
   report_symbol_name : String,
 ) -> Unit {
-  let all_state_indices : Array[Int32] = []
   // Upstream's `BTreeSet`s; indices are added in increasing order.
   let symbols_with_state_indices : Array[(Int32, Array[Int32])] = Array::makei(
     syntax_grammar.variables.length(),
     i => (i, []),
   )
   for i, state in parse_table.states {
-    all_state_indices.push(i)
     let item_set = parse_state_info.item_set(state.id)
     for item in item_set.items {
       if !item.is_augmented() {
@@ -520,27 +503,25 @@ fn report_state_info(
   for entry in symbols_with_state_indices {
     let (index, states) = entry
     let name = str_pool.resolve(syntax_grammar.variables[index].name)
-    let padding = max_symbol_name_length - char_count(name)
+    let padding = max_symbol_name_length - name.char_length()
     eprintln(
       "\{name}\{" ".repeat(if padding > 0 { padding } else { 0 })}\t\{states.length()}",
     )
   }
   eprintln("")
   let state_indices : Array[Int32]? = if report_symbol_name == "*" {
-    Some(all_state_indices)
+    Some(Array::makei(parse_table.states.length(), i => i))
   } else {
-    let mut found = None
     for entry in symbols_with_state_indices {
       if str_pool.resolve(syntax_grammar.variables[entry.0].name) ==
         report_symbol_name {
-        found = Some(entry.1)
-        break
+        break Some(entry.1)
       }
+    } nobreak {
+      None
     }
-    found
   }
   if state_indices is Some(state_indices) {
-    let state_indices = state_indices.copy()
     state_indices.sort_by_key(i => (parse_table.states[i].core_id, i))
     for state_index in state_indices {
       let id = parse_table.states[state_index].id
@@ -572,13 +553,12 @@ fn report_state_info(
 fn all_chars_are_alphabetical(cursor : NfaCursor) -> Bool {
   cursor
   .transition_chars()
-  .iter()
   .all(transition => {
     let (chars, is_sep) = transition
     if is_sep {
       true
     } else {
-      chars.ranges().iter().all(range => all_alphabetic_or_underscore(range))
+      chars.ranges().all(range => all_alphabetic_or_underscore(range))
     }
   })
 }

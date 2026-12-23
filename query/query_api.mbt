@@ -190,12 +190,5 @@ pub fn Query::disable_capture(self : Query, name : StringView) -> Unit {
 pub fn Query::disable_pattern(self : Query, pattern_index : Int32) -> Unit {
   // Remove the given pattern from the pattern map. Its steps will still be
   // in the `steps` array, but they will never be read.
-  let mut i = 0
-  while i < self.pattern_map.length() {
-    if self.pattern_map[i].pattern_index == pattern_index {
-      ignore(self.pattern_map.remove(i))
-    } else {
-      i += 1
-    }
-  }
+  self.pattern_map.retain(entry => entry.pattern_index != pattern_index)
 }

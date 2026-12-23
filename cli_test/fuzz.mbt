@@ -153,7 +153,7 @@ pub async fn fuzz_language_corpus(
     match entry {
       Example(attributes~, ..) =>
         attributes.languages[0].is_empty() ||
-        attributes.languages.iter().any(lang => lang == language_name)
+        attributes.languages.contains(language_name)
       Group(children~, ..) => {
         children.retain(child => retain(child, language_name))
         !children.is_empty()
@@ -297,7 +297,7 @@ async fn fuzz_trial(
   let tree = tree.clone()
   let input = flat.input.to_array()
   if options.log_graphs {
-    @support.log_info("\{@support.utf8_lossy(Bytes::from_array(input))}\n")
+    @support.log_info("\{@support.utf8_lossy(flat.input)}\n")
   }
 
   // Perform a random series of edits and reparse.
@@ -311,6 +311,7 @@ async fn fuzz_trial(
     undo_stack.push(invert_edit(input, edit))
     ignore(perform_edit(tree, input, edit))
   }
+  let edited_input = Bytes::from_array(input)
   if log_seed {
     @support.log_info(
       "   \{test_index}.\{pad_right(trial.to_string(), 2)} seed: \{seed}",
@@ -325,7 +326,7 @@ async fn fuzz_trial(
         "fuzz",
         "edit.\{seed}.\{test_index}.\{trial} \{test_name}",
       ),
-      Bytes::from_array(input),
+      edited_input,
       create_mode=CreateOrTruncate,
       permission=0o666,
     ) catch {
@@ -333,18 +334,14 @@ async fn fuzz_trial(
     }
   }
   if options.log_graphs {
-    @support.log_info("\{@support.utf8_lossy(Bytes::from_array(input))}\n")
+    @support.log_info("\{@support.utf8_lossy(edited_input)}\n")
   }
-  set_included_ranges(
-    parser,
-    Bytes::from_array(input),
-    flat.template_delimiters,
-  )
-  let tree2 = parser.parse(Bytes::from_array(input), old_tree=tree).unwrap()
+  set_included_ranges(parser, edited_input, flat.template_delimiters)
+  let tree2 = parser.parse(edited_input, old_tree=tree).unwrap()
 
   // Check that the new tree is consistent.
-  check_consistent_sizes(tree2, Bytes::from_array(input))
-  if check_changed_ranges(tree, tree2, Bytes::from_array(input)) is Err(message) {
+  check_consistent_sizes(tree2, edited_input)
+  if check_changed_ranges(tree, tree2, edited_input) is Err(message) {
     @support.log_error(
       "\nUnexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",
     )
@@ -355,15 +352,16 @@ async fn fuzz_trial(
   while undo_stack.pop() is Some(edit) {
     ignore(perform_edit(tree2, input, edit))
   }
+  let restored_input = Bytes::from_array(input)
   if options.log_graphs {
-    @support.log_info("\{@support.utf8_lossy(Bytes::from_array(input))}\n")
+    @support.log_info("\{@support.utf8_lossy(restored_input)}\n")
   }
   set_included_ranges(parser, flat.input, flat.template_delimiters)
-  let tree3 = parser.parse(Bytes::from_array(input), old_tree=tree2).unwrap()
+  let tree3 = parser.parse(restored_input, old_tree=tree2).unwrap()
 
   // Verify that the final tree matches the expectation from the corpus.
   let actual_output = render_test_output(
-    Bytes::from_array(input),
+    restored_input,
     tree3,
     flat.cst,
     flat.has_fields,
@@ -379,9 +377,8 @@ async fn fuzz_trial(
   }
 
   // Check that the edited tree is consistent.
-  check_consistent_sizes(tree3, Bytes::from_array(input))
-  if check_changed_ranges(tree2, tree3, Bytes::from_array(input))
-    is Err(message) {
+  check_consistent_sizes(tree3, restored_input)
+  if check_changed_ranges(tree2, tree3, restored_input) is Err(message) {
     @support.log_error(
       "Unexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",
     )
@@ -402,11 +399,7 @@ fn unwrap_failed(e : Error, location : String) -> Unit {
 ///|
 /// `format!("{s:<width$}")`.
 pub fn pad_right(s : String, width : Int32) -> String {
-  if s.length() >= width {
-    s
-  } else {
-    s + " ".repeat(width - s.length())
-  }
+  s.pad_end(width, ' ')
 }
 
 ///|
@@ -444,19 +437,6 @@ pub async fn FlattenedTest::check_initial_parse(
   let log_session = Ref(None)
   // (the session is dropped when this function returns)
   defer @async.protect_from_cancel(() => end_log_session(log_session.val))
-  self.check_initial_parse_with(
-    log_session, language, display_name, check_output,
-  )
-}
-
-///|
-async fn FlattenedTest::check_initial_parse_with(
-  self : FlattenedTest,
-  log_session : Ref[LogSession?],
-  language : @treesitter.Language,
-  display_name : String,
-  check_output : Bool,
-) -> Bool {
   let parser = get_parser(log_session, "log.html")
   parser.set_language(language)
   set_included_ranges(parser, self.input, self.template_delimiters)

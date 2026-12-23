@@ -1,0 +1,121 @@
+// What the engine needs to know about a language. Everything specific to one
+// language lives in a value of this type; the other files of this package
+// never name a node kind.
+
+///|
+/// A lexical element of pattern text in which metavariables and `...` are not
+/// looked for.
+pub(all) enum Literal {
+  /// A string literal ending before `end`, with its content in
+  /// `content_start..content_end` (UTF-16 offsets in the pattern text).
+  /// `simple` is true for the ordinary `"..."` form.
+  StringLiteral(
+    end~ : Int32,
+    content_start~ : Int32,
+    content_end~ : Int32,
+    simple~ : Bool,
+  )
+  /// A comment, character literal or identifier ending before the offset.
+  Opaque(Int32)
+}
+
+///|
+/// Extra text around an incomplete pattern that makes it parse, such as
+/// ` with ... -> ...` after `try $BODY`.
+pub(all) struct PatternContext {
+  /// What the pattern has to start with.
+  before : String
+  /// The word the pattern has to end with, if not empty.
+  after : String
+  prefix : String
+  suffix : String
+  /// The node kind that is the pattern proper; `None` for the whole text.
+  select : String?
+}
+
+///|
+/// How calls and their labelled arguments are represented.
+pub(all) struct CallSyntax {
+  /// The node kind of a call: the callee followed by its arguments.
+  call : String
+  /// The node kind of a labelled argument.
+  labeled_argument : String
+  /// The node kind of its label.
+  label : String
+  /// The token that starts an optional argument.
+  optional_marker : String
+  /// The kinds of callee that take a tuple as separate arguments, so that a
+  /// metavariable does not stand for the whole tuple.
+  constructors : Array[String]
+  tuple : String
+}
+
+///|
+/// The description of a language.
+pub(all) struct Language {
+  /// The name used in the `languages` of a rule.
+  name : String
+  aliases : Array[String]
+  /// The grammar of each file extension (without the dot).
+  grammars : Array[(String, () -> @treesitter.Language)]
+  /// The grammar patterns are parsed with.
+  pattern_grammar : () -> @treesitter.Language
+  /// Nodes replaced by their only child, without trace.
+  wrappers : Array[String]
+  /// Parenthesized forms, replaced by what they enclose.
+  parentheses : Array[String]
+  /// Tokens that carry no information once the tree is built.
+  separators : Array[String]
+  /// Nodes compared by their text, whatever their children.
+  atoms : Array[String]
+  /// Node kinds the grammar has for a special case of another kind, such as an
+  /// empty list, with the name of the general one.
+  renamed_kinds : Map[String, String]
+  /// Node kinds to treat as one kind, by the name of that kind.
+  kind_classes : Map[String, String]
+  /// The content of a string literal, as offsets in its text; `None` when the
+  /// node kind is not a string.
+  string_content : (String, BytesView) -> (Int32, Int32)?
+  /// The canonical text of a leaf, given its kind and text.
+  canonical_text : (String, String) -> String
+  /// By node kind, the kinds of the children that code may have even
+  /// though the pattern does not.
+  optional_children : Map[String, Array[String]]
+  /// The same with the names of their fields.
+  optional_fields : Map[String, Array[String]]
+  /// Nodes in which `...` alone stands for one child at least: in `let $F ... = $E`,
+  /// what has no parameter is not a function.
+  nonempty_ellipsis : Array[String]
+  /// By node kind, the kind of the children that match in any order, some of
+  /// them being allowed to be missing from the pattern.
+  unordered_children : Map[String, String]
+  /// Nodes whose children are a sequence a pattern can match a part of.
+  sequences : Array[String]
+  calls : CallSyntax
+  /// The literal, comment or identifier at an offset of a pattern.
+  literal_at : (String, Int32) -> Literal?
+  /// Words after which a metavariable stands for a capitalized name.
+  capitalized_after : Array[String]
+  contexts : Array[PatternContext]
+}
+
+///|
+/// Whether `name` is the name or an alias of the language.
+pub fn Language::is_named(self : Language, name : String) -> Bool {
+  let name = name.to_lower()
+  self.name == name || self.aliases.contains(name)
+}
+
+///|
+/// The grammar for a file, chosen by its extension.
+pub fn Language::grammar_for_path(
+  self : Language,
+  path : String,
+) -> @treesitter.Language? {
+  for entry in self.grammars {
+    if path.has_suffix(".\{entry.0}") {
+      return Some((entry.1)())
+    }
+  }
+  None
+}

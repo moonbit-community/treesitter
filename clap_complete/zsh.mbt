@@ -79,31 +79,20 @@ fn zsh_subcommand_details(p : @clap.Command) -> String {
 ///|
 fn zsh_subcommands_of(p : @clap.Command) -> String {
   let segments = []
-  fn add_subcommands(
-    subcommand : @clap.Command,
-    name : String,
-    ret : Array[String],
-  ) -> Unit {
-    ret.push(
-      "'\{name}:\{zsh_escape_help(or_empty(subcommand.get_about()))}' \\",
-    )
-  }
-
-  // The subcommands
   for command in p.get_subcommands() {
-    add_subcommands(command, command.get_name(), segments)
-    for alias in command.get_visible_aliases() {
-      add_subcommands(command, alias, segments)
+    let help = zsh_escape_help(or_empty(command.get_about()))
+    for name in command.get_name_and_visible_aliases() {
+      segments.push("'\{name}:\{help}' \\")
     }
   }
   // Surround the text with newlines for proper formatting.
   // We need this to prevent weirdly formatted `command=(\n        \n)` sections.
   // When there are no (sub-)commands.
-  if !segments.is_empty() {
-    segments.insert(0, "")
-    segments.push("    ")
+  if segments.is_empty() {
+    ""
+  } else {
+    "\n\{segments.join("\n")}\n    "
   }
-  segments.join("\n")
 }
 
 ///|
@@ -111,22 +100,13 @@ fn zsh_get_subcommands_of(parent : @clap.Command) -> String {
   if !parent.has_subcommands() {
     return ""
   }
-  let subcommand_names = subcommands(parent)
   let all_subcommands = []
-  for sc in subcommand_names {
+  for sc in subcommands(parent) {
     let (name, bin_name) = sc
-    let segments = ["(\{name})"]
-    let subcommand_args = zsh_get_args_of(
-      zsh_parser_of(parent, bin_name).unwrap(),
-      Some(parent),
-    )
-    if !subcommand_args.is_empty() {
-      segments.push(subcommand_args)
-    }
+    let subcmd = zsh_parser_of(parent, bin_name).unwrap()
+    let segments = ["(\{name})", zsh_get_args_of(subcmd, Some(parent))]
     // Get the help text of all child subcommands.
-    let children = zsh_get_subcommands_of(
-      zsh_parser_of(parent, bin_name).unwrap(),
-    )
+    let children = zsh_get_subcommands_of(subcmd)
     if !children.is_empty() {
       segments.push(children)
     }
@@ -200,42 +180,41 @@ fn zsh_get_args_of(parent : @clap.Command, p_global : @clap.Command?) -> String 
 ///|
 /// Uses either `possible_vals` or `value_hint` to give hints about possible
 /// argument values.
-fn zsh_value_completion(arg : @clap.Arg) -> String? {
+fn zsh_value_completion(arg : @clap.Arg) -> String {
   if possible_values(arg) is Some(values) {
-    if values.iter().any(v => !v.is_hide_set() && v.get_help() is Some(_)) {
-      let items = []
-      for value in values {
-        if !value.is_hide_set() {
-          items.push(
-            "\{zsh_escape_value(value.get_name())}\\:\"\{zsh_escape_help(or_empty(value.get_help()))}\"",
-          )
-        }
-      }
-      Some("((\{items.join("\n")}))")
+    if values.any(v => !v.is_hide_set() && v.get_help() is Some(_)) {
+      let items = values
+        .iter()
+        .filter(v => !v.is_hide_set())
+        .map(value => {
+          "\{zsh_escape_value(value.get_name())}\\:\"\{zsh_escape_help(or_empty(value.get_help()))}\""
+        })
+        .join("\n")
+      "((\{items}))"
     } else {
       let items = values
+        .iter()
         .filter(pv => !pv.is_hide_set())
         .map(pv => zsh_escape_value(pv.get_name()))
-      Some("(\{items.join(" ")})")
+        .join(" ")
+      "(\{items})"
     }
   } else {
-    Some(
-      match arg.get_value_hint() {
-        Unknown => "_default"
-        Other => ""
-        AnyPath => "_files"
-        FilePath => "_files"
-        DirPath => "_files -/"
-        ExecutablePath => "_absolute_command_paths"
-        CommandName => "_command_names -e"
-        CommandString => "_cmdstring"
-        CommandWithArguments => "_cmdambivalent"
-        Username => "_users"
-        Hostname => "_hosts"
-        Url => "_urls"
-        EmailAddress => "_email_addresses"
-      },
-    )
+    match arg.get_value_hint() {
+      Unknown => "_default"
+      Other => ""
+      AnyPath => "_files"
+      FilePath => "_files"
+      DirPath => "_files -/"
+      ExecutablePath => "_absolute_command_paths"
+      CommandName => "_command_names -e"
+      CommandString => "_cmdstring"
+      CommandWithArguments => "_cmdambivalent"
+      Username => "_users"
+      Hostname => "_hosts"
+      Url => "_urls"
+      EmailAddress => "_email_addresses"
+    }
   }
 }
 
@@ -289,10 +268,7 @@ fn zsh_write_opts_of(p : @clap.Command, p_global : @clap.Command?) -> String {
       None => " "
       Some(val) => val[0]
     }
-    let vc = match zsh_value_completion(o) {
-      Some(val) => ":\{vn}:\{val}"
-      None => ":\{vn}: "
-    }
+    let vc = ":\{vn}:\{zsh_value_completion(o)}"
     let vc = match num_args(o).min_values() {
       0 => ":\{vc}"
       min_value => vc.repeat(min_value)
@@ -412,7 +388,7 @@ fn zsh_write_positionals_of(p : @clap.Command) -> String {
       .replace_all(old="]", new="\\]")
       .replace_all(old="'", new="'\\''")
       .replace_all(old=":", new="\\:")
-    let value_completion = zsh_value_completion(arg).unwrap_or("")
+    let value_completion = zsh_value_completion(arg)
     ret.push("'\{cardinality}:\{arg.get_id()}\{help}:\{value_completion}' \\")
   }
   ret.join("\n")

@@ -5,14 +5,9 @@
 ///|
 fn class_ranges(hir : @hir.Hir) -> Array[(Int32, Int32)] {
   match hir.kind() {
-    Class(Unicode(c)) =>
-      c.ranges().iter().map(r => (r.start(), r.end())).collect()
+    Class(Unicode(c)) => c.ranges().map(r => (r.start(), r.end()))
     Class(Bytes(c)) =>
-      c
-      .ranges()
-      .iter()
-      .map(r => (r.start().to_int(), r.end().to_int()))
-      .collect()
+      c.ranges().map(r => (r.start().to_int(), r.end().to_int()))
     _ => abort("not a class")
   }
 }

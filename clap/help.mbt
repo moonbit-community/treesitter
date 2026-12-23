@@ -32,13 +32,9 @@ pub fn Command::render_help(self : Command, use_long : Bool) -> String {
   match self.help_template {
     Some(tmpl) => template.write_templated_help(tmpl)
     None => {
-      let pos = self
-        .get_positionals()
-        .iter()
-        .any(a => should_show_arg(use_long, a))
+      let pos = self.get_positionals().any(a => should_show_arg(use_long, a))
       let non_pos = self
         .get_non_positionals()
-        .iter()
         .any(a => should_show_arg(use_long, a))
       let subcmds = self.has_visible_subcommands()
       template.write_templated_help(
@@ -51,14 +47,14 @@ pub fn Command::render_help(self : Command, use_long : Bool) -> String {
     }
   }
   // `trim_start_lines`, `trim_end`, then a trailing newline.
-  let mut text = writer.to_string()
-  if text.find("\n") is Some(pos) {
-    let leading = text.unsafe_substring(start=0, end=pos + 1)
-    if leading.trim().is_empty() {
-      text = text.unsafe_substring(start=pos + 1, end=text.length())
-    }
+  let raw = writer.to_string()
+  let text = if raw.split_once("\n") is Some((leading, rest)) &&
+    leading.trim().is_empty() {
+    rest
+  } else {
+    raw[:]
   }
-  trim_end(text) + "\n"
+  text.trim_end(chars=" \t\n\r").to_owned() + "\n"
 }
 
 ///|
@@ -73,12 +69,12 @@ fn HelpTemplate::write_templated_help(
   self : HelpTemplate,
   template : String,
 ) -> Unit {
-  let parts = template.split("{").collect()
-  self.writer.write_view(parts[0])
-  for part in parts[1:] {
-    guard part.find("}") is Some(close) else { continue }
-    let tag = part.clamped_view(end=close).to_owned()
-    let rest = part.clamped_view(start=close + 1)
+  let parts = template.split("{")
+  if parts.next() is Some(first) {
+    self.writer.write_view(first)
+  }
+  for part in parts {
+    guard part.split_once("}") is Some((tag, rest)) else { continue }
     match tag {
       "name" =>
         self.writer.write_string(self.cmd.display_name.unwrap_or(self.cmd.name))
@@ -229,21 +225,13 @@ fn positional_sort_key(arg : Arg) -> (Int32, String) {
 
 ///|
 fn option_sort_key(arg : Arg) -> (Int32, String) {
-  let key = match arg.short {
-    Some(x) => {
-      let lower = if x >= 'A' && x <= 'Z' {
-        Int32::unsafe_to_char(x.to_int() + 32)
-      } else {
-        x
-      }
-      let suffix = if x >= 'a' && x <= 'z' { "0" } else { "1" }
-      "\{lower}\{suffix}"
+  let key = match (arg.short, arg.long) {
+    (Some(x), _) => {
+      let suffix = if x.is_ascii_lowercase() { '0' } else { '1' }
+      "\{x.to_ascii_lowercase()}\{suffix}"
     }
-    None =>
-      match arg.long {
-        Some(l) => l
-        None => "{" + arg.id
-      }
+    (None, Some(l)) => l
+    (None, None) => "{" + arg.id
   }
   (arg.get_display_order(), key)
 }
@@ -263,21 +251,7 @@ fn compare_keys(a : (Int32, String), b : (Int32, String)) -> Int32 {
 /// of the code point sequences (UTF-16 code units would sort U+10000 before
 /// U+E000).
 fn String::compare_bytes(self : String, other : String) -> Int32 {
-  let a = self.iter()
-  let b = other.iter()
-  for ;; {
-    match (a.next(), b.next()) {
-      (Some(x), Some(y)) => {
-        let c = x.to_int().compare(y.to_int())
-        if c != 0 {
-          return c
-        }
-      }
-      (Some(_), None) => return 1
-      (None, Some(_)) => return -1
-      (None, None) => return 0
-    }
-  }
+  self.to_array().lexical_compare(other.to_array())
 }
 
 ///|
@@ -457,10 +431,19 @@ fn HelpTemplate::will_args_wrap(
   args : Array[Arg],
   longest : Int32,
 ) -> Bool {
-  args
-  .iter()
-  .filter(a => should_show_arg(self.use_long, a))
-  .any(a => self.arg_next_line_help(a, self.spec_vals(a), longest))
+  args.any(a => {
+    should_show_arg(self.use_long, a) &&
+    self.arg_next_line_help(a, self.spec_vals(a), longest)
+  })
+}
+
+///|
+fn will_it_wrap(text : String, spec_vals : String, longest : Int32) -> Bool {
+  let h_w = display_width(text) + display_width(spec_vals)
+  let taken = longest + tab_width * 2
+  term_w >= taken &&
+  taken.to_double() / term_w.to_double() > 0.40 &&
+  h_w > term_w - taken
 }
 
 ///|
@@ -470,16 +453,26 @@ fn HelpTemplate::arg_next_line_help(
   spec_vals : String,
   longest : Int32,
 ) -> Bool {
-  if arg.next_line_help || self.use_long {
-    true
-  } else {
-    let h = first_some(arg.help, arg.long_help).unwrap_or("")
-    let h_w = display_width(h) + display_width(spec_vals)
-    let taken = longest + tab_width * 2
-    term_w >= taken &&
-    taken.to_double() / term_w.to_double() > 0.40 &&
-    h_w > term_w - taken
-  }
+  arg.next_line_help ||
+  self.use_long ||
+  will_it_wrap(
+    first_some(arg.help, arg.long_help).unwrap_or(""),
+    spec_vals,
+    longest,
+  )
+}
+
+///|
+fn subcommand_next_line_help(
+  cmd : Command,
+  spec_vals : String,
+  longest : Int32,
+) -> Bool {
+  will_it_wrap(
+    first_some(cmd.about, cmd.long_about).unwrap_or(""),
+    spec_vals,
+    longest,
+  )
 }
 
 ///|
@@ -523,8 +516,7 @@ fn HelpTemplate::spec_vals(self : HelpTemplate, a : Arg) -> String {
 
 ///|
 fn HelpTemplate::use_long_pv(self : HelpTemplate, arg : Arg) -> Bool {
-  self.use_long &&
-  arg.get_possible_values().iter().any(p => p.should_show_help())
+  self.use_long && arg.get_possible_values().any(p => p.should_show_help())
 }
 
 ///|
@@ -549,10 +541,10 @@ fn HelpTemplate::write_subcommands(self : HelpTemplate, cmd : Command) -> Unit {
     ord_v.push(((subcommand.get_display_order(), styled), subcommand))
   }
   ord_v.sort_by((a, b) => compare_keys(a.0, b.0))
-  let next_line_help = cmd.subcommands
-    .iter()
-    .filter(should_show_subcommand)
-    .any(s => self.subcommand_next_line_help(s, sc_spec_vals(s), longest))
+  let next_line_help = cmd.subcommands.any(s => {
+    should_show_subcommand(s) &&
+    subcommand_next_line_help(s, sc_spec_vals(s), longest)
+  })
   for i, entry in ord_v {
     if i > 0 {
       self.writer.write_string("\n")
@@ -579,21 +571,6 @@ fn sc_spec_vals(a : Command) -> String {
     let plural = if als.length() == 1 { "" } else { "es" }
     "[alias\{plural}: \{als.join(", ")}]"
   }
-}
-
-///|
-fn HelpTemplate::subcommand_next_line_help(
-  _self : HelpTemplate,
-  cmd : Command,
-  spec_vals : String,
-  longest : Int32,
-) -> Bool {
-  let h = first_some(cmd.about, cmd.long_about).unwrap_or("")
-  let h_w = display_width(h) + display_width(spec_vals)
-  let taken = longest + tab_width * 2
-  term_w >= taken &&
-  taken.to_double() / term_w.to_double() > 0.40 &&
-  h_w > term_w - taken
 }
 
 ///|

@@ -186,50 +186,26 @@ pub fn SerdeJsonError::duplicate_field(field : String) -> SerdeJsonError {
 /// work around erased-serde round-tripping the error through
 /// `de::Error::custom`. Returns the message without that suffix.
 fn parse_line_col(msg : String) -> (String, Int32, Int32)? {
-  let suffix = " at line "
-  guard msg.rev_find(suffix) is Some(start_of_suffix) else { return None }
-  // Find start and end of line number.
-  let start_of_line = start_of_suffix + suffix.length()
-  let mut end_of_line = start_of_line
-  while end_of_line < msg.length() && is_ascii_digit(msg[end_of_line]) {
-    end_of_line += 1
-  }
-  let column_text = " column "
-  guard msg[end_of_line:].has_prefix(column_text) else { return None }
-  // Find start and end of column number.
-  let start_of_column = end_of_line + column_text.length()
-  let mut end_of_column = start_of_column
-  while end_of_column < msg.length() && is_ascii_digit(msg[end_of_column]) {
-    end_of_column += 1
-  }
-  if end_of_column < msg.length() {
+  guard msg.rev_split_once(" at line ") is Some((prefix, rest)) &&
+    rest.split_once(" column ") is Some((line_str, col_str)) &&
+    parse_usize(line_str) is Some(line) &&
+    parse_usize(col_str) is Some(column) else {
     return None
   }
-  // Parse numbers.
-  guard parse_usize(msg, start_of_line, end_of_line) is Some(line) else {
-    return None
-  }
-  guard parse_usize(msg, start_of_column, end_of_column) is Some(column) else {
-    return None
-  }
-  Some((msg[:start_of_suffix].to_owned(), line, column))
+  Some((prefix.to_owned(), line, column))
 }
 
 ///|
-fn is_ascii_digit(c : UInt16) -> Bool {
-  c >= '0' && c <= '9'
-}
-
-///|
-/// `usize::from_str` of ASCII digits `s[start:end]` (`None` when empty or
+/// `usize::from_str` of ASCII digits `s` (`None` when empty, non-digit or
 /// out of range).
-fn parse_usize(s : String, start : Int32, end : Int32) -> Int32? {
-  if start == end {
+fn parse_usize(s : StringView) -> Int32? {
+  if s.is_empty() {
     return None
   }
   let mut n = 0L
-  for i in start..<end {
-    n = n * 10L + (s[i].to_int() - '0').to_int64()
+  for c in s {
+    guard c.is_ascii_digit() else { return None }
+    n = n * 10L + (c.to_int() - '0').to_int64()
     if n > 0x7FFFFFFFL {
       return None
     }

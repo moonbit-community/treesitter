@@ -215,23 +215,15 @@ fn TokenConflictMap::prefer_token(
   left : (Int32, Int32),
   right : (Int32, Int32),
 ) -> Bool {
-  let c = left.0.compare(right.0)
-  if c < 0 {
-    false
-  } else if c > 0 {
-    true
-  } else {
-    let c = grammar.variables[left.1].implicit_precedence.compare(
-      grammar.variables[right.1].implicit_precedence,
-    )
-    if c < 0 {
-      false
-    } else if c > 0 {
-      true
-    } else {
-      left.1 < right.1
-    }
+  if left.0 != right.0 {
+    return left.0 > right.0
   }
+  let left_prec = grammar.variables[left.1].implicit_precedence
+  let right_prec = grammar.variables[right.1].implicit_precedence
+  if left_prec != right_prec {
+    return left_prec > right_prec
+  }
+  left.1 < right.1
 }
 
 ///|
@@ -250,10 +242,7 @@ fn TokenConflictMap::prefer_transition(
       return false
     }
     if has_separator_transitions &&
-      !grammar
-      .variable_indices_for_nfa_states(t.states)
-      .iter()
-      .any(i => i == completed_id) {
+      !grammar.variable_indices_for_nfa_states(t.states).contains(completed_id) {
       return false
     }
   }
@@ -270,16 +259,14 @@ fn get_starting_chars(
   cursor : NfaCursor,
   grammar : LexicalGrammar,
 ) -> Array[CharacterSet] {
-  let result = Array(capacity=grammar.variables.length())
-  for variable in grammar.variables {
+  grammar.variables.map(variable => {
     cursor.reset([variable.start_state])
     let all_chars = CharacterSet::empty()
     for transition in cursor.transition_chars() {
       all_chars.add_in_place(transition.0)
     }
-    result.push(all_chars)
-  }
-  result
+    all_chars
+  })
 }
 
 ///|
@@ -321,9 +308,7 @@ fn compute_conflict_status(
     // there is no reason to analyze any of its successors. Just record the fact
     // that the token matches a string that the other token does not match.
     let first_live_variable_index = nfa_state_to_var[state_set[0]]
-    if state_set
-      .iter()
-      .all(s => nfa_state_to_var[s] == first_live_variable_index) {
+    if state_set.all(s => nfa_state_to_var[s] == first_live_variable_index) {
       if first_live_variable_index == i {
         result0 = result0 | MATCHES_DIFFERENT_STRING
       } else {
@@ -346,7 +331,7 @@ fn compute_conflict_status(
       let sep = match within_separator {
         Some(sep) => sep
         None => {
-          let sep = cursor.transition_chars().iter().any(t => t.1)
+          let sep = cursor.transition_chars().any(t => t.1)
           within_separator = Some(sep)
           sep
         }

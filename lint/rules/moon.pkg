@@ -1,0 +1,11 @@
+import {
+  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/yaml",
+  "moonbitlang/core/string",
+}
+
+import {
+  "moonbit-community/treesitter-lint/ocaml",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+} for "test"

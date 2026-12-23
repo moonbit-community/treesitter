@@ -99,8 +99,8 @@ Module versions are the grammars' release versions. Mooncakes only accepts
 `tree-sitter-make` 0.101.1 is make 1.1.1, `tree-sitter-verilog` 0.100.3 is
 verilog 1.0.3 and `tree-sitter-zig` 0.101.2 is zig 1.1.2.
 
-The repository root is a workspace ([moon.work](moon.work)) of the core module
-and the grammar modules, so `moon check` and `moon test` cover them all.
+The repository root is a workspace ([moon.work](moon.work)) of the core module,
+the linter and the grammar modules, so `moon check` and `moon test` cover them all.
 `sh tools/grammars/update.sh` regenerates the modules from the pinned grammar
 checkouts, and `python3 tools/oracle/compare_modules.py` checks their tables
 against upstream's `parser.c`.
@@ -127,6 +127,12 @@ MoonBit cannot load compiled parsers, so:
   `src/scanner.mbtx` defining `pub fn scanner() -> @runtime.ExternalScanner`,
   which the CLI compiles into a cached driver;
 - `playground` is unavailable.
+
+## Linter
+
+[lint/](lint) is a separate module, `moonbit-community/treesitter-lint`: a
+syntactic linter for OCaml that runs rules in the format of Semgrep. See
+[lint/README.mbt.md](lint/README.mbt.md).
 
 ## Validation
 

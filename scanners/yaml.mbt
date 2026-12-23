@@ -721,28 +721,7 @@ fn yaml_is_plain_safe_in_flow(c : Int32) -> Bool {
 
 ///|
 fn yaml_is_ns_uri_char(c : Int32) -> Bool {
-  yaml_is_ns_word_char(c) ||
-  c == '#' ||
-  c == ';' ||
-  c == '/' ||
-  c == '?' ||
-  c == ':' ||
-  c == '@' ||
-  c == '&' ||
-  c == '=' ||
-  c == '+' ||
-  c == '$' ||
-  c == ',' ||
-  c == '_' ||
-  c == '.' ||
-  c == '!' ||
-  c == '~' ||
-  c == '*' ||
-  c == '\'' ||
-  c == '(' ||
-  c == ')' ||
-  c == '[' ||
-  c == ']'
+  yaml_is_ns_tag_char(c) || c == ',' || c == '!' || c == '[' || c == ']'
 }
 
 ///|
@@ -1092,7 +1071,7 @@ fn YamlScanner::scn_dqt_esc_seq(
   lexer : @runtime.Lexer,
   result_symbol : Int32,
 ) -> Bool {
-  match lexer.lookahead {
+  let hex_digits = match lexer.lookahead {
     '0'
     | 'a'
     | 'b'
@@ -1110,38 +1089,18 @@ fn YamlScanner::scn_dqt_esc_seq(
     | 'N'
     | '_'
     | 'L'
-    | 'P' => self.adv(lexer)
-    'U' => {
-      self.adv(lexer)
-      for _ in 0..<8 {
-        if yaml_is_ns_hex_digit(lexer.lookahead) {
-          self.adv(lexer)
-        } else {
-          return false
-        }
-      }
-    }
-    'u' => {
-      self.adv(lexer)
-      for _ in 0..<4 {
-        if yaml_is_ns_hex_digit(lexer.lookahead) {
-          self.adv(lexer)
-        } else {
-          return false
-        }
-      }
-    }
-    'x' => {
-      self.adv(lexer)
-      for _ in 0..<2 {
-        if yaml_is_ns_hex_digit(lexer.lookahead) {
-          self.adv(lexer)
-        } else {
-          return false
-        }
-      }
-    }
+    | 'P' => 0
+    'U' => 8
+    'u' => 4
+    'x' => 2
     _ => return false
+  }
+  self.adv(lexer)
+  for _ in 0..<hex_digits {
+    if !yaml_is_ns_hex_digit(lexer.lookahead) {
+      return false
+    }
+    self.adv(lexer)
   }
   self.mrk_end(lexer)
   self.ret_sym(lexer, result_symbol)
@@ -1348,7 +1307,6 @@ fn YamlScanner::scn_pln_cnt(
   lexer : @runtime.Lexer,
   is_plain_safe : (Int32) -> Bool,
 ) -> Int32 {
-  let mut is_cur_wsp = yaml_is_wsp(self.cur_chr)
   let mut is_cur_saf = is_plain_safe(self.cur_chr)
   let mut is_lka_wsp = yaml_is_wsp(lexer.lookahead)
   let mut is_lka_saf = is_plain_safe(lexer.lookahead)
@@ -1370,7 +1328,6 @@ fn YamlScanner::scn_pln_cnt(
       } else {
         break
       }
-      is_cur_wsp = is_lka_wsp
       is_cur_saf = is_lka_saf
       is_lka_wsp = yaml_is_wsp(lexer.lookahead)
       is_lka_saf = is_plain_safe(lexer.lookahead)
@@ -1386,7 +1343,6 @@ fn YamlScanner::scn_pln_cnt(
   } else {
     return YAML_SCN_STOP
   }
-  ignore(is_cur_wsp)
   YAML_SCN_SUCC
 }
 
@@ -1423,15 +1379,10 @@ fn YamlScanner::scan(
     valid_symbols[YAML_BR_DQT_STR_CTN] ||
     valid_symbols[YAML_R_SQT_STR_CTN] ||
     valid_symbols[YAML_BR_SQT_STR_CTN])
-  // `ind_ptr` walks down `ind_len_stk`; `ind_end` is one before its start.
-  let ind_ptr = self.ind_len_stk.length() - 1
-  let cur_ind = self.ind_len_stk[ind_ptr]
-  let prt_ind = if ind_ptr - 1 == -1 {
-    -1
-  } else {
-    self.ind_len_stk[ind_ptr - 1]
-  }
-  let cur_ind_typ = self.ind_typ_stk[self.ind_typ_stk.length() - 1]
+  let ind_top = self.ind_len_stk.length() - 1
+  let cur_ind = self.ind_len_stk[ind_top]
+  let prt_ind = if ind_top == 0 { -1 } else { self.ind_len_stk[ind_top - 1] }
+  let cur_ind_typ = self.ind_typ_stk[ind_top]
   let mut has_tab_ind = false
   // `int16_t leading_spaces`.
   let mut leading_spaces = 0

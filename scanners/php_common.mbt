@@ -39,20 +39,6 @@ const PHP_NOWDOC_STRING : Int32 = 10
 const PHP_SENTINEL_ERROR : Int32 = 11
 
 ///|
-/// `string_eq` on `String` = `Array(int32_t)`.
-fn php_string_eq(a : Array[Int32], other : Array[Int32]) -> Bool {
-  if a.length() != other.length() {
-    return false
-  }
-  for i in 0..<a.length() {
-    if a[i] != other[i] {
-      return false
-    }
-  }
-  true
-}
-
-///|
 priv struct PhpHeredoc {
   mut end_word_indentation_allowed : Bool
   mut word : Array[Int32]
@@ -511,15 +497,12 @@ fn PhpScanner::scan(
   }
   if valid_symbols[PHP_HEREDOC_END] {
     lexer.result_symbol = PHP_HEREDOC_END
-    if self.heredocs.length() == 0 {
-      return false
-    }
-    let heredoc = self.heredocs[self.heredocs.length() - 1]
+    guard self.heredocs.last() is Some(heredoc) else { return false }
     while iswspace(lexer.lookahead) {
       lexer.advance(true)
     }
     let word = php_scan_heredoc_word(lexer)
-    if !php_string_eq(word, heredoc.word) {
+    if word != heredoc.word {
       return false
     }
     lexer.mark_end()

@@ -40,14 +40,6 @@ fn debug_point(p : @treesitter.Point) -> String {
 }
 
 ///|
-fn debug_option_int(x : Int32?) -> String {
-  match x {
-    Some(x) => "Some(\{x})"
-    None => "None"
-  }
-}
-
-///|
 fn node_line(out : StringBuilder, label : String, n : @treesitter.Node) -> Unit {
   out.write_string(
     "\{label} \{n.kind()} \{n.start_byte()}..\{n.end_byte()} \{n.start_position()}-\{n.end_position()} changes=\{n.has_changes()}\n",
@@ -241,14 +233,12 @@ async test "tree_cursor_child_for_point (json)" {
       "up", "p 1 10", "up", "p 1 9", "up", "p 5 0", "up", "p 6 0", "up", "p 2 0",
       "b 50", "up", "b 9", "up", "b 999",
     ] {
-    let parts = step.split(" ").map(s => s.to_owned()).to_array()
+    let parts = step.split(" ").to_array()
     let num = (i : Int32) => @string.parse_int(parts[i]) catch { _ => -1 }
     let r = match parts[0] {
       "p" =>
-        debug_option_int(
-          c.goto_first_child_for_point(@treesitter.Point::new(num(1), num(2))),
-        )
-      "b" => debug_option_int(c.goto_first_child_for_byte(num(1)))
+        "\{Repr(c.goto_first_child_for_point(@treesitter.Point::new(num(1), num(2))))}"
+      "b" => "\{Repr(c.goto_first_child_for_byte(num(1)))}"
       _ => c.goto_parent().to_string()
     }
     out.write_string(
@@ -435,26 +425,24 @@ async test "included_ranges (json)" {
   )
   // test_parsing_error_in_invalid_included_ranges
   let parser = @treesitter.Parser::new()
-  let range = fn(s : Int32, e : Int32) -> @treesitter.Range {
-    {
-      start_byte: s,
-      end_byte: e,
-      start_point: @treesitter.Point::new(0, s),
-      end_point: @treesitter.Point::new(0, e),
-    }
-  }
-  try
-    parser.set_included_ranges([range(23, 29), range(0, 5), range(50, 60)])
-  catch {
-    e => assert_eq(e, IncludedRangesError(1))
-  } noraise {
-    _ => fail("expected an error")
-  }
-  try parser.set_included_ranges([range(10, 5)]) catch {
-    e => assert_eq(e, IncludedRangesError(0))
-  } noraise {
-    _ => fail("expected an error")
-  }
+  assert_eq(
+    Ok(
+      parser.set_included_ranges([
+        simple_range(23, 29),
+        simple_range(0, 5),
+        simple_range(50, 60),
+      ]),
+    ) catch {
+      e => Err(e)
+    },
+    Err(IncludedRangesError(1)),
+  )
+  assert_eq(
+    Ok(parser.set_included_ranges([simple_range(10, 5)])) catch {
+      e => Err(e)
+    },
+    Err(IncludedRangesError(0)),
+  )
 }
 
 ///|
@@ -466,7 +454,7 @@ fn to_be(units : Array[UInt16]) -> Array[UInt16] {
 
 ///|
 fn utf16(s : String) -> Array[UInt16] {
-  Array::makei(s.length(), i => s[i])
+  s.code_units().to_owned()
 }
 
 ///|
@@ -515,9 +503,7 @@ async test "parsing with encodings (json, c)" {
   let tree = parser.parse_utf16_le(text).unwrap()
   let s = tree.root_node().child(0).unwrap().named_child(0).unwrap()
   let units = s.utf16_text(text)
-  let decoded = String::from_array(
-    units.iter().map(u => u.to_int().unsafe_to_char()).to_array(),
-  )
+  let decoded = String::from_array(units.map(u => u.to_int().unsafe_to_char()))
   out.write_string("utf16_text \{rust_debug_str(decoded)}\n")
   // test_parsing_invalid_chars_at_eof
   let tree = parser.parse(b"\xdf").unwrap()
@@ -558,13 +544,7 @@ async test "parsing with encodings (json, c)" {
           (0, 0)
         }
       },
-      (offset, _) => {
-        if offset < utf32.length() {
-          utf32[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => utf32.clamped_view(start=offset),
     )
     .unwrap()
   out.write_string(
@@ -574,13 +554,7 @@ async test "parsing with encodings (json, c)" {
   let tree = parser
     .parse_custom_encoding(
       bytes => if bytes.length() > 0 { (bytes[0].to_int(), 1) } else { (0, 0) },
-      (offset, _) => {
-        if offset < latin1.length() {
-          latin1[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => latin1.clamped_view(start=offset),
     )
     .unwrap()
   out.write_string("latin1 \{tree.root_node().to_sexp()}\n")
@@ -620,41 +594,12 @@ async test "parsing_after_editing (c)" {
     let tree = parser.parse(Bytes::from_array(code)).unwrap()
     out.write_string("\{tree.root_node().to_sexp()}\n")
     ignore(perform_edit(tree, code, position, deleted, inserted))
-    let indices : Array[Int32] = []
+    let recorder = ReadRecorder::new(code)
     let tree2 = parser
-      .parse_with_options(
-        (i, _) => {
-          if i < code.length() {
-            match indices.binary_search(i) {
-              Ok(_) => ()
-              Err(k) => indices.insert(k, i)
-            }
-            Bytes::from_array(code[i:i + 1])[:]
-          } else {
-            b""[:]
-          }
-        },
-        old_tree=tree,
-      )
+      .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
       .unwrap()
     out.write_string("\{tree2.root_node().to_sexp()}\n")
-    let strings = []
-    let mut last : (Int32, Int32)? = None
-    for index in indices {
-      match last {
-        Some((s, e)) =>
-          if e == index {
-            last = Some((s, e + 1))
-          } else {
-            strings.push(@utf8.decode_lossy(Bytes::from_array(code[s:e])))
-            last = None
-          }
-        None => last = Some((index, index + 1))
-      }
-    }
-    if last is Some((s, e)) {
-      strings.push(@utf8.decode_lossy(Bytes::from_array(code[s:e])))
-    }
+    let strings = recorder.strings_read()
     out.write_string("read [\{strings.map(rust_debug_str).join(", ")}]\n")
   }
   inspect(
@@ -767,13 +712,7 @@ async test "parsing_with_progress_callback (json)" {
   for reset in [false, true] {
     let mut calls = 0
     let tree = parser.parse_with_options(
-      (offset, _) => {
-        if offset >= code.length() {
-          b""[:]
-        } else {
-          code[offset:]
-        }
-      },
+      (offset, _) => code.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=_ => {
         calls += 1
         if calls > 1 {
@@ -795,13 +734,7 @@ async test "parsing_with_progress_callback (json)" {
   let source = utf8("[\{numbers}]")
   ignore(
     parser.parse_with_options(
-      (offset, _) => {
-        if offset < source.length() {
-          source[offset:]
-        } else {
-          b""[:]
-        }
-      },
+      (offset, _) => source.clamped_view(start=offset),
       options=@treesitter.ParseOptions::new(progress_callback=p => {
         offsets.push((p.current_byte_offset(), p.has_error()))
         Continue

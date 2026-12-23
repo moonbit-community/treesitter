@@ -144,48 +144,29 @@ pub fn JsonError::custom(msg : String) -> JsonError {
 /// `parse_line_col`: the message without its `" at line L column C"` suffix,
 /// and `L` and `C`.
 fn parse_line_col(msg : String) -> (String, Int32, Int32)? {
-  let suffix = " at line "
-  guard msg.rev_find(suffix) is Some(start_of_suffix) else { return None }
-  let start_of_line = start_of_suffix + suffix.length()
-  let mut end_of_line = start_of_line
-  while end_of_line < msg.length() && is_digit(msg[end_of_line]) {
-    end_of_line += 1
+  if msg.rev_split_once(" at line ") is Some((prefix, rest)) &&
+    rest.split_once(" column ") is Some((line_str, column_str)) &&
+    parse_usize(line_str) is Some(line) &&
+    parse_usize(column_str) is Some(column) {
+    Some((prefix.to_owned(), line, column))
+  } else {
+    None
   }
-  let column_text = " column "
-  guard msg[end_of_line:].has_prefix(column_text) else { return None }
-  let start_of_column = end_of_line + column_text.length()
-  let mut end_of_column = start_of_column
-  while end_of_column < msg.length() && is_digit(msg[end_of_column]) {
-    end_of_column += 1
-  }
-  if end_of_column < msg.length() {
-    return None
-  }
-  guard parse_usize(msg, start_of_line, end_of_line) is Some(line) else {
-    return None
-  }
-  guard parse_usize(msg, start_of_column, end_of_column) is Some(column) else {
-    return None
-  }
-  Some((msg[:start_of_suffix].to_owned(), line, column))
 }
 
 ///|
-fn is_digit(c : UInt16) -> Bool {
-  c >= '0' && c <= '9'
-}
-
-///|
-/// `usize::from_str` of the ASCII digits `s[start:end]`, which fails when they
-/// are empty. (A value that does not fit an `Int` also fails here; serde_json's
-/// `usize` would accept it, but no message of this port ends with one.)
-fn parse_usize(s : String, start : Int32, end : Int32) -> Int32? {
-  if start == end {
+/// `usize::from_str` of the ASCII digits `s`, which fails when `s` is empty or
+/// contains a non-digit. (A value that does not fit an `Int` also fails here;
+/// serde_json's `usize` would accept it, but no message of this port ends with
+/// one.)
+fn parse_usize(s : StringView) -> Int32? {
+  if s.is_empty() {
     return None
   }
   let mut value = 0L
-  for i in start..<end {
-    value = value * 10 + (s[i].to_int() - '0').to_int64()
+  for c in s {
+    guard c.is_ascii_digit() else { return None }
+    value = value * 10 + (c.to_int() - '0'.to_int()).to_int64()
     if value > 0x7FFFFFFFL {
       return None
     }
