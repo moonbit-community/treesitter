@@ -407,16 +407,7 @@ pub fn deserialize_btree_map(
 ///|
 /// Rust's `Ord for str`: the order of the UTF-8 bytes.
 pub fn compare_str(a : String, b : String) -> Int32 {
-  let x = @utf8.encode(a)
-  let y = @utf8.encode(b)
-  let n = if x.length() < y.length() { x.length() } else { y.length() }
-  for i in 0..<n {
-    let c = x[i].compare(y[i])
-    if c != 0 {
-      return c
-    }
-  }
-  x.length().compare(y.length())
+  @utf8.encode(a).lexical_compare(@utf8.encode(b))
 }
 
 ///|
@@ -470,8 +461,5 @@ pub fn[T] StructField::optional(self : StructField[T?]) -> T? {
 ///|
 /// The value of a field with `#[serde(default)]`.
 pub fn[T] StructField::or_default(self : StructField[T], default : T) -> T {
-  match self.value {
-    Some(value) => value
-    None => default
-  }
+  self.value.unwrap_or(default)
 }

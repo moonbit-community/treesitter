@@ -334,20 +334,10 @@ fn line_writer_flush_if_completed_line() -> Unit raise {
 }
 
 ///|
-fn last_newline(data : BytesView) -> Int32? {
-  for i = data.length() - 1; i >= 0; i = i - 1 {
-    if data[i] == b'\n' {
-      return Some(i)
-    }
-  }
-  None
-}
-
-///|
 /// `LineWriterShim::write`.
 fn line_writer_write(data : BytesView) -> Int32 raise {
   let buffer = stdout_buffer
-  let newline_idx = match last_newline(data) {
+  let newline_idx = match data.rev_find(b"\n") {
     None => {
       line_writer_flush_if_completed_line()
       return buffer.write(data)
@@ -367,7 +357,7 @@ fn line_writer_write(data : BytesView) -> Int32 raise {
 /// `LineWriterShim::write_all`.
 fn line_writer_write_all(data : BytesView) -> Unit raise {
   let buffer = stdout_buffer
-  match last_newline(data) {
+  match data.rev_find(b"\n") {
     None => {
       line_writer_flush_if_completed_line()
       buffer.write_bytes(data)

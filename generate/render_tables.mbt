@@ -232,27 +232,22 @@ fn Generator::symbol_lists(
   })
   for symbol in self.parse_table.symbols {
     let value = self.symbol_order[symbol]
-    names[value] = self.str_pool.resolve(
-      match self.default_aliases.get(symbol) {
-        Some(alias) => alias.value
-        None => self.metadata_for_symbol(symbol).0
-      },
-    )
+    let (name_id, kind) = match self.default_aliases.get(symbol) {
+      Some(alias) => (alias.value, alias.kind())
+      None => self.metadata_for_symbol(symbol)
+    }
+    names[value] = self.str_pool.resolve(name_id)
     public_symbols[value] = self.symbol_order[self.symbol_map[symbol]]
-    metadata[value] = match self.default_aliases.get(symbol) {
-      Some(alias) => { visible: true, named: alias.is_named, supertype: false, }
-      None =>
-        match self.metadata_for_symbol(symbol).1 {
-          Named => { visible: true, named: true, supertype: false, }
-          Anonymous => { visible: true, named: false, supertype: false, }
-          Hidden =>
-            {
-              visible: false,
-              named: true,
-              supertype: self.syntax_grammar.supertype_symbols.contains(symbol),
-            }
-          Auxiliary => { visible: false, named: false, supertype: false, }
+    metadata[value] = match kind {
+      Named => { visible: true, named: true, supertype: false, }
+      Anonymous => { visible: true, named: false, supertype: false, }
+      Hidden =>
+        {
+          visible: false,
+          named: true,
+          supertype: self.syntax_grammar.supertype_symbols.contains(symbol),
         }
+      Auxiliary => { visible: false, named: false, supertype: false, }
     }
   }
   for i, alias in self.unique_aliases {
@@ -292,10 +287,7 @@ fn Generator::non_terminal_alias_map(
           ids
         }
       }
-      if Generator::insertion_point(alias_ids, id => {
-          Generator::compare_strs(id, alias_id)
-        })
-        is Some(i) {
+      if alias_ids.binary_search_by(id => rust_str_cmp(id, alias_id)) is Err(i) {
         alias_ids.insert(i, alias_id)
       }
     }
@@ -359,10 +351,7 @@ fn Generator::field_sequences(
         }
       }
       stable_sort_by(flat_field_map, (a, b) => {
-        Generator::compare_strs(
-          self.str_pool.resolve(a.0),
-          self.str_pool.resolve(b.0),
-        )
+        rust_str_cmp(self.str_pool.resolve(a.0), self.str_pool.resolve(b.0))
       })
       let field_map_len = flat_field_map.length()
       field_map_ids.push(
@@ -448,7 +437,7 @@ fn Generator::supertype_rows(
           }
       }
     }
-    stable_sort_by(idents, Generator::compare_strs)
+    stable_sort_by(idents, rust_str_cmp)
     dedup(idents)
     (value_of_ident[supertype], idents.map(id => value_of_ident[id]))
   })

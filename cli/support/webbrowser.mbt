@@ -52,15 +52,7 @@ fn target_type_try_from(value : String) -> String raise {
 /// Whether `url::Url::parse` accepts `value` as an absolute URL: it starts
 /// with a scheme (`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`) and `:`.
 fn has_url_scheme(value : String) -> Bool {
-  for i, c in value {
-    match c {
-      'a'..<='z' | 'A'..<='Z' => continue
-      '0'..<='9' | '+' | '-' | '.' if i > 0 => continue
-      ':' => return i > 0
-      _ => return false
-    }
-  }
-  false
+  value =~ re"^[a-zA-Z][0-9a-zA-Z+.\-]*:"
 }
 
 ///|
@@ -79,28 +71,21 @@ fn target_type_from_file_path(value : String) -> String raise {
   if comps.is_empty() {
     url.write_char('/')
   }
+  let hex = b"0123456789ABCDEF"
   for component in comps {
     url.write_char('/')
     for byte in @utf8.encode(component) {
       if url_special_path_segment_encodes(byte) {
+        let b = byte.to_int()
         url.write_char('%')
-        url.write_string(hex_upper(byte))
+        url.write_char(hex[b >> 4].to_char())
+        url.write_char(hex[b & 15].to_char())
       } else {
         url.write_char(byte.to_char())
       }
     }
   }
   url.to_string()
-}
-
-///|
-fn hex_upper(byte : Byte) -> String {
-  let digits = "0123456789ABCDEF"
-  let b = byte.to_int()
-  let sb = StringBuilder()
-  sb.write_char(digits.get_char(b >> 4).unwrap())
-  sb.write_char(digits.get_char(b & 15).unwrap())
-  sb.to_string()
 }
 
 ///|
@@ -154,50 +139,39 @@ fn macos_open_browser_internal(target : String) -> Unit raise {
 ///|
 /// `open_browser_default`.
 async fn unix_open_browser_default(target : String) -> Unit {
-  let url = target
-  let attempts : Array[async () -> Bool] = [
-    () => try_with_browser_env(url),
-    () => try_xdg(url),
-    () => {
-      match guess_desktop_env() {
-        "kde" =>
-          try_browser("kde-open", [url]) ||
-          try_browser("kde-open5", [url]) ||
-          try_browser("kfmclient", ["newTab", url])
-        "gnome" =>
-          try_browser("gio", ["open", url]) ||
-          try_browser("gvfs-open", [url]) ||
-          try_browser("gnome-open", [url])
-        "mate" =>
-          try_browser("gio", ["open", url]) ||
-          try_browser("gvfs-open", [url]) ||
-          try_browser("mate-open", [url])
-        "xfce" =>
-          try_browser("exo-open", [url]) ||
-          try_browser("gio", ["open", url]) ||
-          try_browser("gvfs-open", [url])
-        "wsl" => try_wsl(target)
-        "flatpak" =>
-          // try_flatpak
-          if url.has_prefix("http:") || url.has_prefix("https:") {
-            try_browser("xdg-open", [url])
-          } else {
-            false
-          }
-        _ => false
-      }
-    },
-    () => try_browser("x-www-browser", [url]),
-  ]
-  for attempt in attempts {
-    if attempt() {
-      return
-    }
+  let opened = try_with_browser_env(target) ||
+    try_xdg(target) ||
+    (match guess_desktop_env() {
+      "kde" =>
+        try_browser("kde-open", [target]) ||
+        try_browser("kde-open5", [target]) ||
+        try_browser("kfmclient", ["newTab", target])
+      "gnome" =>
+        try_browser("gio", ["open", target]) ||
+        try_browser("gvfs-open", [target]) ||
+        try_browser("gnome-open", [target])
+      "mate" =>
+        try_browser("gio", ["open", target]) ||
+        try_browser("gvfs-open", [target]) ||
+        try_browser("mate-open", [target])
+      "xfce" =>
+        try_browser("exo-open", [target]) ||
+        try_browser("gio", ["open", target]) ||
+        try_browser("gvfs-open", [target])
+      "wsl" => try_wsl(target)
+      "flatpak" =>
+        // try_flatpak
+        (target.has_prefix("http:") || target.has_prefix("https:")) &&
+        try_browser("xdg-open", [target])
+      _ => false
+    }) ||
+    try_browser("x-www-browser", [target])
+  if !opened {
+    raise Custom(
+      kind="NotFound",
+      error="No valid browsers detected. You can specify one in BROWSER environment variable",
+    )
   }
-  raise Custom(
-    kind="NotFound",
-    error="No valid browsers detected. You can specify one in BROWSER environment variable",
-  )
 }
 
 ///|
@@ -276,22 +250,7 @@ fn expand_field_codes(opt : String, url : String) -> (String, Bool) {
 ///|
 /// `str::split_ascii_whitespace`.
 fn split_ascii_whitespace(s : String) -> Array[String] {
-  let result = []
-  let current = StringBuilder()
-  for c in s {
-    if c is (' ' | '\t' | '\n' | '\u{0c}' | '\r') {
-      if !current.is_empty() {
-        result.push(current.to_string())
-        current.reset()
-      }
-    } else {
-      current.write_char(c)
-    }
-  }
-  if !current.is_empty() {
-    result.push(current.to_string())
-  }
-  result
+  re"[^\t\n\u{c}\r ]+".find(s).map(m => m.content().to_owned()).to_array()
 }
 
 ///|
@@ -383,21 +342,16 @@ async fn try_xdg(url : String) -> Bool {
   if browser_name.is_empty() {
     return false
   }
-  let mut config_found = false
-  let app_suffix = "applications"
   for xdg_dir in get_xdg_dirs() {
-    let mut config_path = path_join(
-      path_join(xdg_dir, app_suffix),
-      browser_name,
-    )
+    let app_dir = path_join(xdg_dir, "applications")
+    let mut config_path = path_join(app_dir, browser_name)
     let mut exists = path_exists(config_path)
     if !exists && browser_name.contains("-") {
       let child_path = browser_name.replace_all(old="-", new="/")
-      config_path = path_join(path_join(xdg_dir, app_suffix), child_path)
+      config_path = path_join(app_dir, child_path)
       exists = path_exists(config_path)
     }
     if exists {
-      config_found = true
       match open_using_xdg_config(config_path, url) {
         XdgOpened => return true
         XdgNotFound => ()
@@ -406,7 +360,6 @@ async fn try_xdg(url : String) -> Bool {
       }
     }
   }
-  ignore(config_found)
   false
 }
 
@@ -432,7 +385,7 @@ priv enum XdgResult {
 /// group of a desktop file.
 fn open_using_xdg_config(config_path : String, url : String) -> XdgResult {
   let contents = read_file(config_path) catch {
-    @os_error.OSError(_) as e if e.is_ENOENT() => return XdgNotFound
+    e if is_not_found(e) => return XdgNotFound
     _ => return XdgFailed
   }
   let mut in_desktop_entry = false
@@ -447,16 +400,14 @@ fn open_using_xdg_config(config_path : String, url : String) -> XdgResult {
       in_desktop_entry = true
     } else if line.has_prefix("[") {
       in_desktop_entry = false
-    } else if in_desktop_entry && !line.has_prefix("#") {
-      if line.find("=") is Some(idx) {
-        let key = line.unsafe_substring(start=0, end=idx)
-        let value = line.unsafe_substring(start=idx + 1, end=line.length())
-        match key {
-          "Exec" => cmdline = Some(value)
-          "Hidden" => hidden = value == "true"
-          "Terminal" => requires_terminal = value == "true"
-          _ => ()
-        }
+    } else if in_desktop_entry &&
+      !line.has_prefix("#") &&
+      line.split_once("=") is Some((key, value)) {
+      match key {
+        "Exec" => cmdline = Some(value.to_owned())
+        "Hidden" => hidden = value == "true"
+        "Terminal" => requires_terminal = value == "true"
+        _ => ()
       }
     }
   }
@@ -498,20 +449,20 @@ fn open_using_xdg_config(config_path : String, url : String) -> XdgResult {
 /// `None` for a line that is not valid UTF-8.
 fn rust_lines(contents : Bytes) -> Array[String?] {
   let result = []
-  let mut start = 0
-  let n = contents.length()
-  while start < n {
-    let mut end = start
-    while end < n && contents[end] != b'\n' {
-      end += 1
+  let mut rest = contents[:]
+  while !rest.is_empty() {
+    match rest.find(b"\n") {
+      Some(end) => {
+        // `\r` is removed only before a `\n`.
+        let line = rest[:end].strip_suffix(b"\r").unwrap_or(rest[:end])
+        result.push(utf8_strict(line))
+        rest = rest[end + 1:]
+      }
+      None => {
+        result.push(utf8_strict(rest))
+        break
+      }
     }
-    let mut line_end = end
-    // `\r` is removed only before a `\n`.
-    if end < n && line_end > start && contents[line_end - 1] == b'\r' {
-      line_end -= 1
-    }
-    result.push(utf8_strict(contents[start:line_end]))
-    start = end + 1
   }
   result
 }

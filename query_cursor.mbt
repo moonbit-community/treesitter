@@ -187,9 +187,7 @@ pub fn[T : TextProvider] QueryMatch::satisfies_text_predicates(
   query : Query,
   text_provider : T,
 ) -> Bool {
-  query.text_predicates[self.pattern_index]
-  .iter()
-  .all(predicate => {
+  query.text_predicates[self.pattern_index].all(predicate => {
     match predicate {
       EqCapture(i, j, is_positive, match_all_nodes) => {
         let nodes_1 = self.nodes_for_capture_index(i).to_array()
@@ -244,7 +242,7 @@ pub fn[T : TextProvider] QueryMatch::satisfies_text_predicates(
       AnyString(i, v, is_positive) => {
         for node in self.nodes_for_capture_index(i) {
           let text = get_text(text_provider.text(node))
-          if v.iter().any(s => text == s[:]) != is_positive {
+          if v.any(s => text == s[:]) != is_positive {
             return false
           }
         }

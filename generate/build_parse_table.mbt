@@ -89,7 +89,7 @@ fn AuxiliarySymbolContexts::push(
     return predecessor
   }
   uses.sort()
-  dedup(uses)
+  uses.dedup()
   let start = self.entries.length()
   let parents : Array[Symbol] = []
   let mut group_start = 0
@@ -542,16 +542,6 @@ pub impl Show for ParseTableBuilderError with fn output(self, logger) {
 }
 
 ///|
-/// The number of `char`s in `s`, like Rust's `s.chars().count()`.
-fn char_count(s : String) -> Int32 {
-  let mut n = 0
-  for _ in s {
-    n += 1
-  }
-  n
-}
-
-///|
 pub impl Show for ConflictError with fn output(self, f) {
   for symbol in self.symbol_sequence {
     f.write_string("  \{symbol}")
@@ -582,7 +572,7 @@ pub impl Show for ConflictError with fn output(self, f) {
   })
   let mut max_interpretation_length = 0
   for i in interpretations {
-    let n = char_count(i.0)
+    let n = i.0.char_length()
     if n > max_interpretation_length {
       max_interpretation_length = n
     }
@@ -605,7 +595,7 @@ pub impl Show for ConflictError with fn output(self, f) {
     f.write_string("  \{i + 1}:")
     f.write_string(line)
     if prec_suffix is Some(prec_suffix) {
-      let width = max_interpretation_length - char_count(line)
+      let width = max_interpretation_length - line.char_length()
       let width = (if width > 0 { width } else { 0 }) + 2
       f.write_string(" ".repeat(width))
       f.write_string(prec_suffix)
@@ -1519,9 +1509,9 @@ fn ParseTableBuilder::handle_conflict(
     // an `is_repetition` flag.
     let conflicting_variable_index = conflicting_items[0].variable_index
     if self.syntax_grammar.variables[conflicting_variable_index].is_auxiliary() &&
-      conflicting_items
-      .iter()
-      .all(item => item.variable_index == conflicting_variable_index) {
+      conflicting_items.all(item => {
+        item.variable_index == conflicting_variable_index
+      }) {
       entry.actions[entry.actions.length() - 1] = Shift(
         state~,
         is_repetition=true,
@@ -1615,7 +1605,7 @@ fn ParseTableBuilder::handle_conflict(
     }
   }
   actual_conflict.sort()
-  dedup(actual_conflict)
+  actual_conflict.dedup()
 
   // If this set of symbols has been whitelisted, then there's no error.
   if self.syntax_grammar.expected_conflicts.contains(actual_conflict) {
@@ -1626,26 +1616,19 @@ fn ParseTableBuilder::handle_conflict(
   let conflicting_lookahead_name = self.symbol_name(conflicting_lookahead)
   let interpretations = conflicting_items.map(item => {
     let preceding_symbols = preceding_symbols[0:preceding_symbols.length() -
-      item.step_index]
-      .iter()
-      .map(symbol => self.symbol_name(symbol))
-      .collect()
+    item.step_index].map(symbol => self.symbol_name(symbol))
     let variable_name = self.str_pool.resolve(
       self.syntax_grammar.variables[item.variable_index].name,
     )
-    let production_step_symbols = item.production(self.syntax_grammar).steps
-      .iter()
-      .map(step => self.symbol_name(step.symbol))
-      .collect()
+    let production_step_symbols = item.production(self.syntax_grammar).steps.map(step => {
+        self.symbol_name(step.symbol)
+      },
+    )
     let precedence = match item.precedence(self.syntax_grammar) {
       NoPrecedence => None
-      _ =>
-        Some(prec_display(item.precedence(self.syntax_grammar), self.str_pool))
+      prec => Some(prec_display(prec, self.str_pool))
     }
-    let associativity = match item.associativity(self.syntax_grammar) {
-      Some(assoc) => Some(assoc_debug(assoc))
-      None => None
-    }
+    let associativity = item.associativity(self.syntax_grammar).map(assoc_debug)
     Interpretation::{
       preceding_symbols,
       variable_name,
@@ -1812,16 +1795,13 @@ fn ParseTableBuilder::get_production_id(
   if steps.length() > self.parse_table.max_aliased_production_length {
     self.parse_table.max_aliased_production_length = steps.length()
   }
-  let mut id = -1
-  for index, seq in self.parse_table.production_infos {
-    if seq == production_info {
-      id = index
-      break
+  let id = match self.parse_table.production_infos.search(production_info) {
+    Some(index) => index
+    None => {
+      let id = self.parse_table.production_infos.length()
+      self.parse_table.production_infos.push(production_info)
+      id
     }
-  }
-  if id == -1 {
-    self.parse_table.production_infos.push(production_info)
-    id = self.parse_table.production_infos.length() - 1
   }
   self.production_info_ids_by_prod_id[item.prod_id] = Some(id)
   id

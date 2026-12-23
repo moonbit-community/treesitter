@@ -160,42 +160,40 @@ fn bash_option_details_for_path(cmd : @clap.Command, path : String) -> String {
       Other => Some("compopt -o nospace")
       _ => None
     }
-    let entry = (flag : String) => {
-      let v = ["\{flag})"]
-      if o.get_value_hint() is FilePath {
-        v.push_iter(
-          [
-            "local oldifs",
-            "if [ -n \"${IFS+x}\" ]; then",
-            "    oldifs=\"$IFS\"",
-            "fi",
-            "IFS=$'\\n'",
-            "COMPREPLY=(\{bash_vals_for(o)})",
-            "if [ -n \"${oldifs+x}\" ]; then",
-            "    IFS=\"$oldifs\"",
-            "fi",
-          ].iter(),
-        )
-      } else {
-        v.push("COMPREPLY=(\{bash_vals_for(o)})")
-      }
-      if compopt is Some(copt) {
-        v.push_iter(
-          ["if [[ \"${BASH_VERSINFO[0]}\" -ge 4 ]]; then", "    \{copt}", "fi"].iter(),
-        )
-      }
-      v.push("return 0")
-      v.push(";;")
-      v.join("\n                    ")
+    let v = []
+    if o.get_value_hint() is FilePath {
+      v.append([
+        "local oldifs",
+        "if [ -n \"${IFS+x}\" ]; then",
+        "    oldifs=\"$IFS\"",
+        "fi",
+        "IFS=$'\\n'",
+        "COMPREPLY=(\{bash_vals_for(o)})",
+        "if [ -n \"${oldifs+x}\" ]; then",
+        "    IFS=\"$oldifs\"",
+        "fi",
+      ])
+    } else {
+      v.push("COMPREPLY=(\{bash_vals_for(o)})")
     }
+    if compopt is Some(copt) {
+      v.append([
+        "if [[ \"${BASH_VERSINFO[0]}\" -ge 4 ]]; then",
+        "    \{copt}",
+        "fi",
+      ])
+    }
+    v.push("return 0")
+    v.push(";;")
+    let body = v.join("\n                    ")
     if o.get_long_and_visible_aliases() is Some(longs) {
       for long in longs {
-        opts.push(entry("--\{long}"))
+        opts.push("--\{long})\n                    \{body}")
       }
     }
     if o.get_short_and_visible_aliases() is Some(shorts) {
       for short in shorts {
-        opts.push(entry("-\{short}"))
+        opts.push("-\{short})\n                    \{body}")
       }
     }
   }
@@ -205,34 +203,36 @@ fn bash_option_details_for_path(cmd : @clap.Command, path : String) -> String {
 ///|
 fn bash_vals_for(o : @clap.Arg) -> String {
   if possible_values(o) is Some(vals) {
-    let names = vals.filter(pv => !pv.is_hide_set()).map(pv => pv.get_name())
-    "$(compgen -W \"\{names.join(" ")}\" -- \"${cur}\")"
-  } else if o.get_value_hint() is DirPath {
-    // should be empty to avoid duplicate candidates
-    ""
-  } else if o.get_value_hint() is Other {
-    "\"${cur}\""
+    let names = vals
+      .iter()
+      .filter(pv => !pv.is_hide_set())
+      .map(pv => pv.get_name())
+      .join(" ")
+    "$(compgen -W \"\{names}\" -- \"${cur}\")"
   } else {
-    "$(compgen -f \"${cur}\")"
+    match o.get_value_hint() {
+      // should be empty to avoid duplicate candidates
+      DirPath => ""
+      Other => "\"${cur}\""
+      _ => "$(compgen -f \"${cur}\")"
+    }
   }
 }
 
 ///|
 fn bash_all_options_for_path(cmd : @clap.Command, path : String) -> String {
   let p = find_subcommand_with_path(cmd, bash_path_components(path))
-  let opts = StringBuilder()
+  let opts = []
   for short in shorts_and_visible_aliases(p) {
-    opts.write_char('-')
-    opts.write_char(short)
-    opts.write_char(' ')
+    opts.push("-\{short}")
   }
   for long in longs_and_visible_aliases(p) {
-    opts.write_string("--\{long} ")
+    opts.push("--\{long}")
   }
   for pos in p.get_positionals() {
     if possible_values(pos) is Some(vals) {
       for value in vals {
-        opts.write_string("\{value.get_name()} ")
+        opts.push(value.get_name())
       }
     }
     // A positional without possible values has no literal completion word to
@@ -241,13 +241,7 @@ fn bash_all_options_for_path(cmd : @clap.Command, path : String) -> String {
     // (filename) fallback instead.
   }
   for sc in subcommands(p) {
-    opts.write_string("\{sc.0} ")
+    opts.push(sc.0)
   }
-  let opts = opts.to_string()
-  // `String::pop`
-  if opts.is_empty() {
-    opts
-  } else {
-    opts.clamped_view(end=opts.length() - 1).to_owned()
-  }
+  opts.join(" ")
 }

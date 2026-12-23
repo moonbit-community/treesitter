@@ -75,10 +75,8 @@ fn ReviewScanner::language(self : ReviewScanner) -> @treesitter.Language raise {
 fn dot_repeat_depths(graph : String) -> Array[String] {
   let result = []
   for line in graph.split("\n") {
-    if line.find("[label=\"") is Some(start) {
-      let rest = line.clamped_view(start=start + 8)
-      let end = rest.find("\"").unwrap()
-      result.push(rest.clamped_view(end~).to_owned())
+    if line.after("[label=\"") is Some(rest) {
+      result.push(rest.before("\"").unwrap().to_owned())
     } else if line.has_prefix("repeat-depth: ") {
       result.push(line.to_owned())
     }
@@ -137,15 +135,8 @@ test "DOT graphs write the raw byte of an unexpected character" {
   tree.print_dot_graph(bytes)
   let graph = bytes.to_bytes()
   // C's `%c` writes the low byte of U+00E9.
-  let marker = @utf8.encode("character: '")
-  let start = for i in 0..<(graph.length() - marker.length()) {
-    if graph[i:i + marker.length()] == marker[:] {
-      break i + marker.length()
-    }
-  } nobreak {
-    -1
-  }
-  assert_true(start > 0)
+  let marker = b"character: '"
+  let start = graph.find(marker).unwrap() + marker.length()
   assert_eq(graph[start], 0xE9)
   assert_eq(graph[start + 1], b'\'')
   // A `StringBuilder` receives the graph decoded lossily.
@@ -158,15 +149,7 @@ test "DOT graphs write the raw byte of an unexpected character" {
   ignore(parser.parse(utf8("é")))
   parser.stop_printing_dot_graphs()
   let graphs = graphs.to_bytes()
-  let found = for i in 0..<(graphs.length() - marker.length() - 1) {
-    if graphs[i:i + marker.length()] == marker[:] &&
-      graphs[i + marker.length()] == 0xE9 {
-      break true
-    }
-  } nobreak {
-    false
-  }
-  assert_true(found)
+  assert_true(graphs.find(b"character: '\xe9") is Some(_))
 }
 
 ///|
@@ -188,9 +171,9 @@ test "scanner log messages are C strings delivered only when valid UTF-8" {
     }),
   )
   ignore(parser.parse(b"x"))
-  assert_false(lex_messages.iter().any(m => m.has_prefix("aaaa")))
+  assert_false(lex_messages.any(m => m.has_prefix("aaaa")))
   assert_true(lex_messages.contains("ab"))
-  assert_false(lex_messages.iter().any(m => m.has_prefix("ab\u{0}")))
+  assert_false(lex_messages.any(m => m.has_prefix("ab\u{0}")))
   // A message that is cut between characters is still delivered.
   assert_true(lex_messages.contains("b".repeat(1023)))
 }

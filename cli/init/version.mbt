@@ -87,25 +87,26 @@ pub async fn Version::run(self : Version) -> Unit {
     JsonError(e) => raise VersionError::Json(e)
   }
   let current_version = tree_sitter_json.metadata.version
-  self.version = match (self.version is Some(_), self.bump) {
-    (false, None) => {
+  let new_version = match (self.version, self.bump) {
+    (None, None) => {
       @support.log_info("Current version: \{current_version}")
       return
     }
-    (true, None) => self.version
-    (false, Some(bump)) => {
-      let v = current_version
-      Some(
-        match bump {
-          Patch => { ..v, patch: v.patch + 1, }
-          Minor => { ..v, minor: v.minor + 1, patch: 0, }
-          Major => { ..v, major: v.major + 1, minor: 0, patch: 0, }
-        },
-      )
-    }
-    (true, Some(_)) => abort("internal error: entered unreachable code")
+    (Some(v), None) => v
+    (None, Some(Patch)) =>
+      { ..current_version, patch: current_version.patch + 1, }
+    (None, Some(Minor)) =>
+      { ..current_version, minor: current_version.minor + 1, patch: 0, }
+    (None, Some(Major)) =>
+      {
+        ..current_version,
+        major: current_version.major + 1,
+        minor: 0,
+        patch: 0,
+      }
+    (Some(_), Some(_)) => abort("internal error: entered unreachable code")
   }
-  let new_version = self.version.unwrap()
+  self.version = Some(new_version)
   let ord = semver_cmp(new_version, current_version)
   if ord < 0 {
     @support.log_warn("New version is lower than current!")
@@ -178,29 +179,8 @@ fn semver_cmp(a : @loader.SemverVersion, b : @loader.SemverVersion) -> Int32 {
 }
 
 ///|
-/// `Ord for str` (byte-wise; the identifiers are ASCII).
-fn lexical_cmp(a : StringView, b : StringView) -> Int32 {
-  let n = if a.length() < b.length() { a.length() } else { b.length() }
-  for i in 0..<n {
-    let c = a[i].compare(b[i])
-    if c != 0 {
-      return c
-    }
-  }
-  a.length().compare(b.length())
-}
-
-///|
 fn is_numeric_identifier(s : StringView) -> Bool {
-  if s.is_empty() {
-    return false
-  }
-  for c in s {
-    if !c.is_ascii_digit() {
-      return false
-    }
-  }
-  true
+  s =~ re"^[0-9]+$"
 }
 
 ///|
@@ -211,8 +191,8 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
   if a.is_empty() || b.is_empty() {
     return a.length().compare(b.length())
   }
-  let xs = a.split(".").collect()
-  let ys = b.split(".").collect()
+  let xs = a.split(".").to_array()
+  let ys = b.split(".").to_array()
   for i in 0..<xs.length() {
     if i >= ys.length() {
       return 1
@@ -227,14 +207,14 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
           if c != 0 {
             c
           } else {
-            lexical_cmp(x, y)
+            x.lexical_compare(y)
           }
         } else {
           // 0 < 00 < 1 < 01 < 001 < 2 < 02 < 002 < 10
           let xt = x.trim_start(chars="0")
           let yt = y.trim_start(chars="0")
           let c = xt.length().compare(yt.length())
-          let c = if c != 0 { c } else { lexical_cmp(xt, yt) }
+          let c = if c != 0 { c } else { xt.lexical_compare(yt) }
           if c != 0 {
             c
           } else {
@@ -243,17 +223,13 @@ fn identifiers_cmp(a : String, b : String, prerelease : Bool) -> Int32 {
         }
       (true, false) => -1
       (false, true) => 1
-      (false, false) => lexical_cmp(x, y)
+      (false, false) => x.lexical_compare(y)
     }
     if c != 0 {
       return c
     }
   }
-  if xs.length() < ys.length() {
-    -1
-  } else {
-    0
-  }
+  xs.length().compare(ys.length())
 }
 
 ///|
@@ -292,28 +268,16 @@ fn replace_quoted_after(
   line_no~ : Int32,
 ) -> String {
   let bytes = @support.utf8(line)
-  let find_quote = (from : Int32) => {
-    for i in from..<bytes.length() {
-      if bytes[i] == b'"' {
-        return Some(i)
-      }
-    }
-    None
-  }
+  let prefix_bytes = @support.utf8(prefix)
   let unwrap_none = (line : Int32, column : Int32) => {
     @support.rust_panic(
       "called `Option::unwrap()` on a `None` value",
       "crates/cli/src/version.rs:\{line}:\{column}",
     )
   }
-  // `prefix` is ASCII and found (the caller checked), so `prefix_index` is a
-  // character boundary.
-  let prefix_index = @support.utf8_len(
-      line.clamped_view(end=line.find(prefix).unwrap()).to_owned(),
-    ) +
-    @support.utf8_len(prefix)
-  let start_quote = match find_quote(prefix_index) {
-    Some(i) => i + 1
+  let prefix_index = bytes.find(prefix_bytes).unwrap() + prefix_bytes.length()
+  let start_quote = match bytes[prefix_index:].find(b"\"") {
+    Some(i) => prefix_index + i + 1
     None => unwrap_none(line_no + 2, 60)
   }
   // `line[start_quote + 1..]`
@@ -342,8 +306,8 @@ fn replace_quoted_after(
       location,
     )
   }
-  let end_quote = match find_quote(from) {
-    Some(i) => i
+  let end_quote = match bytes[from:].find(b"\"") {
+    Some(i) => from + i
     None => unwrap_none(line_no + 4, 63)
   }
   @support.utf8_lossy(bytes[:start_quote]) +
@@ -501,73 +465,24 @@ async fn Version::update_cmakelists_txt(
 }
 
 ///|
+/// `\s+` in Rust's regex syntax: the Unicode `White_Space` characters
+/// (`[[:space:]]` is ASCII only).
+const WHITESPACE = re"[\t-\r \u{85}\u{a0}\u{1680}\u{2000}-\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}]+"
+
+///|
 /// `Regex::new(r#"(\s*VERSION\s+)"[0-9]+\.[0-9]+\.[0-9]+""#).replace(content,
 /// format!(r#"$1"{}""#, version))`: replace the leftmost-first match.
 fn replace_cmake_version(content : String, version : String) -> String {
-  let chars : Array[Char] = content.iter().collect()
-  let n = chars.length()
-  fn is_space(c : Char) -> Bool {
-    c.is_whitespace()
+  // The leading `\s*` only extends group 1, which is kept, so it is left out.
+  guard content =~ (
+    ((re"VERSION" + WHITESPACE) as key) +
+    re"\"[0-9]+\.[0-9]+\.[0-9]+\"",
+    before~,
+    after~,
+  ) else {
+    return content
   }
-
-  fn digits(i : Int32) -> Int32? {
-    let mut j = i
-    while j < n && chars[j] >= '0' && chars[j] <= '9' {
-      j += 1
-    }
-    if j > i {
-      Some(j)
-    } else {
-      None
-    }
-  }
-
-  // The end of group 1 and the end of the match, for a match whose leading
-  // `\s*` ends at `i`.
-  fn match_after_spaces(i : Int32) -> (Int32, Int32)? {
-    let mut i = i
-    let keyword = "VERSION"
-    for k in 0..<keyword.length() {
-      if i + k >= n || chars[i + k].to_int() != keyword[k].to_int() {
-        return None
-      }
-    }
-    i += keyword.length()
-    let ws_start = i
-    while i < n && is_space(chars[i]) {
-      i += 1
-    }
-    if i == ws_start {
-      return None
-    }
-    let group_end = i
-    guard i < n && chars[i] == '"' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '.' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '.' else { return None }
-    guard digits(i + 1) is Some(i) else { return None }
-    guard i < n && chars[i] == '"' else { return None }
-    Some((group_end, i + 1))
-  }
-
-  // Leftmost-first: a match starting anywhere in a run of whitespace (or at
-  // the character after it) depends only on what follows the run, so each
-  // run is scanned once and the search stays linear.
-  let mut start = 0
-  while start <= n {
-    let mut i = start
-    while i < n && is_space(chars[i]) {
-      i += 1
-    }
-    if match_after_spaces(i) is Some((group_end, end)) {
-      return String::from_array(chars[:group_end]) +
-        "\"\{version}\"" +
-        String::from_array(chars[end:])
-    }
-    start = i + 1
-  }
-  content
+  "\{before}\{key}\"\{version}\"\{after}"
 }
 
 ///|

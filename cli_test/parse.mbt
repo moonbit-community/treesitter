@@ -196,11 +196,8 @@ fn write_node_text(
     out.write_char(quote)
   } else {
     let multiline = source.contains("\n")
+    let range = cursor.node().range()
     for i, line in split_inclusive_newline(source) {
-      if line.is_empty() {
-        break
-      }
-      let range = cursor.node().range()
       // For each line of text, adjust the row by shifting it down `i` rows,
       // and adjust the column by setting it to the length of *this* line.
       let start_point = { ..range.start_point, row: range.start_point.row + i, }
@@ -219,13 +216,7 @@ fn write_node_text(
         out.write_char(' ')
       }
       out.write_char(quote)
-      // `CstLineFeed`
-      let parts = line.split("\n").to_array()
-      write_cst_node_text(out, parts[0])
-      for part in parts[1:] {
-        write_cst_node_text(out, "\n")
-        write_cst_node_text(out, part)
-      }
+      write_cst_node_text(out, line)
       out.write_char(quote)
     }
   }
@@ -241,10 +232,7 @@ fn write_cst_node_range(
   let start = range.start_point
   let end = range.end_point
   let remaining_width = (row : Int32, col : Int32) => {
-    let w = total_width - ilog10_or_zero(row)
-    let w = if w < 0 { 0 } else { w }
-    let w = w - ilog10_or_zero(col)
-    let w = if w < 0 { 0 } else { w }
+    let w = total_width - ilog10_or_zero(row) - ilog10_or_zero(col)
     if w < 1 {
       1
     } else {

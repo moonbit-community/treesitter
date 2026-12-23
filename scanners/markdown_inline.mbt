@@ -48,15 +48,6 @@ const MDI_LATEX_SPAN_CLOSE : Int32 = 13
 ///|
 const MDI_UNCLOSED_SPAN : Int32 = 14
 
-///|
-/// Determines if a character is punctuation as defined by the markdown spec.
-fn mdi_is_punctuation(chr : Int32) -> Bool {
-  (chr >= '!' && chr <= '/') ||
-  (chr >= ':' && chr <= '@') ||
-  (chr >= '[' && chr <= '`') ||
-  (chr >= '{' && chr <= '~')
-}
-
 // State bitflags used with `Scanner.state`
 
 // TODO: `STATE_EMPHASIS_DELIMITER_MOD_3 = 0x3` is unused upstream.
@@ -261,7 +252,7 @@ fn MdiScanner::parse_star(
     let next_symbol_whitespace = line_end ||
       lexer.lookahead == ' ' ||
       lexer.lookahead == '\t'
-    let next_symbol_punctuation = mdi_is_punctuation(lexer.lookahead)
+    let next_symbol_punctuation = md_is_punctuation(lexer.lookahead)
     // Information about the last token is in valid_symbols. See grammar.js
     // for these tokens for how this is done.
     if valid_symbols[MDI_EMPHASIS_CLOSE_STAR] &&
@@ -337,7 +328,7 @@ fn MdiScanner::parse_tilde(
     let next_symbol_whitespace = line_end ||
       lexer.lookahead == ' ' ||
       lexer.lookahead == '\t'
-    let next_symbol_punctuation = mdi_is_punctuation(lexer.lookahead)
+    let next_symbol_punctuation = md_is_punctuation(lexer.lookahead)
     // Information about the last token is in valid_symbols. See grammar.js
     // for these tokens for how this is done.
     if valid_symbols[MDI_STRIKETHROUGH_CLOSE] &&
@@ -413,7 +404,7 @@ fn MdiScanner::parse_underscore(
     let next_symbol_whitespace = line_end ||
       lexer.lookahead == ' ' ||
       lexer.lookahead == '\t'
-    let next_symbol_punctuation = mdi_is_punctuation(lexer.lookahead)
+    let next_symbol_punctuation = md_is_punctuation(lexer.lookahead)
     // Information about the last token is in valid_symbols. See grammar.js
     // for these tokens for how this is done.
     if valid_symbols[MDI_EMPHASIS_CLOSE_UNDERSCORE] &&

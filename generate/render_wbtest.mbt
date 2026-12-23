@@ -60,14 +60,6 @@ test "add_character" {
 }
 
 ///|
-test "compare_strs uses code point order" {
-  inspect(Generator::compare_strs("b", "aa"), content="1")
-  inspect(Generator::compare_strs("a", "ab"), content="-1")
-  inspect(Generator::compare_strs("\u{FFFF}", "\u{10000}"), content="-1")
-  inspect(Generator::compare_strs("same", "same"), content="0")
-}
-
-///|
 test "render rejects unsupported ABI versions" {
   let pool = StrPool::new()
   let (tables, syntax_grammar, lexical_grammar, default_aliases) = tiny_grammar(
@@ -188,8 +180,9 @@ fn tiny_grammar(
     s.core_id = if i == 3 { 2 } else { i }
   }
   parse_table.symbols = [symbol_end, a, b, source]
-  let field_map = @sorted_map.SortedMap([])
-  field_map.set(pool.intern("name"), [{ index: 0, inherited: false, }])
+  let field_map = @sorted_map.SortedMap([
+    (pool.intern("name"), [{ index: 0, inherited: false, }]),
+  ])
   parse_table.production_infos = [{ alias_sequence: [Some(thing)], field_map, }]
   parse_table.max_aliased_production_length = 1
   let lex_state = (

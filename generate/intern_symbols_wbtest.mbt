@@ -29,9 +29,7 @@ test "basic_interning" {
   }
   let x_children = grammar.pool
     .child_slice(range)
-    .iter()
     .map(c => grammar.pool.node(c))
-    .to_array()
   assert_eq(x_children, [nt(1), nt(2)])
 
   // y's body was _z -> nt2
@@ -78,9 +76,7 @@ test "interning_external_token_names" {
   }
   let w_children = grammar.pool
     .child_slice(range)
-    .iter()
     .map(c => grammar.pool.node(c))
-    .to_array()
   assert_eq(w_children, [nt(1), nt(2), ext(1)])
 
   // x and y bodies (bare strings) are left alone

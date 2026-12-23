@@ -304,9 +304,7 @@ pub fn HighlightConfiguration::new(
   for i in 0..<query.pattern_count() {
     let pattern_offset = query.start_byte_for_pattern(i)
     if pattern_offset < highlights_query_offset {
-      if pattern_offset < highlights_query_offset {
-        highlights_pattern_index += 1
-      }
+      highlights_pattern_index += 1
       if pattern_offset < locals_query_offset {
         locals_pattern_index += 1
       }
@@ -321,7 +319,7 @@ pub fn HighlightConfiguration::new(
   let mut has_combined_queries = false
   for pattern_index in 0..<locals_pattern_index {
     let settings = query.property_settings(pattern_index)
-    if settings.iter().any(s => s.key == "injection.combined") {
+    if settings.any(s => s.key == "injection.combined") {
       has_combined_queries = true
       query.disable_pattern(pattern_index)
     } else {
@@ -339,7 +337,6 @@ pub fn HighlightConfiguration::new(
   let non_local_variable_patterns = Array::makei(query.pattern_count(), i => {
     query
     .property_predicates(i)
-    .iter()
     .any(pair => {
       let (prop, positive) = pair
       !positive && prop.key == "local"
@@ -451,11 +448,7 @@ pub fn HighlightConfiguration::nonconformant_capture_names(
   } else {
     capture_names
   }
-  self
-  .names()
-  .iter()
-  .filter(n => !(n.has_prefix("_") || capture_names.contains(n)))
-  .to_array()
+  self.names().filter(n => !(n.has_prefix("_") || capture_names.contains(n)))
 }
 
 ///|
@@ -641,12 +634,11 @@ fn HighlightIterLayer::intersect_ranges(
 ) -> Array[@treesitter.Range] {
   let cursor = nodes[0].walk()
   let result : Array[@treesitter.Range] = []
-  let mut parent_range_index = 0
-  guard parent_ranges.get(parent_range_index) is Some(first) else {
+  guard parent_ranges is [first, .. rest] else {
     abort("Layers should only be constructed with non-empty ranges vectors")
   }
-  parent_range_index += 1
   let mut parent_range = first
+  let mut parent_ranges = rest
   for node in nodes {
     let mut preceding_range : @treesitter.Range = {
       start_byte: 0,
@@ -660,17 +652,13 @@ fn HighlightIterLayer::intersect_ranges(
       end_byte: usize_max,
       end_point: @treesitter.Point::new(usize_max, usize_max),
     }
-    let excluded_ranges = node
-      .children(cursor)
-      .filter_map(child => {
-        if includes_children {
-          None
-        } else {
-          Some(child.range())
-        }
-      })
-      .to_array()
-    excluded_ranges.push(following_range)
+    let excluded_ranges = if includes_children {
+      [following_range]
+    } else {
+      let ranges = node.children(cursor).map(child => child.range()).to_array()
+      ranges.push(following_range)
+      ranges
+    }
     for excluded_range in excluded_ranges {
       let mut range : @treesitter.Range = {
         start_byte: preceding_range.end_byte,
@@ -712,9 +700,9 @@ fn HighlightIterLayer::intersect_ranges(
             break
           }
         }
-        if parent_ranges.get(parent_range_index) is Some(next_range) {
-          parent_range_index += 1
+        if parent_ranges is [next_range, .. rest] {
           parent_range = next_range
+          parent_ranges = rest
         } else {
           return result
         }
@@ -773,13 +761,10 @@ fn HighlightIter::sort_layers(self : HighlightIter) -> Unit {
   while !self.layers.is_empty() {
     if self.layers[0].sort_key() is Some(sort_key) {
       let mut i = 0
-      while i + 1 < self.layers.length() {
-        if self.layers[i + 1].sort_key() is Some(next_offset) &&
-          next_offset < sort_key {
-          i += 1
-          continue
-        }
-        break
+      while i + 1 < self.layers.length() &&
+            self.layers[i + 1].sort_key() is Some(next_offset) &&
+            next_offset < sort_key {
+        i += 1
       }
       if i > 0 {
         // `self.layers[0..=i].rotate_left(1)`
@@ -945,7 +930,7 @@ pub fn HighlightIter::next(
     }
 
     // Remove from the local scope stack any local scopes that have already ended.
-    while range.0 > layer.scope_stack[layer.scope_stack.length() - 1].range.1 {
+    while layer.scope_stack.last() is Some(scope) && range.0 > scope.range.1 {
       ignore(layer.scope_stack.pop())
     }
 
@@ -973,7 +958,7 @@ pub fn HighlightIter::next(
       } else if Some(capture.index) == layer.config.local_def_capture_index {
         reference_highlight = None
         definition_highlight = None
-        let scope = layer.scope_stack[layer.scope_stack.length() - 1]
+        let scope = layer.scope_stack.last().unwrap()
         let mut value_range = (0, 0)
         for capture in match_.captures() {
           if Some(capture.index) == layer.config.local_def_value_capture_index {
@@ -990,25 +975,19 @@ pub fn HighlightIter::next(
         // definition in the scope stack.
       } else if Some(capture.index) == layer.config.local_ref_capture_index &&
         definition_highlight is None {
-        definition_highlight = None
         let name = self.source[range.0:range.1]
         if is_valid_utf8(name) {
-          for i = layer.scope_stack.length() - 1; i >= 0; i = i - 1 {
+          scopes~: for i = layer.scope_stack.length() - 1; i >= 0; i = i - 1 {
             let scope = layer.scope_stack[i]
-            let mut found : Highlight?? = None
             for j = scope.local_defs.length() - 1; j >= 0; j = j - 1 {
               let def = scope.local_defs[j]
               if def.name == name && range.0 >= def.value_range.1 {
-                found = Some(def.highlight)
-                break
+                reference_highlight = def.highlight
+                break scopes~
               }
             }
-            if found is Some(highlight) {
-              reference_highlight = highlight
-              break
-            }
             if !scope.inherits {
-              break
+              break scopes~
             }
           }
         }
@@ -1161,26 +1140,23 @@ pub fn HtmlRenderer::render(
 pub fn HtmlRenderer::lines(self : HtmlRenderer) -> Iter[String] {
   let html = Bytes::from_array(self.html)
   let line_offsets = self.line_offsets
-  let mut i = 0
-  Iter(() => {
-    if i >= line_offsets.length() {
-      return None
-    }
-    let line_start = line_offsets[i].reinterpret_as_int()
+  line_offsets
+  .iter()
+  .mapi((i, line_start) => {
+    let line_start = line_start.reinterpret_as_int()
     let line_end = if i + 1 == line_offsets.length() {
       html.length()
     } else {
       line_offsets[i + 1].reinterpret_as_int()
     }
-    i += 1
-    Some(utf8_unwrap(html[line_start:line_end]))
+    utf8_unwrap(html[line_start:line_end])
   })
 }
 
 ///|
 fn[T] shrink_and_clear(vec : Array[T], capacity : Int32) -> Unit {
   if vec.length() > capacity {
-    vec.resize(capacity, vec[0]) // `truncate`
+    vec.truncate(capacity)
     vec.shrink_to_fit()
   }
   vec.clear()

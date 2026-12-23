@@ -59,9 +59,7 @@ test "extract_simple_aliases" {
   for steps in [v1, v2] {
     let ps = out.productions.length()
     let steps_start = out.steps.length()
-    for step in steps {
-      out.steps.push(step)
-    }
+    out.steps.append(steps)
     out.productions.push({
       steps_start,
       steps_len: steps.length(),

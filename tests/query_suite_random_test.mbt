@@ -45,9 +45,7 @@ async test "query_random" {
         last_node: None,
         captures: mat
         .captures()
-        .iter()
-        .map(c => (query.capture_names()[c.index], c.node))
-        .to_array(),
+        .map(c => (query.capture_names()[c.index], c.node)),
       }
       actual_matches.push(transformed_match)
     }

@@ -58,17 +58,15 @@ pub fn CliError::debug(self : CliError) -> String {
     let multiple = chain.length() > 2
     for n, error in chain[1:] {
       sb.write_char('\n')
-      for i, line in error.split("\n").collect() {
+      for i, line in error.split("\n") {
         if i == 0 {
           if multiple {
-            let num = n.to_string()
-            sb.write_string(" ".repeat(5 - num.length()) + num + ": ")
+            sb.write_string("\{n.to_string().pad_start(5, ' ')}: ")
           } else {
             sb.write_string("    ")
           }
         } else {
-          sb.write_char('\n')
-          sb.write_string(if multiple { "       " } else { "    " })
+          sb.write_string(if multiple { "\n       " } else { "\n    " })
         }
         sb.write_view(line)
       }

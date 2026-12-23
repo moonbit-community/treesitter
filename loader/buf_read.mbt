@@ -47,13 +47,11 @@ async fn LineReader::next_line(self : LineReader) -> String? {
   let mut end = None
   let mut scanned = 0
   for ;; {
-    for i in scanned..<self.buf.length() {
-      if self.buf[i] == b'\n' {
-        end = Some(i + 1)
-        break
-      }
+    if self.buf[scanned:].search(b'\n') is Some(i) {
+      end = Some(scanned + i + 1)
+      break
     }
-    if end is Some(_) || self.eof {
+    if self.eof {
       break
     }
     scanned = self.buf.length()
@@ -61,28 +59,18 @@ async fn LineReader::next_line(self : LineReader) -> String? {
     if n == 0 {
       self.eof = true
     } else {
-      for i in 0..<n {
-        self.buf.push(chunk[i])
-      }
+      self.buf.append(chunk[:n])
     }
   }
   let end = end.unwrap_or(self.buf.length())
   if end == 0 {
     return None
   }
-  let line = Bytes::from_array(self.buf[:end])
-  let rest = self.buf[end:].to_owned()
-  self.buf.clear()
-  self.buf.append(rest)
+  let line = Bytes::from_array(self.buf.drain(0, end))
   guard @support.utf8_strict(line) is Some(text) else { raise StreamNotUtf8 }
   // `Lines` strips the `\n` and a `\r` before it.
-  let text = if text.has_suffix("\n") {
-    let text = text.unsafe_substring(start=0, end=text.length() - 1)
-    if text.has_suffix("\r") {
-      text.unsafe_substring(start=0, end=text.length() - 1)
-    } else {
-      text
-    }
+  let text = if text.strip_suffix("\n") is Some(s) {
+    s.strip_suffix("\r").unwrap_or(s).to_owned()
   } else {
     text
   }

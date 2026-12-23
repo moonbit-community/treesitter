@@ -137,24 +137,16 @@ fn build_separator(
   }
   let elements : Array[RuleId] = []
   let stack = [blank]
-  for i = separator_roots.length() - 1; i >= 0; i = i - 1 {
+  for i in separator_roots.length()>..0 {
     stack.push(separator_roots[i])
   }
   while stack.pop() is Some(id) {
     if pool.node(id) is Choice(range) {
-      let base = stack.length()
-      for child in pool.child_slice(range) {
-        stack.push(child)
+      let children = pool.child_slice(range)
+      for i in children.length()>..0 {
+        stack.push(children[i])
       }
-      // `stack[base..].reverse()`
-      let mut lo = base
-      let mut hi = stack.length() - 1
-      while lo < hi {
-        stack.swap(lo, hi)
-        lo += 1
-        hi -= 1
-      }
-    } else if !elements.iter().any(e => pool.subtree_eq(e, id)) {
+    } else if !elements.any(e => pool.subtree_eq(e, id)) {
       elements.push(id)
     }
   }
@@ -228,23 +220,13 @@ pub(all) struct NonAsciiByteClassError {
 }
 
 ///|
-fn hex2(b : Byte) -> String {
-  let digits = "0123456789abcdef"
-  let n = b.to_int()
-  String::from_array([
-    digits[n / 16].to_int().unsafe_to_char(),
-    digits[n % 16].to_int().unsafe_to_char(),
-  ])
-}
-
-///|
 pub impl Show for NonAsciiByteClassError with fn output(self, f) {
   let { start, end, } = self
   f.write_string("The non-ASCII byte class ")
   if start == end {
-    f.write_string("\\x\{hex2(start)}")
+    f.write_string("\\x\{start.to_hex()}")
   } else {
-    f.write_string("\\x\{hex2(start)}-\\x\{hex2(end)}")
+    f.write_string("\\x\{start.to_hex()}-\\x\{end.to_hex()}")
   }
   f.write_string(" via (?-u:...) is not supported. Remove the `-u` flag.")
 }
@@ -284,12 +266,8 @@ fn NfaBuilder::expand_rule(
     }
     String(s) => {
       let s = pool.resolve(s)
-      let chars : Array[Char] = s.iter().collect()
-      for i = chars.length() - 1; i >= 0; i = i - 1 {
-        self.push_advance(
-          CharacterSet::from_char(chars[i].to_int()),
-          next_state_id,
-        )
+      for c in s.rev_iter() {
+        self.push_advance(CharacterSet::from_char(c.to_int()), next_state_id)
         next_state_id = self.nfa.last_state_id()
       }
       !s.is_empty()

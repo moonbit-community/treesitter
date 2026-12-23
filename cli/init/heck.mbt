@@ -22,7 +22,7 @@ priv enum WordMode {
 /// and `boundary` between words.
 fn transform(
   s : String,
-  with_word : (String) -> Unit,
+  with_word : (ArrayView[Char]) -> Unit,
   boundary : () -> Unit,
 ) -> Unit {
   let mut first_word = true
@@ -58,7 +58,7 @@ fn transform(
           if !first_word {
             boundary()
           }
-          with_word(String::from_array(word[init:next_i]))
+          with_word(word[init:next_i])
           first_word = false
           init = next_i
           mode = Boundary
@@ -72,7 +72,7 @@ fn transform(
           } else {
             first_word = false
           }
-          with_word(String::from_array(word[init:i]))
+          with_word(word[init:i])
           init = i
           mode = Boundary
           // Otherwise no word boundary, just update the mode
@@ -86,7 +86,7 @@ fn transform(
         } else {
           first_word = false
         }
-        with_word(String::from_array(word[init:]))
+        with_word(word[init:])
         break
       }
     }
@@ -95,10 +95,9 @@ fn transform(
 
 ///|
 /// `heck::lowercase`.
-fn heck_lowercase(s : String, out : StringBuilder) -> Unit {
-  let chars = s.to_array()
-  for i, c in chars {
-    if c == 'Σ' && i + 1 == chars.length() {
+fn heck_lowercase(s : ArrayView[Char], out : StringBuilder) -> Unit {
+  for i, c in s {
+    if c == 'Σ' && i + 1 == s.length() {
       out.write_char('ς')
     } else {
       write_char_lowercase(out, c)
@@ -108,7 +107,7 @@ fn heck_lowercase(s : String, out : StringBuilder) -> Unit {
 
 ///|
 /// `heck::uppercase`.
-fn heck_uppercase(s : String, out : StringBuilder) -> Unit {
+fn heck_uppercase(s : ArrayView[Char], out : StringBuilder) -> Unit {
   for c in s {
     write_char_uppercase(out, c)
   }
@@ -116,13 +115,10 @@ fn heck_uppercase(s : String, out : StringBuilder) -> Unit {
 
 ///|
 /// `heck::capitalize`.
-fn heck_capitalize(s : String, out : StringBuilder) -> Unit {
-  let chars = s.to_array()
-  if chars.length() > 0 {
-    write_char_uppercase(out, chars[0])
-    if chars.length() > 1 {
-      heck_lowercase(String::from_array(chars[1:]), out)
-    }
+fn heck_capitalize(s : ArrayView[Char], out : StringBuilder) -> Unit {
+  if s is [first, .. rest] {
+    write_char_uppercase(out, first)
+    heck_lowercase(rest, out)
   }
 }
 

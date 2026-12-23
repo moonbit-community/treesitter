@@ -16,11 +16,7 @@ fn new_parser(language : @language.Language) -> @runtime.Parser {
   } else {
     None
   }
-  let ok = match scanner {
-    Some(scanner) => parser.set_language(Some(language), scanner~)
-    None => parser.set_language(Some(language))
-  }
-  if !ok {
+  if !parser.set_language(Some(language), scanner?) {
     println("error: incompatible language")
   }
   parser
@@ -33,9 +29,9 @@ async fn main {
     "parse" => {
       let language = load_language(args[2])
       let parser = new_parser(language)
-      for i in 3..<args.length() {
-        let source = @fs.read_file(args[i]).binary()
-        println("== \{args[i]}")
+      for path in args[3:] {
+        let source = @fs.read_file(path).binary()
+        println("== \{path}")
         match parser.parse_string(None, source) {
           Some(tree) => println(tree.root_node().to_sexp())
           None => println("(no tree)")
@@ -54,9 +50,9 @@ async fn main {
           println("\{prefix} \{message}")
         }),
       )
-      for i in 3..<args.length() {
-        let source = @fs.read_file(args[i]).binary()
-        println("== \{args[i]}")
+      for path in args[3:] {
+        let source = @fs.read_file(path).binary()
+        println("== \{path}")
         ignore(parser.parse_string(None, source))
       }
     }
@@ -93,9 +89,9 @@ async fn main {
       }
       let parser = new_parser(language)
       let cursor = @query.QueryCursor::new()
-      for i in 4..<args.length() {
-        let text = @fs.read_file(args[i]).binary()
-        println("== \{args[i]}")
+      for path in args[4:] {
+        let text = @fs.read_file(path).binary()
+        println("== \{path}")
         let tree = parser.parse_string(None, text).unwrap()
         cursor.exec(query, tree.root_node())
         while cursor.next_match() is Some(m) {
@@ -122,7 +118,7 @@ async fn main {
       let language = load_language(args[2])
       let parser = new_parser(language)
       let text = @fs.read_file(args[3]).binary()
-      let n = parse_uint(args[4]).reinterpret_as_int()
+      let n = @string.parse_int(args[4])
       let start = @env.now()
       for _ in 0..<n {
         ignore(parser.parse_string(None, text))
@@ -140,27 +136,23 @@ async fn main {
         "utf16be" => UTF16BE
         _ => UTF8
       }
-      for i in 5..<args.length() {
-        let text = @fs.read_file(args[i]).binary()
-        println("== \{args[i]}")
+      for path in args.clamped_view(start=5) {
+        let text = @fs.read_file(path).binary()
+        println("== \{path}")
         let ranges : Array[@runtime.Range] = []
         if args[4] != "-" {
+          let size = text.length().reinterpret_as_uint()
           for tok in args[4].split(",") {
-            let parts = tok.split("-").collect()
-            let size = text.length().reinterpret_as_uint()
-            let mut a = parse_uint(parts[0].to_owned())
-            let mut b = parse_uint(parts[1].to_owned())
-            if a > size {
-              a = size
-            }
-            if b > size {
-              b = size
-            }
+            let (start_s, end_s) = tok.split_once("-").unwrap()
+            let a = @string.parse_uint(start_s)
+            let b = @string.parse_uint(end_s)
+            let a = if a > size { size } else { a }
+            let b = if b > size { size } else { b }
             ranges.push({
               start_byte: a,
               end_byte: b,
-              start_point: point_at_encoding(text, a, encoding),
-              end_point: point_at_encoding(text, b, encoding),
+              start_point: point_at(text, a, encoding~),
+              end_point: point_at(text, b, encoding~),
             })
           }
         }
@@ -251,13 +243,14 @@ async fn main {
     "edit" => {
       let language = load_language(args[2])
       let parser = new_parser(language)
-      let mut a = 3
-      while a + 4 < args.length() {
-        let old_text = @fs.read_file(args[a]).binary()
-        let new_text = @fs.read_file(args[a + 1]).binary()
-        let start = parse_uint(args[a + 2])
-        let old_end = parse_uint(args[a + 3])
-        let new_end = parse_uint(args[a + 4])
+      let mut rest = args[3:]
+      while rest is [old_path, new_path, start_s, old_end_s, new_end_s, .. next] {
+        rest = next
+        let old_text = @fs.read_file(old_path).binary()
+        let new_text = @fs.read_file(new_path).binary()
+        let start = @string.parse_uint(start_s)
+        let old_end = @string.parse_uint(old_end_s)
+        let new_end = @string.parse_uint(new_end_s)
         let old_tree = parser.parse_string(None, old_text).unwrap()
         let edit : @runtime.InputEdit = {
           start_byte: start,
@@ -269,7 +262,7 @@ async fn main {
         }
         old_tree.edit(edit)
         let new_tree = parser.parse_string(Some(old_tree), new_text).unwrap()
-        println("== \{args[a + 1]}")
+        println("== \{new_path}")
         println(new_tree.root_node().to_sexp())
         for range in @runtime.Tree::changed_ranges(old_tree, new_tree) {
           println(
@@ -278,7 +271,6 @@ async fn main {
         }
         let fresh = parser.parse_string(None, new_text).unwrap()
         println("fresh \{fresh.root_node().to_sexp()}")
-        a += 5
       }
     }
     _ => println("unknown command")
@@ -286,47 +278,25 @@ async fn main {
 }
 
 ///|
-fn point_at(text : Bytes, byte : UInt32) -> @runtime.Point {
-  let mut row : UInt32 = 0
-  let mut column : UInt32 = 0
-  for i in 0..<byte.reinterpret_as_int() {
-    if text[i] == b'\n' {
-      row += 1
-      column = 0
-    } else {
-      column += 1
-    }
-  }
-  { row, column, }
-}
-
-///|
-fn parse_uint(s : String) -> UInt32 {
-  let mut n : UInt32 = 0
-  for c in s {
-    n = n * 10 + (c.to_int() - '0'.to_int()).reinterpret_as_uint()
-  }
-  n
-}
 
 ///|
 /// The point of a byte offset: rows end at a '\n' code unit (in the input's
 /// encoding), columns count bytes.
-fn point_at_encoding(
+fn point_at(
   text : Bytes,
   byte : UInt32,
-  encoding : @runtime.InputEncoding,
+  encoding~ : @runtime.InputEncoding = UTF8,
 ) -> @runtime.Point {
   let unit = if encoding is UTF8 { 1 } else { 2 }
+  let end = byte.reinterpret_as_int()
   let mut row : UInt32 = 0
   let mut column : UInt32 = 0
-  let mut i = 0
-  while i < byte.reinterpret_as_int() {
-    let next = if i + 1 < text.length() { text[i + 1] } else { b'\x00' }
+  for i = 0; i < end; i = i + unit {
     let nl = match encoding {
       UTF8 => text[i] == b'\n'
-      UTF16LE => text[i] == b'\n' && next == b'\x00'
-      UTF16BE => text[i] == b'\x00' && next == b'\n'
+      UTF16LE =>
+        text[i] == b'\n' && text.get(i + 1).unwrap_or(b'\x00') == b'\x00'
+      UTF16BE => text[i] == b'\x00' && text.get(i + 1) == Some(b'\n')
       Custom => false
     }
     if nl {
@@ -335,7 +305,6 @@ fn point_at_encoding(
     } else {
       column += unit.reinterpret_as_uint()
     }
-    i += unit
   }
   { row, column, }
 }

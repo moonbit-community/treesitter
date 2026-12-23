@@ -90,7 +90,7 @@ fn toml_scan(lexer : @runtime.Lexer, valid_symbols : ArrayView[Bool]) -> Bool {
 ///|
 fn toml_scanner() -> @runtime.ExternalScanner {
   {
-    scan: (lexer, valid_symbols) => toml_scan(lexer, valid_symbols),
+    scan: toml_scan,
     serialize: _ => 0,
     deserialize: _ => (),
     destroy: () => (),

@@ -58,13 +58,7 @@ fn example_filter() -> String? {
 /// The number of leading spaces or tabs of `line`, or `None` if it consists
 /// only of them (the `unindent` crate's `count_spaces`).
 fn unindent_count_spaces(line : StringView) -> Int32? {
-  for i in 0..<line.length() {
-    let c = line.unsafe_get(i)
-    if c != ' ' && c != '\t' {
-      return Some(i)
-    }
-  }
-  None
+  line.find_by(c => c != ' ' && c != '\t')
 }
 
 ///|
@@ -72,24 +66,16 @@ fn unindent_count_spaces(line : StringView) -> Int32? {
 /// strips a trailing `\r`, and yields no final empty line after a trailing
 /// newline.
 fn unindent_lines(s : String) -> Array[StringView] {
-  let lines = []
-  let mut start = 0
-  for i in 0..<s.length() {
-    if s.unsafe_get(i) == '\n' {
-      let end = if i > start && s.unsafe_get(i - 1) == '\r' { i - 1 } else { i }
-      lines.push(s.clamped_view(start~, end~))
-      start = i + 1
-    }
+  if s.is_empty() {
+    return []
   }
-  if start < s.length() {
-    let end = if s.unsafe_get(s.length() - 1) == '\r' {
-      s.length() - 1
-    } else {
-      s.length()
-    }
-    lines.push(s.clamped_view(start~, end~))
-  }
-  lines
+  let view = s.clamped_view()
+  view
+  .strip_suffix("\n")
+  .unwrap_or(view)
+  .split("\n")
+  .map(line => line.strip_suffix("\r").unwrap_or(line))
+  .to_array()
 }
 
 ///|
@@ -99,21 +85,12 @@ fn unindent_lines(s : String) -> Array[StringView] {
 fn unindent(s : String) -> String {
   let ignore_first_line = s.has_prefix("\n") || s.has_prefix("\r\n")
   let lines = unindent_lines(s)
-  let mut spaces : Int32? = None
-  for i, line in lines {
-    if i == 0 {
-      continue
-    }
-    if unindent_count_spaces(line) is Some(n) {
-      spaces = Some(
-        match spaces {
-          Some(m) if m <= n => m
-          _ => n
-        },
-      )
-    }
-  }
-  let spaces = spaces.unwrap_or(0)
+  let spaces = lines
+    .clamped_view(start=1)
+    .iter()
+    .filter_map(unindent_count_spaces)
+    .minimum()
+    .unwrap_or(0)
   let result = StringBuilder()
   for i, line in lines {
     if i > 1 || (i == 1 && !ignore_first_line) {
@@ -121,7 +98,7 @@ fn unindent(s : String) -> String {
     }
     if i == 0 {
       result.write_view(line)
-    } else if line.length() > spaces {
+    } else {
       result.write_view(line.clamped_view(start=spaces))
     }
   }

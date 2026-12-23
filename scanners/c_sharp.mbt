@@ -256,9 +256,7 @@ fn CsScanner::scan(
     }
   }
   if valid_symbols[CS_INTERPOLATION_START_QUOTE] &&
-    self.interpolation_stack.length() > 0 {
-    let current_interpolation = self.interpolation_stack[self.interpolation_stack.length() -
-      1]
+    self.interpolation_stack.last() is Some(current_interpolation) {
     if current_interpolation.is_verbatim() || current_interpolation.is_regular() {
       if lexer.lookahead == '"' {
         lexer.advance(false)
@@ -278,9 +276,7 @@ fn CsScanner::scan(
     return current_interpolation.quote_count > 0
   }
   if valid_symbols[CS_INTERPOLATION_END_QUOTE] &&
-    self.interpolation_stack.length() > 0 {
-    let current_interpolation = self.interpolation_stack[self.interpolation_stack.length() -
-      1]
+    self.interpolation_stack.last() is Some(current_interpolation) {
     while lexer.lookahead == '"' {
       lexer.advance(false)
       quote_count = cs_inc(quote_count)
@@ -293,9 +289,7 @@ fn CsScanner::scan(
     did_advance = quote_count > 0
   }
   if valid_symbols[CS_INTERPOLATION_OPEN_BRACE] &&
-    self.interpolation_stack.length() > 0 {
-    let current_interpolation = self.interpolation_stack[self.interpolation_stack.length() -
-      1]
+    self.interpolation_stack.last() is Some(current_interpolation) {
     while lexer.lookahead == '{' &&
           brace_advanced < current_interpolation.dollar_count {
       lexer.advance(false)
@@ -303,18 +297,16 @@ fn CsScanner::scan(
     }
     if brace_advanced > 0 &&
       brace_advanced == current_interpolation.dollar_count &&
-      (brace_advanced == 0 || lexer.lookahead != '{') {
+      lexer.lookahead != '{' {
       current_interpolation.open_brace_count = brace_advanced
       lexer.result_symbol = CS_INTERPOLATION_OPEN_BRACE
       return true
     }
   }
   if valid_symbols[CS_INTERPOLATION_CLOSE_BRACE] &&
-    self.interpolation_stack.length() > 0 {
+    self.interpolation_stack.last() is Some(current_interpolation) {
     // A new `uint8_t brace_advanced` shadows the outer one.
     let mut brace_advanced = 0
-    let current_interpolation = self.interpolation_stack[self.interpolation_stack.length() -
-      1]
     while iswspace(lexer.lookahead) {
       lexer.advance(false)
     }
@@ -330,10 +322,8 @@ fn CsScanner::scan(
     return false
   }
   if valid_symbols[CS_INTERPOLATION_STRING_CONTENT] &&
-    self.interpolation_stack.length() > 0 {
+    self.interpolation_stack.last() is Some(current_interpolation) {
     lexer.result_symbol = CS_INTERPOLATION_STRING_CONTENT
-    let current_interpolation = self.interpolation_stack[self.interpolation_stack.length() -
-      1]
     while lexer.lookahead != 0 {
       // top-down approach, first see if it's raw
       if current_interpolation.is_raw() {

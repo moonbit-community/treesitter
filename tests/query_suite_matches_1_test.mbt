@@ -192,14 +192,11 @@ async test "query_matches_with_many_overlapping_results" {
     language,
     query,
     source,
-    m1_cycle_take(
-      [
-        (0, [("method", "foo")]),
-        (1, [("function", "bar")]),
-        (2, [("constant", "BAZ")]),
-      ],
-      3 * count,
-    ),
+    [
+      (0, [("method", "foo")]),
+      (1, [("function", "bar")]),
+      (2, [("constant", "BAZ")]),
+    ].repeat(count),
   )
 }
 
@@ -1060,10 +1057,8 @@ async test "query_matches_with_multiple_repetition_patterns_that_intersect_other
     language,
     query,
     source,
-    Array::make(64, (7, [("comment", "// the comment")]))
-    .iter()
-    .concat([(0, [("ref.method", source), ("name", "theMethod")])].iter())
-    .to_array(),
+    Array::make(64, (7, [("comment", "// the comment")])) +
+    [(0, [("ref.method", source), ("name", "theMethod")])],
   )
 }
 
@@ -1396,10 +1391,4 @@ async test "query_matches_with_repeated_internal_nodes" {
     ),
     [(0, [("deco", "c"), ("deco", "d"), ("name", "e")])],
   )
-}
-
-///|
-/// `.iter().cloned().cycle().take(n).collect()`.
-fn[T] m1_cycle_take(items : Array[T], n : Int32) -> Array[T] {
-  Array::makei(n, i => items[i % items.length()])
 }

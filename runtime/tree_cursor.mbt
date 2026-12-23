@@ -385,9 +385,8 @@ pub fn TreeCursor::goto_last_child_internal(
   }
   if last_entry is Some(entry) {
     self.push(entry, last_step == StepVisible)
-    return last_step
   }
-  StepNone
+  last_step
 }
 
 ///|

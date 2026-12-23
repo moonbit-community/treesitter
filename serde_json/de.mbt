@@ -610,11 +610,7 @@ fn Deserializer::ignore_value(self : Deserializer) -> Unit raise JsonError {
         None => raise self.peek_error(EofWhileParsingObject)
       }
       self.ignore_str()
-      match self.parse_whitespace() {
-        Some(b':') => self.eat_char()
-        Some(_) => raise self.peek_error(ExpectedColon)
-        None => raise self.peek_error(EofWhileParsingObject)
-      }
+      self.parse_object_colon()
     }
     enclosing = Some(frame)
   }

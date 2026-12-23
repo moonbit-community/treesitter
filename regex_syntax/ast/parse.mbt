@@ -80,7 +80,7 @@ fn Primitive::into_class_literal(
 ///|
 /// Returns true if the given character is a hexadecimal digit.
 fn is_hex(c : Char) -> Bool {
-  ('0' <= c && c <= '9') || ('a' <= c && c <= 'f') || ('A' <= c && c <= 'F')
+  c.is_ascii_hexdigit()
 }
 
 ///|
@@ -222,9 +222,6 @@ priv struct ParserI {
   pattern : String
   /// The chars of `pattern`.
   chars : Array[Char]
-  /// The UTF-8 byte offset of every char of `pattern`, followed by the total
-  /// UTF-8 length.
-  offsets : Array[Int32]
   /// For every UTF-8 byte offset that starts a char (or is the end), the
   /// index of that char; -1 elsewhere.
   index_at : FixedArray[Int32]
@@ -300,20 +297,19 @@ fn Parser::reset(self : Parser) -> Unit {
 ///|
 /// Build an internal parser from a parser configuration and a pattern.
 fn ParserI::new(parser : Parser, pattern : String) -> ParserI {
-  let chars = []
-  let offsets = []
+  let chars = pattern.to_array()
+  let mut utf8_len = 0
+  for c in chars {
+    utf8_len += len_utf8(c)
+  }
+  let index_at = FixedArray::make(utf8_len + 1, -1)
   let mut offset = 0
-  for c in pattern {
-    chars.push(c)
-    offsets.push(offset)
+  for i, c in chars {
+    index_at[offset] = i
     offset += len_utf8(c)
   }
-  offsets.push(offset)
-  let index_at = FixedArray::make(offset + 1, -1)
-  for i, o in offsets {
-    index_at[o] = i
-  }
-  { parser, pattern, chars, offsets, index_at, }
+  index_at[offset] = chars.length()
+  { parser, pattern, chars, index_at, }
 }
 
 ///|
@@ -392,36 +388,11 @@ fn ParserI::add_capture_name(
   cap : CaptureName,
 ) -> Unit raise AstError {
   let names = self.parser.capture_names
-  // `binary_search_by_key` on the names (byte-wise order).
-  let mut lo = 0
-  let mut hi = names.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let cmp = compare_utf8(names[mid].name, cap.name)
-    if cmp == 0 {
-      raise self.error(cap.span, GroupNameDuplicate(original=names[mid].span))
-    } else if cmp < 0 {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
+  match names.binary_search_by(c => c.name.compare(cap.name)) {
+    Ok(i) =>
+      raise self.error(cap.span, GroupNameDuplicate(original=names[i].span))
+    Err(i) => names.insert(i, cap)
   }
-  names.insert(lo, cap)
-}
-
-///|
-/// Rust `str` ordering: byte-wise on UTF-8, which equals code point order.
-fn compare_utf8(a : String, b : String) -> Int32 {
-  let xs = a.iter().collect()
-  let ys = b.iter().collect()
-  let n = if xs.length() < ys.length() { xs.length() } else { ys.length() }
-  for i in 0..<n {
-    let c = xs[i].compare(ys[i])
-    if c != 0 {
-      return c
-    }
-  }
-  xs.length().compare(ys.length())
 }
 
 ///|
@@ -475,16 +446,14 @@ fn ParserI::bump(self : ParserI) -> Bool {
 /// and return false.
 fn ParserI::bump_if(self : ParserI, prefix : String) -> Bool {
   let start = self.index_of(self.offset())
-  let prefix_chars : Array[Char] = prefix.iter().collect()
-  if start + prefix_chars.length() > self.chars.length() {
-    return false
-  }
-  for i, c in prefix_chars {
-    if self.chars[start + i] != c {
+  let mut i = start
+  for c in prefix {
+    if self.chars.get(i) != Some(c) {
       return false
     }
+    i += 1
   }
-  for _ in 0..<prefix_chars.length() {
+  for _ in start..<i {
     ignore(self.bump())
   }
   true
@@ -595,7 +564,7 @@ fn ParserI::peek_space(self : ParserI) -> Char? {
 ///|
 /// Returns true if the next call to `bump` would return false.
 fn ParserI::is_eof(self : ParserI) -> Bool {
-  self.offset() == self.offsets[self.offsets.length() - 1]
+  self.offset() == self.index_at.length() - 1
 }
 
 ///|
@@ -981,13 +950,8 @@ fn ParserI::parse_uncounted_repetition(
 ) -> Concat raise AstError {
   guard! self.char() == '?' || self.char() == '*' || self.char() == '+'
   let op_start = self.pos()
-  let ast = match concat.asts.pop() {
-    Some(ast) => ast
-    None => raise self.error(self.span(), RepetitionMissing)
-  }
-  match ast {
-    Empty(_) | Flags(_) => raise self.error(self.span(), RepetitionMissing)
-    _ => ()
+  guard concat.asts.pop() is Some(ast) && !(ast is (Empty(_) | Flags(_))) else {
+    raise self.error(self.span(), RepetitionMissing)
   }
   let mut greedy = true
   if self.bump() && self.char() == '?' {
@@ -1024,13 +988,8 @@ fn ParserI::parse_counted_repetition(
 ) -> Concat raise AstError {
   guard! self.char() == '{'
   let start = self.pos()
-  let ast = match concat.asts.pop() {
-    Some(ast) => ast
-    None => raise self.error(self.span(), RepetitionMissing)
-  }
-  match ast {
-    Empty(_) | Flags(_) => raise self.error(self.span(), RepetitionMissing)
-    _ => ()
+  guard concat.asts.pop() is Some(ast) && !(ast is (Empty(_) | Flags(_))) else {
+    raise self.error(self.span(), RepetitionMissing)
   }
   if !self.bump_and_bump_space() {
     raise self.error(Span::new(start, self.pos()), RepetitionCountUnclosed)
@@ -1496,27 +1455,19 @@ fn ParserI::maybe_parse_special_word_boundary(
 /// Assuming the preconditions are met, this routine can never fail.
 fn ParserI::parse_octal(self : ParserI) -> Literal {
   guard! self.parser.octal
-  guard! '0' <= self.char() && self.char() <= '7'
+  guard! self.char().is_ascii_octdigit()
   let start = self.pos()
+  let mut codepoint = self.char().to_int() - '0'.to_int()
   // Parse up to two more digits.
   while self.bump() &&
-        '0' <= self.char() &&
-        self.char() <= '7' &&
+        self.char().is_ascii_octdigit() &&
         self.pos().offset - start.offset <= 2 {
-
-  }
-  let end = self.pos()
-  let octal = self.slice(start.offset, end.offset)
-  // Parsing the octal should never fail since the above guarantees a
-  // valid number.
-  let mut codepoint = 0
-  for d in octal {
-    codepoint = codepoint * 8 + (d.to_int() - '0'.to_int())
+    codepoint = codepoint * 8 + (self.char().to_int() - '0'.to_int())
   }
   // The max value for 3 digit octal is 0777 = 511 and [0, 511] has no
   // invalid Unicode scalar values.
   let c = codepoint.to_char().unwrap()
-  { span: Span::new(start, end), kind: Octal, c, }
+  { span: Span::new(start, self.pos()), kind: Octal, c, }
 }
 
 ///|
@@ -1544,24 +1495,19 @@ fn ParserI::parse_hex(self : ParserI) -> Literal raise AstError {
 ///|
 /// `u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)`.
 fn hex_to_char(hex : String) -> Char? {
-  let mut value = 0L
+  let mut value = 0
   for c in hex {
-    let d = if c >= '0' && c <= '9' {
-      c.to_int() - '0'.to_int()
-    } else if c >= 'a' && c <= 'f' {
-      c.to_int() - 'a'.to_int() + 10
-    } else {
-      c.to_int() - 'A'.to_int() + 10
+    let d = match c {
+      '0'..<='9' => c.to_int() - '0'.to_int()
+      'a'..<='f' => c.to_int() - 'a'.to_int() + 10
+      _ => c.to_int() - 'A'.to_int() + 10
     }
-    value = value * 16L + d.to_int64()
-    if value > 0xFFFFFFFFL {
+    value = value * 16 + d
+    if value > 0x10FFFF {
       return None
     }
   }
-  if value > 0x10FFFFL {
-    return None
-  }
-  value.to_int().to_char()
+  value.to_char()
 }
 
 ///|
@@ -1930,13 +1876,13 @@ fn ParserI::maybe_parse_ascii_class(self : ParserI) -> ClassAscii? {
 /// Note that this does not check whether the class name is valid or not.
 fn ParserI::parse_unicode_class(self : ParserI) -> ClassUnicode raise AstError {
   guard! self.char() == 'p' || self.char() == 'P'
-  let scratch = StringBuilder()
   let negated = self.char() == 'P'
   if !self.bump_and_bump_space() {
     raise self.error(self.span(), EscapeUnexpectedEof)
   }
   let (start, kind) = if self.char() == '{' {
     let start = self.span_char().end
+    let scratch = StringBuilder()
     while self.bump_and_bump_space() && self.char() != '}' {
       scratch.write_char(self.char())
     }
@@ -1946,36 +1892,16 @@ fn ParserI::parse_unicode_class(self : ParserI) -> ClassUnicode raise AstError {
     guard! self.char() == '}'
     ignore(self.bump())
     let name = scratch.to_string()
-    if name.find("!=") is Some(i) {
-      (
-        start,
-        ClassUnicodeKind::NamedValue(
-          op=NotEqual,
-          name=name.clamped_view(end=i).to_owned(),
-          value=name.clamped_view(start=i + 2).to_owned(),
-        ),
-      )
-    } else if name.find(":") is Some(i) {
-      (
-        start,
-        NamedValue(
-          op=Colon,
-          name=name.clamped_view(end=i).to_owned(),
-          value=name.clamped_view(start=i + 1).to_owned(),
-        ),
-      )
-    } else if name.find("=") is Some(i) {
-      (
-        start,
-        NamedValue(
-          op=Equal,
-          name=name.clamped_view(end=i).to_owned(),
-          value=name.clamped_view(start=i + 1).to_owned(),
-        ),
-      )
+    let kind : ClassUnicodeKind = if name.split_once("!=") is Some((n, v)) {
+      NamedValue(op=NotEqual, name=n.to_owned(), value=v.to_owned())
+    } else if name.split_once(":") is Some((n, v)) {
+      NamedValue(op=Colon, name=n.to_owned(), value=v.to_owned())
+    } else if name.split_once("=") is Some((n, v)) {
+      NamedValue(op=Equal, name=n.to_owned(), value=v.to_owned())
     } else {
-      (start, Named(name))
+      Named(name)
     }
+    (start, kind)
   } else {
     let start = self.pos()
     let c = self.char()
@@ -1983,8 +1909,7 @@ fn ParserI::parse_unicode_class(self : ParserI) -> ClassUnicode raise AstError {
       raise self.error(self.span_char(), UnicodeClassInvalid)
     }
     ignore(self.bump_and_bump_space())
-    let kind = ClassUnicodeKind::OneLetter(c)
-    (start, kind)
+    (start, OneLetter(c))
   }
   { span: Span::new(start, self.pos()), negated, kind, }
 }

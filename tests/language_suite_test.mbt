@@ -135,7 +135,7 @@ async test "supertypes" {
       .iter()
       .filter_map(symbol => language.node_kind_for_id(symbol))
       .to_array()
-    subtypes.sort_by(lex_compare)
+    subtypes.sort_by(String::lexical_compare)
     subtypes.dedup()
     match language.node_kind_for_id(supertype) {
       Some("_literal") =>

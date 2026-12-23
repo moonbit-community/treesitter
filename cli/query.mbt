@@ -103,29 +103,32 @@ pub fn query_file_at_path(
     }
   }
   let start = @support.now_ns()
+  let record_capture = (
+    name : String,
+    start : @treesitter.Point,
+    end : @treesitter.Point,
+  ) => {
+    if should_test {
+      results.push(@query_testing.CaptureInfo::{
+        name,
+        start: @query_testing.to_utf8_point(start, source_code),
+        end: @query_testing.to_utf8_point(end, source_code),
+      })
+    }
+  }
   if opts.ordered_captures {
     let captures = query_cursor.captures(query, tree.root_node(), source_code)
     while captures.next() is Some((mat, capture_index)) {
       let capture = mat.captures()[capture_index]
+      let start = capture.node.start_position()
+      let end = capture.node.end_position()
       let capture_name = query.capture_names()[capture.index]
       if !opts.quiet && !should_test {
         stdout.write_string(
-          "    pattern: \{pad_left(mat.pattern_index.to_string(), 2)}, capture: \{capture.index} - \{capture_name}, start: \{capture.node.start_position()}, end: \{capture.node.end_position()}, text: `\{text(capture.node)}`\n",
+          "    pattern: \{pad_left(mat.pattern_index.to_string(), 2)}, capture: \{capture.index} - \{capture_name}, start: \{start}, end: \{end}, text: `\{text(capture.node)}`\n",
         )
       }
-      if should_test {
-        results.push(@query_testing.CaptureInfo::{
-          name: capture_name,
-          start: @query_testing.to_utf8_point(
-            capture.node.start_position(),
-            source_code,
-          ),
-          end: @query_testing.to_utf8_point(
-            capture.node.end_position(),
-            source_code,
-          ),
-        })
-      }
+      record_capture(capture_name, start, end)
     }
   } else {
     let matches = query_cursor.matches(query, tree.root_node(), source_code)
@@ -148,19 +151,7 @@ pub fn query_file_at_path(
             )
           }
         }
-        if should_test {
-          results.push({
-            name: capture_name,
-            start: @query_testing.to_utf8_point(
-              capture.node.start_position(),
-              source_code,
-            ),
-            end: @query_testing.to_utf8_point(
-              capture.node.end_position(),
-              source_code,
-            ),
-          })
-        }
+        record_capture(capture_name, start, end)
       }
     }
   }
@@ -176,28 +167,21 @@ pub fn query_file_at_path(
     let assertions = @query_testing.parse_position_comments(
       parser, language, source_code,
     )
+    let add_case = (outcome : TestOutcome) => {
+      test_summary.query_results.add_case({
+        name: path_name,
+        info: AssertionTest(outcome~, test_num=test_summary.test_num),
+      })
+    }
     match
       (try @query_testing.assert_expected_captures(results, assertions) catch {
         e => Err(e)
       } noraise {
         n => Ok(n)
       }) {
-      Ok(assertion_count) =>
-        test_summary.query_results.add_case({
-          name: path_name,
-          info: AssertionTest(
-            outcome=AssertionPassed(assertion_count~),
-            test_num=test_summary.test_num,
-          ),
-        })
+      Ok(assertion_count) => add_case(AssertionPassed(assertion_count~))
       Err(e) => {
-        test_summary.query_results.add_case({
-          name: path_name,
-          info: AssertionTest(
-            outcome=AssertionFailed(error=error_message(e)),
-            test_num=test_summary.test_num,
-          ),
-        })
+        add_case(AssertionFailed(error=error_message(e)))
         raise e
       }
     }

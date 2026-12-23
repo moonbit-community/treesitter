@@ -614,18 +614,10 @@ fn suggestions_did_you_mean(
   for pv in possible_values {
     let confidence = jaro(v, pv)
     if confidence > 0.7 {
-      // `binary_search_by` with a comparator that never returns `Equal`.
-      let mut lo = 0
-      let mut hi = candidates.length()
-      while lo < hi {
-        let mid = (lo + hi) / 2
-        if candidates[mid].0 > confidence {
-          hi = mid
-        } else {
-          lo = mid + 1
-        }
-      }
-      candidates.insert(lo, (confidence, pv))
+      let pos = candidates
+        .binary_search_by(probe => if probe.0 > confidence { 1 } else { -1 })
+        .unwrap_err()
+      candidates.insert(pos, (confidence, pv))
     }
   }
   candidates.map(c => c.1)
@@ -634,8 +626,8 @@ fn suggestions_did_you_mean(
 ///|
 /// `strsim::jaro`.
 fn jaro(a : String, b : String) -> Double {
-  let a_chars = a.iter().collect()
-  let b_chars = b.iter().collect()
+  let a_chars = a.to_array()
+  let b_chars = b.to_array()
   let a_len = a_chars.length()
   let b_len = b_chars.length()
   if a_len == 0 && b_len == 0 {
@@ -643,21 +635,13 @@ fn jaro(a : String, b : String) -> Double {
   } else if a_len == 0 || b_len == 0 {
     return 0.0
   }
-  let mut search_range = (if a_len > b_len { a_len } else { b_len }) / 2
-  search_range = if search_range > 1 { search_range - 1 } else { 0 }
+  let search_range = (a_len.max(b_len) / 2 - 1).max(0)
   let flags_memory = Array::make(a_len + b_len, false)
   let mut matches = 0
   for i in 0..<a_len {
     let a_elem = a_chars[i]
-    let min_bound = if i > search_range { i - search_range } else { 0 }
-    let max_bound = if b_len - 1 < i + search_range {
-      b_len - 1
-    } else {
-      i + search_range
-    }
-    if min_bound > max_bound {
-      continue
-    }
+    let min_bound = (i - search_range).max(0)
+    let max_bound = (b_len - 1).min(i + search_range)
     for j in min_bound..<=max_bound {
       if a_elem == b_chars[j] && !flags_memory[a_len + j] {
         flags_memory[i] = true

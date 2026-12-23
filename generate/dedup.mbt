@@ -207,7 +207,7 @@ fn[S] split_state_id_groups_tracked(
       result = true
       // The sort is stable, so states split from the same state stay in
       // position order.
-      stable_sort_by(moved, (a, b) => a.0.compare(b.0))
+      moved.mut_view().stable_sort_by((a, b) => a.0.compare(b.0))
       let retained = []
       for i, state_id in state_ids {
         if split_from[classes.class_ids[i]] is None {

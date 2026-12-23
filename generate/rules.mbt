@@ -120,9 +120,7 @@ pub fn RulePool::push_children(
   ids : ArrayView[RuleId],
 ) -> RuleIdRange {
   let start = self.children.length()
-  for id in ids {
-    self.children.push(id)
-  }
+  self.children.append(ids)
   { start, len: ids.length(), }
 }
 
@@ -290,12 +288,9 @@ pub fn[T, E : Error] RulePool::try_seq(
 ) -> RuleId raise E {
   let len = items.length()
   let start = self.children.length()
-  for _ in 0..<len {
-    self.children.push(RuleId(0))
-  }
+  self.children.resize(start + len, RuleId(0))
   for i, item in items {
-    let id = f(self, item)
-    self.children[start + i] = id
+    self.children[start + i] = f(self, item)
   }
   self.push_node(Seq({ start, len, }))
 }
@@ -306,26 +301,17 @@ pub fn[T, E : Error] RulePool::try_seq(
 pub fn RulePool::choice(self : RulePool, ids : ArrayView[RuleId]) -> RuleId {
   let start = self.children.length()
   let stack : Array[RuleId] = []
-  for i = ids.length() - 1; i >= 0; i = i - 1 {
+  for i in ids.length()>..0 {
     stack.push(ids[i])
   }
   while stack.pop() is Some(id) {
     if self.node(id) is Choice(range) {
       let slice = self.child_slice(range)
-      for i = slice.length() - 1; i >= 0; i = i - 1 {
+      for i in slice.length()>..0 {
         stack.push(slice[i])
       }
-    } else {
-      let mut found = false
-      for i in start..<self.children.length() {
-        if self.subtree_eq(self.children[i], id) {
-          found = true
-          break
-        }
-      }
-      if !found {
-        self.children.push(id)
-      }
+    } else if !self.children[start:].any(c => self.subtree_eq(c, id)) {
+      self.children.push(id)
     }
   }
   let range = { start, len: self.children.length() - start, }
@@ -461,9 +447,9 @@ pub fn RulePool::subtree_matches_empty_str(
     Metadata(rule~, ..) | Repeat(rule) | Reserved(rule~, ..) =>
       self.subtree_matches_empty_str(rule)
     Choice(range) =>
-      self.child_slice(range).iter().any(c => self.subtree_matches_empty_str(c))
+      self.child_slice(range).any(c => self.subtree_matches_empty_str(c))
     Seq(range) =>
-      self.child_slice(range).iter().all(c => self.subtree_matches_empty_str(c))
+      self.child_slice(range).all(c => self.subtree_matches_empty_str(c))
     _ => false
   }
 }
@@ -482,7 +468,6 @@ pub fn RulePool::rule_is_referenced(
     Choice(range) | Seq(range) =>
       self
       .child_slice(range)
-      .iter()
       .any(c => self.rule_is_referenced(c, target, false))
     Metadata(rule~, ..) | Reserved(rule~, ..) =>
       self.rule_is_referenced(rule, target, is_external)

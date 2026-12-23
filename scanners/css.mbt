@@ -92,7 +92,7 @@ fn css_scan(lexer : @runtime.Lexer, valid_symbols : ArrayView[Bool]) -> Bool {
 ///|
 fn css_scanner() -> @runtime.ExternalScanner {
   {
-    scan: (lexer, valid_symbols) => css_scan(lexer, valid_symbols),
+    scan: css_scan,
     serialize: _ => 0,
     deserialize: _ => (),
     destroy: () => (),

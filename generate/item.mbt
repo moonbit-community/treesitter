@@ -284,7 +284,7 @@ fn ItemContent::step_cmp(
   if c != 0 {
     return c
   }
-  let c = assoc_cmp(a.associativity, b.associativity)
+  let c = a.associativity.compare(b.associativity)
   if c != 0 {
     return c
   }
@@ -297,17 +297,6 @@ fn ItemContent::step_cmp(
     return c
   }
   a.reserved.compare(b.reserved)
-}
-
-///|
-/// Rust's derived `Ord` for `Option<Associativity>`.
-fn assoc_cmp(a : Associativity?, b : Associativity?) -> Int32 {
-  match (a, b) {
-    (None, None) => 0
-    (None, Some(_)) => -1
-    (Some(_), None) => 1
-    (Some(x), Some(y)) => Compare::compare(x, y)
-  }
 }
 
 ///|
@@ -361,7 +350,7 @@ fn ItemContent::cmp(self : ItemContent, other : ItemContent) -> Int32 {
   if c != 0 {
     return c
   }
-  let c = assoc_cmp(self.assoc(), other.assoc())
+  let c = self.assoc().compare(other.assoc())
   if c != 0 {
     return c
   }

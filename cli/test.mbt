@@ -252,13 +252,11 @@ fn format_fixed3(x : Double) -> String {
 }
 
 ///|
-fn TestSummary::fmt_parse_results(
-  self : TestSummary,
-  f : StringBuilder,
-) -> Unit {
+fn TestSummary::fmt_parse_results(self : TestSummary, f : &Logger) -> Unit {
+  let entries = self.parse_results.iter()
   let mut count = 0
   let mut total_adj_parse_time = 0.0
-  for entry in self.parse_results.iter() {
+  for entry in entries {
     if entry.1.info is ParseTest(parse_rate=Some((_, adj_rate)), ..) {
       count += 1
       total_adj_parse_time += adj_rate
@@ -266,13 +264,13 @@ fn TestSummary::fmt_parse_results(
   }
   let avg = total_adj_parse_time / count.to_double()
   let mut variance = 0.0
-  for entry in self.parse_results.iter() {
+  for entry in entries {
     if entry.1.info is ParseTest(parse_rate=Some((_, rate_i)), ..) {
       variance += (rate_i - avg) * (rate_i - avg)
     }
   }
   let std_dev = (variance / count.to_double()).sqrt()
-  for entry in self.parse_results.iter() {
+  for entry in entries {
     let (depth, entry) = entry
     f.write_string("  ".repeat(depth + 1))
     match entry.info {
@@ -361,26 +359,25 @@ fn TestSummary::fmt_parse_results(
 ///|
 /// `Display for TestSummary`.
 pub impl Show for TestSummary with fn output(self, logger) {
-  let f = StringBuilder()
-  self.fmt_parse_results(f)
+  self.fmt_parse_results(logger)
   let render_assertion_results = (name : String, results : TestResultHierarchy) => {
-    f.write_string("\{name}:\n")
+    logger.write_string("\{name}:\n")
     for entry in results.iter() {
       let (depth, entry) = entry
-      f.write_string("  ".repeat(depth + 2))
+      logger.write_string("  ".repeat(depth + 2))
       match entry.info {
-        Group(_) => f.write_string("\{entry.name}\n")
+        Group(_) => logger.write_string("\{entry.name}\n")
         AssertionTest(outcome~, test_num~) =>
           match outcome {
             AssertionPassed(assertion_count~) =>
-              f.write_string(
+              logger.write_string(
                 "\{pad_left(test_num.to_string(), 3)}. ✓ \{paint(Some(green), entry.name)} (\{assertion_count} assertions)\n",
               )
             AssertionFailed(error~) => {
-              f.write_string(
+              logger.write_string(
                 "\{pad_left(test_num.to_string(), 3)}. ✗ \{paint(Some(red), entry.name)}\n",
               )
-              f.write_string("\{"  ".repeat(depth + 1)}  \{error}\n")
+              logger.write_string("\{"  ".repeat(depth + 1)}  \{error}\n")
             }
             _ => abort("unreachable")
           }
@@ -397,8 +394,7 @@ pub impl Show for TestSummary with fn output(self, logger) {
   if !self.query_results.root_group.is_empty() {
     render_assertion_results("queries", self.query_results)
   }
-  f.write_string(Show::to_string(self.parse_stats))
-  logger.write_string(f.to_string())
+  Show::output(self.parse_stats, logger)
 }
 
 ///|
@@ -425,14 +421,12 @@ fn diff_lines(old : String, new : String) -> Array[(ChangeTag, String)] {
   let n = a.length()
   let m = b.length()
   let lcs = Array::makei(n + 1, _ => Array::make(m + 1, 0))
-  for i = n - 1; i >= 0; i = i - 1 {
-    for j = m - 1; j >= 0; j = j - 1 {
+  for i in n>..0 {
+    for j in m>..0 {
       lcs[i][j] = if a[i] == b[j] {
         lcs[i + 1][j + 1] + 1
-      } else if lcs[i + 1][j] >= lcs[i][j + 1] {
-        lcs[i + 1][j]
       } else {
-        lcs[i][j + 1]
+        lcs[i + 1][j].max(lcs[i][j + 1])
       }
     }
   }
@@ -671,32 +665,28 @@ async fn run_tests(
       let correction = (output : String) => TestCorrection::{
         name,
         input: input_string(input),
-        output,
+        output: if attributes.cst {
+          output
+        } else {
+          @treesitter.format_sexp(output, 0)
+        },
         attributes_str,
         header_delim_len,
         divider_delim_len,
       }
-      if attributes.expectation is Skip {
+      let add_case = (outcome : TestOutcome, parse_rate : (Double, Double)?) => {
         test_summary.parse_results.add_case({
           name,
-          info: ParseTest(
-            outcome=Skipped,
-            parse_rate=None,
-            test_num=test_summary.test_num,
-          ),
+          info: ParseTest(outcome~, parse_rate~, test_num=test_summary.test_num),
         })
+      }
+      if attributes.expectation is Skip {
+        add_case(Skipped, None)
         test_summary.test_num += 1
         return true
       }
       if !attributes.platform {
-        test_summary.parse_results.add_case({
-          name,
-          info: ParseTest(
-            outcome=Platform,
-            parse_rate=None,
-            test_num=test_summary.test_num,
-          ),
-        })
+        add_case(Platform, None)
         test_summary.test_num += 1
         return true
       }
@@ -721,42 +711,10 @@ async fn run_tests(
         let parse_rate = Some((true_parse_rate, adj_parse_rate))
         if attributes.expectation is Error {
           if tree.root_node().has_error() {
-            test_summary.parse_results.add_case({
-              name,
-              info: ParseTest(
-                outcome=Passed,
-                parse_rate~,
-                test_num=test_summary.test_num,
-              ),
-            })
+            add_case(Passed, parse_rate)
             test_summary.parse_stats.successful_parses += 1
-            if opts.update {
-              let output = if attributes.cst {
-                output
-              } else {
-                @treesitter.format_sexp(output, 0)
-              }
-              corrected_entries.push(correction(output))
-            }
           } else {
-            if opts.update {
-              // Keep the original `expected` output if the actual output has
-              // no error
-              let output = if attributes.cst {
-                output
-              } else {
-                @treesitter.format_sexp(output, 0)
-              }
-              corrected_entries.push(correction(output))
-            }
-            test_summary.parse_results.add_case({
-              name,
-              info: ParseTest(
-                outcome=Failed,
-                parse_rate~,
-                test_num=test_summary.test_num,
-              ),
-            })
+            add_case(Failed, parse_rate)
             let actual = @cli_test.render_test_output(
               input,
               tree,
@@ -770,6 +728,11 @@ async fn run_tests(
               is_cst: attributes.cst,
             })
           }
+          if opts.update {
+            // Keep the original `expected` output even if the actual output
+            // has no error
+            corrected_entries.push(correction(output))
+          }
           if attributes.fail_fast {
             return false
           }
@@ -781,33 +744,13 @@ async fn run_tests(
             opts.show_fields || has_fields,
           )
           if actual == output {
-            test_summary.parse_results.add_case({
-              name,
-              info: ParseTest(
-                outcome=Passed,
-                parse_rate~,
-                test_num=test_summary.test_num,
-              ),
-            })
+            add_case(Passed, parse_rate)
             test_summary.parse_stats.successful_parses += 1
             if opts.update {
-              let output = if attributes.cst {
-                actual
-              } else {
-                @treesitter.format_sexp(output, 0)
-              }
               corrected_entries.push(correction(output))
             }
           } else {
             if opts.update {
-              let (expected_output, actual_output) = if attributes.cst {
-                (output, actual)
-              } else {
-                (
-                  @treesitter.format_sexp(output, 0),
-                  @treesitter.format_sexp(actual, 0),
-                )
-              }
               // Only bail early before updating if `actual` does not match
               // `output`. Sometimes users want to test cases that are
               // intended to have errors, hence why this check isn't shown
@@ -816,27 +759,13 @@ async fn run_tests(
                 test_summary.has_parse_errors = true
                 // keep the original `expected` output if the tree has an
                 // error.
-                corrected_entries.push(correction(expected_output))
+                corrected_entries.push(correction(output))
               } else {
-                corrected_entries.push(correction(actual_output))
-                test_summary.parse_results.add_case({
-                  name,
-                  info: ParseTest(
-                    outcome=Updated,
-                    parse_rate~,
-                    test_num=test_summary.test_num,
-                  ),
-                })
+                corrected_entries.push(correction(actual))
+                add_case(Updated, parse_rate)
               }
             } else {
-              test_summary.parse_results.add_case({
-                name,
-                info: ParseTest(
-                  outcome=Failed,
-                  parse_rate~,
-                  test_num=test_summary.test_num,
-                ),
-              })
+              add_case(Failed, parse_rate)
             }
             test_summary.parse_failures.push({
               name,

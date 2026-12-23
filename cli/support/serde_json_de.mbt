@@ -137,22 +137,17 @@ fn JsonDeserializer::peek_invalid_type(
     }
     b'-' => {
       self.eat_char()
-      match (Ok(self.parse_any_number(false)) catch { e => Err(e) }) {
-        Ok(n) => n.invalid_type(exp)
-        Err(err) => return err
-      }
+      let n = self.parse_any_number(false) catch { err => return err }
+      n.invalid_type(exp)
     }
-    b'0'..<=b'9' =>
-      match (Ok(self.parse_any_number(true)) catch { e => Err(e) }) {
-        Ok(n) => n.invalid_type(exp)
-        Err(err) => return err
-      }
+    b'0'..<=b'9' => {
+      let n = self.parse_any_number(true) catch { err => return err }
+      n.invalid_type(exp)
+    }
     b'"' => {
       self.eat_char()
-      match (Ok(self.read.parse_str()) catch { e => Err(e) }) {
-        Ok(s) => SerdeJsonError::invalid_type(Str(s), exp)
-        Err(err) => return err
-      }
+      let s = self.read.parse_str() catch { err => return err }
+      SerdeJsonError::invalid_type(Str(s), exp)
     }
     b'[' => SerdeJsonError::invalid_type(Seq, exp)
     b'{' => SerdeJsonError::invalid_type(Map, exp)

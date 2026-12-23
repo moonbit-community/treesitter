@@ -8,87 +8,58 @@ fn Precedence::json(self : Precedence) -> Json {
 
 ///|
 pub impl ToJson for Rule with fn to_json(self) {
-  let obj : Map[String, Json] = Map([])
-  let kind = match self {
-    Blank => "BLANK"
-    Eof => "EOF"
-    Literal(value) => {
-      obj["value"] = Json(value)
-      "STRING"
-    }
-    Pattern(value, flags~) => {
-      obj["value"] = Json(value)
-      if flags != "" {
-        obj["flags"] = Json(flags)
+  match self {
+    Blank => { "type": Json("BLANK") }
+    Eof => { "type": Json("EOF") }
+    Literal(value) => { "type": Json("STRING"), "value": Json(value) }
+    Pattern(value, flags="") =>
+      { "type": Json("PATTERN"), "value": Json(value) }
+    Pattern(value, flags~) =>
+      { "type": Json("PATTERN"), "value": Json(value), "flags": Json(flags) }
+    Symbol(name) => { "type": Json("SYMBOL"), "name": Json(name) }
+    Choice(members) => { "type": Json("CHOICE"), "members": Json(members) }
+    Seq(members) => { "type": Json("SEQ"), "members": Json(members) }
+    Repeat(content) => { "type": Json("REPEAT"), "content": Json(content) }
+    Repeat1(content) => { "type": Json("REPEAT1"), "content": Json(content) }
+    Token(content) => { "type": Json("TOKEN"), "content": Json(content) }
+    ImmediateToken(content) =>
+      { "type": Json("IMMEDIATE_TOKEN"), "content": Json(content) }
+    Prec(value, content) =>
+      { "type": Json("PREC"), "value": value.json(), "content": Json(content) }
+    PrecLeft(value, content) =>
+      {
+        "type": Json("PREC_LEFT"),
+        "value": value.json(),
+        "content": Json(content),
       }
-      "PATTERN"
-    }
-    Symbol(name) => {
-      obj["name"] = Json(name)
-      "SYMBOL"
-    }
-    Choice(members) => {
-      obj["members"] = Json(members)
-      "CHOICE"
-    }
-    Seq(members) => {
-      obj["members"] = Json(members)
-      "SEQ"
-    }
-    Repeat(content) => {
-      obj["content"] = Json(content)
-      "REPEAT"
-    }
-    Repeat1(content) => {
-      obj["content"] = Json(content)
-      "REPEAT1"
-    }
-    Token(content) => {
-      obj["content"] = Json(content)
-      "TOKEN"
-    }
-    ImmediateToken(content) => {
-      obj["content"] = Json(content)
-      "IMMEDIATE_TOKEN"
-    }
-    Prec(value, content)
-    | PrecLeft(value, content)
-    | PrecRight(value, content) => {
-      obj["value"] = value.json()
-      obj["content"] = Json(content)
-      match self {
-        Prec(_, _) => "PREC"
-        PrecLeft(_, _) => "PREC_LEFT"
-        _ => "PREC_RIGHT"
+    PrecRight(value, content) =>
+      {
+        "type": Json("PREC_RIGHT"),
+        "value": value.json(),
+        "content": Json(content),
       }
-    }
-    PrecDynamic(value, content) => {
-      obj["value"] = Json(value)
-      obj["content"] = Json(content)
-      "PREC_DYNAMIC"
-    }
-    Field(name, content) => {
-      obj["name"] = Json(name)
-      obj["content"] = Json(content)
-      "FIELD"
-    }
-    Alias(content, value, named~) => {
-      obj["content"] = Json(content)
-      obj["value"] = Json(value)
-      obj["named"] = Json(named)
-      "ALIAS"
-    }
-    Reserved(context, content) => {
-      obj["context_name"] = Json(context)
-      obj["content"] = Json(content)
-      "RESERVED"
-    }
+    PrecDynamic(value, content) =>
+      {
+        "type": Json("PREC_DYNAMIC"),
+        "value": Json(value),
+        "content": Json(content),
+      }
+    Field(name, content) =>
+      { "type": Json("FIELD"), "name": Json(name), "content": Json(content) }
+    Alias(content, value, named~) =>
+      {
+        "type": Json("ALIAS"),
+        "content": Json(content),
+        "value": Json(value),
+        "named": Json(named),
+      }
+    Reserved(context, content) =>
+      {
+        "type": Json("RESERVED"),
+        "context_name": Json(context),
+        "content": Json(content),
+      }
   }
-  let result : Map[String, Json] = { "type": Json(kind) }
-  for k, v in obj {
-    result[k] = v
-  }
-  Json::object(result)
 }
 
 ///|
@@ -233,7 +204,10 @@ pub fn Rule::from_json(
 pub fn Grammar::from_json(value : Json) -> Grammar raise GrammarError {
   let obj = object(value, "grammar")
   fn items(key) raise GrammarError {
-    array(obj.get(key).unwrap_or(Json::array([])), key)
+    match obj.get(key) {
+      Some(v) => array(v, key)
+      None => []
+    }
   }
   let rules_obj = object(required(obj, "rules", "grammar"), "rules")
   let rules = []

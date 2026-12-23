@@ -5,11 +5,7 @@
 ///|
 /// Encode `s` as UTF-8.
 pub fn utf8_encode(s : String) -> Array[Byte] {
-  let out = []
-  for c in s {
-    encode_utf8_into(c.to_int(), out)
-  }
-  out
+  @utf8.encode(s).to_array()
 }
 
 ///|

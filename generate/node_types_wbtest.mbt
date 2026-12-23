@@ -1,20 +1,11 @@
 // Port of the tests in tree-sitter crates/generate/src/node_types.rs.
 //
-// The `test_node_types_*` tests (and `test_supertype_and_inline_conflict`)
-// build an `InputGrammar` and run it through `prepare_grammar`, which is still
-// a `declare`d contract in `interfaces.mbt` (calling it aborts). Until it is
-// ported they return early; flip `prepare_grammar_ported` when it lands. The
-// prepared grammars of exactly these tests are also checked by the
-// differential oracle (`tools/oracle/node_types_oracle.sh`).
-
-///|
-let prepare_grammar_ported : Bool = true
+// The prepared grammars of the `test_node_types_*` tests (and
+// `test_supertype_and_inline_conflict`) are also checked by the differential
+// oracle (`tools/oracle/node_types_oracle.sh`).
 
 ///|
 test "test_node_types_simple" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let f1 = {
@@ -96,9 +87,6 @@ test "test_node_types_simple" {
 
 ///|
 test "test_node_types_simple_extras" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let f1 = {
@@ -195,9 +183,6 @@ test "test_node_types_simple_extras" {
 
 ///|
 test "test_node_types_deeper_extras" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let f1 = {
@@ -301,9 +286,6 @@ test "test_node_types_deeper_extras" {
 
 ///|
 test "test_node_types_with_supertypes" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let inner = named(pool, "_v2")
@@ -369,9 +351,6 @@ test "test_node_types_with_supertypes" {
 
 ///|
 test "test_node_types_with_aliased_supertype" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let expression = named(pool, "_expression")
   let document = alias(pool, expression, "expression_target", true)
@@ -390,13 +369,9 @@ test "test_node_types_with_aliased_supertype" {
     ],
     pool,
   })
-  guard node_types.search_by(node_type => {
-      node_type.kind == expression_target_name
-    })
-    is Some(index) else {
+  guard find_node(node_types, expression_target_name) is Some(alias) else {
     fail("the aliased supertype should have its own node-types entry")
   }
-  let alias = node_types[index]
   assert_true(alias.named)
   assert_true(alias.subtypes is None)
   assert_eq(alias.children.unwrap().types, [
@@ -406,9 +381,6 @@ test "test_node_types_with_aliased_supertype" {
 
 ///|
 test "test_node_types_distinguish_named_and_anonymous_aliases" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let node = named(pool, "_node")
   let named_alias = alias(pool, node, "same", true)
@@ -438,9 +410,6 @@ test "test_node_types_distinguish_named_and_anonymous_aliases" {
 
 ///|
 test "test_node_types_merge_anonymous_node_and_token_aliases" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let node = named(pool, "_node")
   let node = alias(pool, node, "same", false)
@@ -476,9 +445,6 @@ test "test_node_types_merge_anonymous_node_and_token_aliases" {
 
 ///|
 test "test_node_types_distinguish_extra_metadata_by_namedness" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let node = named(pool, "_node")
   let node = alias(pool, node, "same", false)
@@ -521,9 +487,6 @@ test "test_node_types_distinguish_extra_metadata_by_namedness" {
 
 ///|
 test "test_node_types_distinguish_supertype_dependencies_by_namedness" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let document = named(pool, "_super")
   let supertype = {
@@ -555,9 +518,6 @@ test "test_node_types_distinguish_supertype_dependencies_by_namedness" {
 
 ///|
 test "test_node_types_with_alias_matching_canonical_supertype" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let document = {
     let node = named(pool, "_node")
@@ -613,9 +573,6 @@ test "test_node_types_with_alias_matching_canonical_supertype" {
 /// generation to panic. The subtype map must skip entries with empty subtypes
 /// to avoid a lookup failure in the topological sort.
 test "test_node_types_supertype_with_only_hidden_child" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let (a, b) = (named(pool, "_type_a"), named(pool, "_type_b"))
@@ -629,7 +586,7 @@ test "test_node_types_supertype_with_only_hidden_child" {
   let v3 = string(pool, "y")
   let type_b = external(pool, 0)
   let hidden_ext = named(pool, "_hidden_ext")
-  let node_types : Result[Array[NodeInfoJSON], Error] = try
+  ignore(
     get_node_types({
       ..InputGrammar::new(),
       supertype_names: [pool.intern("_type_a"), pool.intern("_type_b")],
@@ -644,20 +601,12 @@ test "test_node_types_supertype_with_only_hidden_child" {
         { name: pool.intern("_type_b"), root: type_b, },
       ],
       pool,
-    })
-  catch {
-    e => Err(e)
-  } noraise {
-    node_types => Ok(node_types)
-  }
-  assert_true(node_types is Ok(_))
+    }),
+  )
 }
 
 ///|
 test "test_node_types_for_children_without_fields" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let a = named(pool, "v2")
@@ -736,9 +685,6 @@ test "test_node_types_for_children_without_fields" {
 
 ///|
 test "test_node_types_with_inlined_rules" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let v1 = {
     let (a, b) = (named(pool, "v2"), named(pool, "v3"))
@@ -780,9 +726,6 @@ test "test_node_types_with_inlined_rules" {
 
 ///|
 test "test_node_types_aliased_inline_unit_shape" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let source_file_name = pool.intern("source_file")
   let inlined_name = pool.intern("inlined")
@@ -837,9 +780,6 @@ test "test_node_types_aliased_inline_unit_shape" {
 
 ///|
 test "test_node_types_inlined_field_overrides_inner_field" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let source_file_name = pool.intern("source_file")
   let pair_name = pool.intern("_pair")
@@ -886,9 +826,6 @@ test "test_node_types_inlined_field_overrides_inner_field" {
 
 ///|
 test "test_node_types_aliased_inline_repetition" {
-  if !prepare_grammar_ported {
-    return
-  }
   for with_head_field in [false, true] {
     let pool = RulePool::new()
     let source_file_name = pool.intern("source_file")
@@ -974,9 +911,6 @@ test "test_node_types_aliased_inline_repetition" {
 
 ///|
 test "test_node_types_for_aliased_nodes" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let thing = {
     let (a, b) = (named(pool, "type"), named(pool, "expression"))
@@ -1042,9 +976,6 @@ test "test_node_types_for_aliased_nodes" {
 
 ///|
 test "test_node_types_with_multiple_valued_fields" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let a = {
     let first = {
@@ -1107,9 +1038,6 @@ test "test_node_types_with_multiple_valued_fields" {
 
 ///|
 test "test_node_types_with_fields_on_hidden_tokens" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let script = {
     let a = {
@@ -1144,9 +1072,6 @@ test "test_node_types_with_fields_on_hidden_tokens" {
 
 ///|
 test "test_node_types_with_multiple_rules_same_alias_name" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let script = {
     let a = named(pool, "a")
@@ -1266,9 +1191,6 @@ test "test_node_types_with_multiple_rules_same_alias_name" {
 
 ///|
 test "test_node_types_with_tokens_aliased_to_match_rules" {
-  if !prepare_grammar_ported {
-    return
-  }
   let pool = RulePool::new()
   let a = {
     let (b, c) = (named(pool, "b"), named(pool, "c"))
@@ -1372,7 +1294,7 @@ test "test_get_variable_info" {
   )
   assert_eq(
     variable_info[0].fields,
-    Map::from_array([
+    Map([
       (
         field1,
         {
@@ -1384,7 +1306,7 @@ test "test_get_variable_info" {
   )
   assert_eq(
     variable_info[2].fields,
-    Map::from_array([
+    Map([
       (
         field2,
         {
@@ -1429,7 +1351,7 @@ test "test_get_variable_info_with_repetitions_inside_fields" {
   )
   assert_eq(
     variable_info[0].fields,
-    Map::from_array([
+    Map([
       (
         field1,
         {
@@ -1492,7 +1414,7 @@ test "test_get_variable_info_with_inherited_fields" {
   )
   assert_eq(
     variable_info[0].fields,
-    Map::from_array([
+    Map([
       (
         field1,
         {
@@ -1545,7 +1467,7 @@ test "test_get_variable_info_with_supertypes" {
   )
   assert_eq(
     variable_info[0].fields,
-    Map::from_array([
+    Map([
       (
         field1,
         {
@@ -1628,9 +1550,6 @@ test "test_get_variable_info_with_aliased_supertype_fields" {
 
 ///|
 test "test_supertype_and_inline_conflict" {
-  if !prepare_grammar_ported {
-    return
-  }
   // v1: field("f1", _v2)
   // _v2: choice(v3, v4)
   // supertypes: [_v2]
@@ -1669,7 +1588,7 @@ test "test_supertype_and_inline_conflict" {
   // The supertype entry for `_v2` is dropped, since the rule is inlined
   // away and can never appear in a tree. Previously a phantom `_v2`
   // entry with subtypes was emitted.
-  assert_true(node_types.iter().all(n => n.kind != v2_name))
+  assert_true(node_types.all(n => n.kind != v2_name))
   let v1 = find_node(node_types, v1_name).unwrap()
   assert_eq(v1.fields.unwrap()[f1_name].types, [
     { kind: v3_name, named: true, },
@@ -1725,12 +1644,7 @@ fn get_node_types(grammar : InputGrammar) -> Array[NodeInfoJSON] raise {
 ///|
 /// `nodes.iter().find(|node| node.kind == kind)`.
 fn find_node(nodes : Array[NodeInfoJSON], kind : StrId) -> NodeInfoJSON? {
-  for node in nodes {
-    if node.kind == kind {
-      return Some(node)
-    }
-  }
-  None
+  nodes.iter().find_first(node => node.kind == kind)
 }
 
 ///|

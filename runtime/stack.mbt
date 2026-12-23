@@ -708,11 +708,47 @@ fn pop_count_callback(
 }
 
 ///|
+/// `pop_count` when only one path leads back from the head of `version`,
+/// which is by far the most common case; `None` if there is a fork.
+fn Stack::pop_count_unforked(
+  self : Stack,
+  version : Int32,
+  count : Int32,
+) -> Array[StackSlice]? {
+  let subtrees = Array(capacity=count)
+  let mut node = self.heads[version].node
+  let mut remaining = count
+  while remaining > 0 {
+    guard node.links.length() == 1 else { return None }
+    let link = node.links[0]
+    if link.subtree.is_null() {
+      remaining -= 1
+    } else {
+      subtrees.push(link.subtree)
+      if !link.subtree.extra() {
+        remaining -= 1
+      }
+    }
+    node = link.node
+  }
+  for subtree in subtrees {
+    subtree.retain()
+  }
+  subtree_array_reverse(subtrees)
+  self.slices.clear()
+  self.add_slice(version, node, subtrees)
+  Some(self.slices)
+}
+
+///|
 pub fn Stack::pop_count(
   self : Stack,
   version : Int32,
   count : Int32,
 ) -> Array[StackSlice] {
+  if count >= 0 && self.pop_count_unforked(version, count) is Some(slices) {
+    return slices
+  }
   self.iter(version, pop_count_callback, count, count)
 }
 
@@ -1071,7 +1107,7 @@ pub fn Stack::print_dot_graph(
     while i < self.iterators.length() {
       let iterator = self.iterators[i].copy()
       let node = iterator.node
-      if visited_nodes.iter().any(n => physical_equal(n, node)) {
+      if visited_nodes.any(n => physical_equal(n, node)) {
         i += 1
         continue
       }
@@ -1134,26 +1170,9 @@ pub fn Stack::print_dot_graph(
 ///|
 /// `%2X` formatting of a (signed) `char`.
 fn hex2(byte : Byte) -> String {
-  let value = byte.to_int()
   // `data[j]` is a `char`, sign-extended when passed to printf.
-  let value = if value >= 128 { value - 256 } else { value }
-  let unsigned = value.reinterpret_as_uint()
-  let digits = "0123456789ABCDEF"
-  let buf = StringBuilder()
-  let mut started = false
-  for shift = 28; shift >= 0; shift = shift - 4 {
-    let d = ((unsigned >> shift) & 0xF).reinterpret_as_int()
-    if d != 0 || started || shift == 0 {
-      started = true
-      buf.write_char(digits.get_char(d).unwrap())
-    }
-  }
-  let s = buf.to_string()
-  if s.length() < 2 {
-    " " + s
-  } else {
-    s
-  }
+  let value = if byte >= 128 { byte.to_int() - 256 } else { byte.to_int() }
+  value.reinterpret_as_uint().to_string(radix=16).to_upper().pad_start(2, ' ')
 }
 
 ///|

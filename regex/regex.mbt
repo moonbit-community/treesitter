@@ -161,30 +161,13 @@ fn Regex::utf8_empty_is_match(
   for from = 0; from <= len; from = from + 1 {
     let end = program.earliest_end(haystack, from, any=false)
     if may_quit && reads_non_ascii(haystack, from, end) {
-      return self.backtrack_utf8_empty_is_match(haystack)
+      return self.find(haystack) is Some(_)
     }
     if end < 0 {
       return false
     }
     if is_char_boundary(haystack, end) {
       return true
-    }
-  }
-  false
-}
-
-///|
-/// The bounded backtracker's `is_match` with `skip_splits_fwd` (see
-/// `utf8_empty_is_match`): the end of the leftmost-first match.
-fn Regex::backtrack_utf8_empty_is_match(
-  self : Regex,
-  haystack : BytesView,
-) -> Bool {
-  let program = self.find_program()
-  for from = 0; from <= haystack.length(); from = from + 1 {
-    match program.search(haystack, from) {
-      None => return false
-      Some((_, end)) => if is_char_boundary(haystack, end) { return true }
     }
   }
   false
@@ -201,9 +184,7 @@ fn has_unicode_word_boundary(hir : @hir.Hir) -> Bool {
     WordEndUnicode,
     WordStartHalfUnicode,
     WordEndHalfUnicode,
-  ]
-  .iter()
-  .any(look => looks.contains(look))
+  ].any(look => looks.contains(look))
 }
 
 ///|

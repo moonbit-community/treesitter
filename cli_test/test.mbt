@@ -31,7 +31,7 @@ fn normalize_sexp_output(raw : StringView) -> (String, Bool) {
   let mut prev_was_space = false
   for line in rust_lines(raw) {
     // Skip comment lines: lines whose first non-whitespace character is `;`
-    if trim_ws_start(line).has_prefix(";") {
+    if line.trim_start().has_prefix(";") {
       continue
     }
     for ch in line {
@@ -56,7 +56,7 @@ fn normalize_sexp_output(raw : StringView) -> (String, Bool) {
   }
 
   // No leading whitespace
-  let result = trim_ws_end(String::from_array(result)).to_owned()
+  let result = String::from_array(result).trim_end().to_owned()
   let has_fields = result.contains(": (")
   (result, has_fields)
 }
@@ -205,7 +205,7 @@ fn render_test_cst(input : Bytes, tree : @treesitter.Tree) -> String {
   let rendered_cst = StringBuilder()
   let cursor = tree.walk()
   render_cst(input, tree, cursor, rendered_cst)
-  trim_ws(rendered_cst.to_string()).to_owned()
+  rendered_cst.to_string().trim().to_owned()
 }
 
 ///|
@@ -253,7 +253,7 @@ fn write_tests_to_buffer(
       "\{attributes_str}\n"
     }
     buffer.write_string(
-      "\{header}\n\{name}\n\{attributes}\{header}\n\{input}\n\{"-".repeat(divider_delim_len)}\n\n\{trim_ws(output)}\n",
+      "\{header}\n\{name}\n\{attributes}\{header}\n\{input}\n\{"-".repeat(divider_delim_len)}\n\n\{output.trim()}\n",
     )
   }
 }
@@ -286,24 +286,10 @@ pub async fn parse_tests(path : String) -> TestEntry {
 pub fn strip_sexp_fields(sexp : String) -> String {
   let result = StringBuilder()
   let mut remaining = sexp[:]
-  while remaining.find(": (") is Some(pos) {
-    // Walk backwards from the `:` to find the field name and preceding space.
-    if remaining[:pos].rev_find(" ") is Some(space_pos) {
-      let word = remaining[space_pos + 1:pos]
-      if !word.is_empty() &&
-        word
-        .iter()
-        .all(b => b.is_ascii_alphabetic() || b.is_ascii_digit() || b == '_') {
-        // Emit everything up to and including the space, then `(`
-        result.write_view(remaining[:space_pos + 1])
-        result.write_char('(')
-        remaining = remaining[pos + 3:]
-        continue
-      }
-    }
-    // Not a field pattern — emit through `: (` and keep going
-    result.write_view(remaining[:pos + 3])
-    remaining = remaining[pos + 3:]
+  while remaining =~ (re" [0-9A-Za-z_]+: \(", before~, after~) {
+    result.write_view(before)
+    result.write_string(" (")
+    remaining = after
   }
   result.write_view(remaining)
   result.to_string()
@@ -315,80 +301,35 @@ pub fn strip_sexp_fields(sexp : String) -> String {
 /// Matches the pattern: `\s* [ \s* digits \s* , \s* digits \s* ] \s*`
 pub fn strip_points(sexp : String) -> String {
   let result = StringBuilder()
-  let mut skip_until = 0
-  for i = 0; i < sexp.length(); i = i + 1 {
-    if i < skip_until {
-      continue
-    }
-    if try_match_point(sexp[i:]) is Some(point_len) {
-      skip_until = i + point_len
-    } else {
-      result.write_char(Int32::unsafe_to_char(sexp[i].to_int()))
-    }
+  let mut remaining = sexp[:]
+  while remaining =~ (
+          WS +
+          re"\[" +
+          WS +
+          re"[0-9]+" +
+          WS +
+          re"," +
+          WS +
+          re"[0-9]+" +
+          WS +
+          re"\]" +
+          WS,
+          before~,
+          after~,
+        ) {
+    result.write_view(before)
+    remaining = after
   }
+  result.write_view(remaining)
   result.to_string()
-}
-
-///|
-/// Try to match `\s*[\s*\d+\s*,\s*\d+\s*]\s*` from the start of `text`.
-/// Returns the length of the match, or `None` if no match.
-fn try_match_point(text : StringView) -> Int32? {
-  let mut j = count_whitespace(text)
-  guard expect_char(text[j:], '[') is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_digits(text[j:]) is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_char(text[j:], ',') is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_digits(text[j:]) is Some(n) else { return None }
-  j += n
-  j += count_whitespace(text[j:])
-  guard expect_char(text[j:], ']') is Some(n) else { return None }
-  j += n
-  Some(j + count_whitespace(text[j:]))
-}
-
-///|
-fn count_whitespace(text : StringView) -> Int32 {
-  let mut i = 0
-  while i < text.length() && is_ws_unit(text[i]) {
-    i += 1
-  }
-  i
-}
-
-///|
-fn expect_char(text : StringView, expected : Char) -> Int32? {
-  if text.length() > 0 && text[0].to_int() == expected.to_int() {
-    Some(1)
-  } else {
-    None
-  }
-}
-
-///|
-fn expect_digits(text : StringView) -> Int32? {
-  let mut i = 0
-  while i < text.length() && text[i] >= '0' && text[i] <= '9' {
-    i += 1
-  }
-  if i == 0 {
-    None
-  } else {
-    Some(i)
-  }
 }
 
 ///|
 /// Check if a delimiter line's suffix matches the file's first suffix.
 fn suffix_matches(first_suffix : String?, suffix : StringView) -> Bool {
-  match (first_suffix, suffix.is_empty()) {
-    (None, true) => true
-    (Some(fs), false) => fs == suffix.to_owned()
-    _ => false
+  match first_suffix {
+    None => suffix.is_empty()
+    Some(fs) => !suffix.is_empty() && suffix.equal_to_string(fs)
   }
 }
 
@@ -407,7 +348,7 @@ priv struct PendingTest {
 /// If `token` matches the shape of one of the known test attributes,
 /// then return the prefix
 fn known_attribute(token : StringView) -> StringView? {
-  let head = split_first(token, '(')
+  let head = split_first(token, "(")
   match head {
     ":skip" | ":error" | ":fail-fast" | ":cst" | ":platform" | ":language" =>
       Some(head)
@@ -448,14 +389,14 @@ fn parse_header(
       suffix_matches(first_suffix, closing_suffix) {
       break
     }
-    let trimmed = trim_ws(lines[line_num])
+    let trimmed = lines[line_num].trim()
     // Reject a blank line in the name region so a literal `===` inside a
     // test body can't be mistaken for an opening delimiter. Blank lines
     // between markers are allowed as visual separators.
     if trimmed.is_empty() && !seen_marker {
       return None
     }
-    match split_first(trimmed, '(') {
+    match split_first(trimmed, "(") {
       ":skip" => {
         seen_marker = true
         seen_skip = true
@@ -464,7 +405,7 @@ fn parse_header(
         if strip_wrapped(trimmed, ":platform(", ")") is Some(platforms) {
           seen_marker = true
           platform = Some(
-            platform.unwrap_or(false) || trim_ws(platforms) == current_os,
+            platform.unwrap_or(false) || platforms.trim() == current_os,
           )
         }
       ":fail-fast" => {
@@ -500,7 +441,7 @@ fn parse_header(
         // match any known marker is most likely a typo'd attribute.
         if !warned &&
           trimmed.has_prefix(":") &&
-          !trimmed.iter().any(c => c.is_whitespace()) {
+          !trimmed.any(c => c.is_whitespace()) {
           warn(
             "Test header line `\{trimmed}` looks like a test attribute but isn't.",
           )
@@ -520,13 +461,13 @@ fn parse_header(
   }
   let test_name = test_name.to_string()
   if line_num >= lines.length() {
-    warn("No closing `===` line found for \{trim_ws_end(test_name)}")
+    warn("No closing `===` line found for \{test_name.trim_end()}")
     return None // No closing `===` line found.
   }
   let expectation : TestExpectation = match (seen_skip, seen_error) {
     (true, true) => {
       warn(
-        "Test '\{trim_ws_end(test_name)}' specifies both `:skip` and `:error`. The `:error` attribute will be dropped.",
+        "Test '\{test_name.trim_end()}' specifies both `:skip` and `:error`. The `:error` attribute will be dropped.",
       )
       Skip
     }
@@ -543,7 +484,7 @@ fn parse_header(
   }
   let name_and_markers = name_and_markers.to_string()
   let attributes_str = if name_and_markers.has_prefix(test_name) {
-    trim_ws_end(name_and_markers[test_name.length():]).to_owned()
+    name_and_markers[test_name.length():].trim_end().to_owned()
   } else {
     ""
   }
@@ -551,7 +492,7 @@ fn parse_header(
     languages.push("")
   }
   let pending = {
-    name: trim_ws_end(test_name).to_owned(),
+    name: test_name.trim_end().to_owned(),
     attributes_str,
     header_delim_len,
     attributes: {
@@ -661,14 +602,10 @@ fn build_test_entry(
   for line in body_lines[:divider_line] {
     input_text.write_view(line)
   }
-  let input = @utf8.encode(input_text.to_string()).to_array()
-  // Remove trailing newline.
-  if input.last() == Some(b'\n') {
-    ignore(input.pop())
-  }
-  if input.last() == Some(b'\r') {
-    ignore(input.pop())
-  }
+  let input_str = input_text.to_string()
+  let input_view = input_str.strip_suffix("\n").unwrap_or(input_str[:])
+  let input_view = input_view.strip_suffix("\r").unwrap_or(input_view)
+  let input = @utf8.encode(input_view)
 
   // Output: lines after the divider.
   let output_str = StringBuilder()
@@ -677,18 +614,15 @@ fn build_test_entry(
   }
   let output_str = output_str.to_string()
   let (output, has_fields) = if pending.attributes.cst {
-    (trim_ws(output_str).to_owned(), false)
+    (output_str.trim().to_owned(), false)
   } else {
     normalize_sexp_output(output_str)
   }
-  let file_name = match file_path {
-    Some(p) => Some(file_name_of(p))
-    None => None
-  }
+  let file_name = file_path.map(file_name_of)
   Some(
     Example(
       name=pending.name,
-      input=Bytes::from_array(input),
+      input~,
       output~,
       header_delim_len=pending.header_delim_len,
       divider_delim_len~,

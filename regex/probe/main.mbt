@@ -4,21 +4,6 @@
 // tools/oracle/regex_harness prints the same format for the Rust `regex` crate.
 
 ///|
-fn unhex(s : String) -> Bytes {
-  let digit = (c : UInt16) => {
-    let c = c.to_int()
-    if c >= '0' && c <= '9' {
-      c - '0'
-    } else {
-      c - 'a' + 10
-    }
-  }
-  Bytes::makei(s.length() / 2, i => {
-    (digit(s[2 * i]) * 16 + digit(s[2 * i + 1])).to_byte()
-  })
-}
-
-///|
 fn span(m : (Int32, Int32)) -> String {
   "\{m.0}-\{m.1}"
 }
@@ -60,7 +45,7 @@ async fn main {
     }
     let haystacks = texts.map(t => {
       guard t is String(hex) else { abort("bad haystack") }
-      unhex(hex)
+      @hex.decode(hex)
     })
     match mode {
       "is_match" => {

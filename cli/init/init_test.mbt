@@ -17,15 +17,7 @@ async fn list_files(dir : String) -> Array[String] {
   walk("")
   // Byte-wise order, as `ls`/`find | sort` (`String::compare` orders by
   // length first).
-  files.sort_by((a, b) => {
-    let n = if a.length() < b.length() { a.length() } else { b.length() }
-    for i in 0..<n {
-      if a[i] != b[i] {
-        return a[i].compare(b[i])
-      }
-    }
-    a.length().compare(b.length())
-  })
+  files.sort_by(String::lexical_compare)
   files
 }
 
@@ -93,7 +85,7 @@ async test "generate_grammar_files from an existing tree-sitter.json" {
   )
   let cargo = read(dir + "/Cargo.toml")
   inspect(
-    cargo.split("\n").take(12).collect().map(l => l.to_owned()).join("\n"),
+    cargo.split("\n").take(12).join("\n"),
     content=(
       #|[package]
       #|authors = [ "Ann" ]

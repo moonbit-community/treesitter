@@ -11,72 +11,46 @@ pub fn tree_sitter_json_version(
   contents : String,
 ) -> String raise @serde_json.JsonError {
   @serde_json.from_str(contents, de => {
-    de.deserialize_struct(
-      @serde_json.Visitor::new(
-        "struct TreeSitterJson",
-        visit_seq=seq => {
-          match seq.next_element(deserialize_metadata) {
-            Some(version) => version
-            None =>
-              raise @serde_json.invalid_length(
-                0, "struct TreeSitterJson with 1 element",
-              )
-          }
-        },
-        visit_map=map => {
-          let mut metadata = None
-          while map.next_key(key => key == "metadata") is Some(is_metadata) {
-            if is_metadata {
-              if metadata is Some(_) {
-                raise @serde_json.duplicate_field("metadata")
-              }
-              metadata = Some(map.next_value(deserialize_metadata))
-            } else {
-              map.next_value(de => de.deserialize_ignored_any())
-            }
-          }
-          match metadata {
-            Some(version) => version
-            None => raise @serde_json.missing_field("metadata")
-          }
-        },
-      ),
-    )
+    deserialize_single_field_struct(de, "struct TreeSitterJson", "metadata", de => {
+      deserialize_single_field_struct(de, "struct Metadata", "version", de => {
+        de.deserialize_string()
+      })
+    })
   })
 }
 
 ///|
-/// `Metadata::deserialize`, returning its only field, `version`.
-fn deserialize_metadata(
+fn[T] deserialize_single_field_struct(
   de : @serde_json.Deserializer,
-) -> String raise @serde_json.JsonError {
+  struct_name : String,
+  field_name : String,
+  deserialize_field : (@serde_json.Deserializer) -> T raise @serde_json.JsonError,
+) -> T raise @serde_json.JsonError {
   de.deserialize_struct(
     @serde_json.Visitor::new(
-      "struct Metadata",
+      struct_name,
       visit_seq=seq => {
-        match seq.next_element(de => de.deserialize_string()) {
-          Some(version) => version
+        match seq.next_element(deserialize_field) {
+          Some(value) => value
           None =>
-            raise @serde_json.invalid_length(
-              0, "struct Metadata with 1 element",
-            )
+            raise @serde_json.invalid_length(0, "\{struct_name} with 1 element")
         }
       },
       visit_map=map => {
-        let mut version = None
-        while map.next_key(key => key == "version") is Some(is_version) {
-          if is_version {
-            if version is Some(_) {
-              raise @serde_json.duplicate_field("version")
+        let mut value = None
+        while map.next_key(key => key == field_name) is Some(matched) {
+          if matched {
+            if value is Some(_) {
+              raise @serde_json.duplicate_field(field_name)
             }
-            version = Some(map.next_value(de => de.deserialize_string()))
+            value = Some(map.next_value(deserialize_field))
           } else {
             map.next_value(de => de.deserialize_ignored_any())
           }
         }
-        match version {
-          Some(version) => version
-          None => raise @serde_json.missing_field("version")
+        match value {
+          Some(value) => value
+          None => raise @serde_json.missing_field(field_name)
         }
       },
     ),

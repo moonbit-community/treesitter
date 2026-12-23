@@ -91,44 +91,29 @@ fn fish_gen_inner(
     // that uses nested subcommands, and it cannot receive any flags to it.
     _ => return
   }
-  for option in cmd.get_opts() {
-    let template = StringBuilder()
-    template.write_string(basic_template)
-    if option.get_short_and_visible_aliases() is Some(shorts) {
+  let add_arg = (arg : @clap.Arg) => {
+    buffer.write_string(basic_template)
+    if arg.get_short_and_visible_aliases() is Some(shorts) {
       for short in shorts {
-        template.write_string(" -s \{short}")
+        buffer.write_string(" -s \{short}")
       }
     }
-    if option.get_long_and_visible_aliases() is Some(longs) {
+    if arg.get_long_and_visible_aliases() is Some(longs) {
       for long in longs {
-        template.write_string(" -l \{fish_escape_string(long, false)}")
+        buffer.write_string(" -l \{fish_escape_string(long, false)}")
       }
     }
-    if option.get_help() is Some(data) {
-      template.write_string(" -d '\{fish_escape_help(data)}'")
+    if arg.get_help() is Some(data) {
+      buffer.write_string(" -d '\{fish_escape_help(data)}'")
     }
-    template.write_string(fish_value_completion(option))
-    buffer.write_string(template.to_string())
+    buffer.write_string(fish_value_completion(arg))
     buffer.write_char('\n')
   }
+  for option in cmd.get_opts() {
+    add_arg(option)
+  }
   for flag in flags(cmd) {
-    let template = StringBuilder()
-    template.write_string(basic_template)
-    if flag.get_short_and_visible_aliases() is Some(shorts) {
-      for short in shorts {
-        template.write_string(" -s \{short}")
-      }
-    }
-    if flag.get_long_and_visible_aliases() is Some(longs) {
-      for long in longs {
-        template.write_string(" -l \{fish_escape_string(long, false)}")
-      }
-    }
-    if flag.get_help() is Some(data) {
-      template.write_string(" -d '\{fish_escape_help(data)}'")
-    }
-    buffer.write_string(template.to_string())
-    buffer.write_char('\n')
+    add_arg(flag)
   }
   let has_positionals = !cmd.get_positionals().is_empty()
   if !has_positionals {

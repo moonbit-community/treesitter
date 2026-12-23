@@ -23,16 +23,11 @@ fn SliceRead::new(slice : Bytes) -> SliceRead {
 ///|
 fn SliceRead::position_of_index(self : SliceRead, i : Int32) -> Position {
   let mut start_of_line = 0
-  for j = i - 1; j >= 0; j = j - 1 {
-    if self.slice[j] == b'\n' {
-      start_of_line = j + 1
-      break
-    }
-  }
   let mut line = 1
-  for j in 0..<start_of_line {
+  for j in 0..<i {
     if self.slice[j] == b'\n' {
       line += 1
+      start_of_line = j + 1
     }
   }
   { line, column: i - start_of_line, }
@@ -77,7 +72,7 @@ fn SliceRead::parse_str(self : SliceRead) -> String raise SerdeJsonError {
       b'\\' => {
         scratch.write_bytesview(self.slice[start:self.index])
         self.index += 1
-        self.parse_escape(true, scratch)
+        self.parse_escape(scratch)
         start = self.index
       }
       _ => {
@@ -183,19 +178,10 @@ fn SliceRead::next_or_eof(self : SliceRead) -> Byte raise SerdeJsonError {
 }
 
 ///|
-fn SliceRead::peek_or_eof(self : SliceRead) -> Byte raise SerdeJsonError {
-  match self.peek() {
-    Some(b) => b
-    None => raise self.error(EofWhileParsingString)
-  }
-}
-
-///|
 /// Parses a JSON escape sequence and appends it into the scratch space.
 /// Assumes the previous byte read was a backslash.
 fn SliceRead::parse_escape(
   self : SliceRead,
-  validate : Bool,
   scratch : @buffer.Buffer,
 ) -> Unit raise SerdeJsonError {
   let ch = self.next_or_eof()
@@ -208,7 +194,7 @@ fn SliceRead::parse_escape(
     b'n' => scratch.write_byte(b'\n')
     b'r' => scratch.write_byte(b'\r')
     b't' => scratch.write_byte(b'\t')
-    b'u' => self.parse_unicode_escape(validate, scratch)
+    b'u' => self.parse_unicode_escape(scratch)
     _ => raise self.error(InvalidEscape)
   }
 }
@@ -218,64 +204,33 @@ fn SliceRead::parse_escape(
 /// `\u` has just been read.
 fn SliceRead::parse_unicode_escape(
   self : SliceRead,
-  validate : Bool,
   scratch : @buffer.Buffer,
 ) -> Unit raise SerdeJsonError {
-  let mut n = self.decode_hex_escape()
+  let n = self.decode_hex_escape()
   // Non-BMP characters are encoded as a sequence of two hex escapes,
-  // representing UTF-16 surrogates. If deserializing a utf-8 string the
-  // surrogates are required to be paired, whereas deserializing a byte
-  // string accepts lone surrogates.
-  if validate && n >= 0xDC00 && n <= 0xDFFF {
+  // representing UTF-16 surrogates.
+  if n >= 0xDC00 && n <= 0xDFFF {
     // XXX: This is actually a trailing surrogate.
     raise self.error(LoneLeadingSurrogateInHexEscape)
   }
-  for ;; {
-    if n < 0xD800 || n > 0xDBFF {
-      // Every u16 outside of the surrogate ranges is guaranteed to be a
-      // legal char.
-      push_wtf8_codepoint(n, scratch)
-      return
-    }
-    // n is a leading surrogate, we now expect a trailing surrogate.
-    let n1 = n
-    if self.peek_or_eof() == b'\\' {
-      self.discard()
-    } else if validate {
-      self.discard()
-      raise self.error(UnexpectedEndOfHexEscape)
-    } else {
-      push_wtf8_codepoint(n1, scratch)
-      return
-    }
-    if self.peek_or_eof() == b'u' {
-      self.discard()
-    } else if validate {
-      self.discard()
-      raise self.error(UnexpectedEndOfHexEscape)
-    } else {
-      push_wtf8_codepoint(n1, scratch)
-      // The \ prior to this byte started an escape sequence, so we need to
-      // parse that now.
-      self.parse_escape(validate, scratch)
-      return
-    }
-    let n2 = self.decode_hex_escape()
-    if n2 < 0xDC00 || n2 > 0xDFFF {
-      if validate {
-        raise self.error(LoneLeadingSurrogateInHexEscape)
-      }
-      push_wtf8_codepoint(n1, scratch)
-      // If n2 is a leading surrogate, we need to restart.
-      n = n2
-      continue
-    }
-    // This value is in range U+10000..=U+10FFFF, which is always a valid
-    // codepoint.
-    let n = (((n1 - 0xD800) << 10) | (n2 - 0xDC00)) + 0x1_0000
+  if n < 0xD800 || n > 0xDBFF {
+    // Every u16 outside of the surrogate ranges is guaranteed to be a
+    // legal char.
     push_wtf8_codepoint(n, scratch)
     return
   }
+  // n is a leading surrogate, we now expect a trailing surrogate.
+  if self.next_or_eof() != b'\\' || self.next_or_eof() != b'u' {
+    raise self.error(UnexpectedEndOfHexEscape)
+  }
+  let n2 = self.decode_hex_escape()
+  if n2 < 0xDC00 || n2 > 0xDFFF {
+    raise self.error(LoneLeadingSurrogateInHexEscape)
+  }
+  // This value is in range U+10000..=U+10FFFF, which is always a valid
+  // codepoint.
+  let n = (((n - 0xD800) << 10) | (n2 - 0xDC00)) + 0x1_0000
+  push_wtf8_codepoint(n, scratch)
 }
 
 ///|

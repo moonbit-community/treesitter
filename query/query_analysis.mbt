@@ -592,9 +592,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
           }
           if child_step.depth == step.depth + 1 &&
             child_step.symbol != wildcard_symbol {
-            let is_valid_subtype = subtypes
-              .iter()
-              .any(s => s == child_step.symbol)
+            let is_valid_subtype = subtypes.contains(child_step.symbol)
             if !is_valid_subtype {
               for step_offset in self.step_offsets {
                 if step_offset.step_index >= j {
@@ -695,13 +693,8 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
   }
   // For each subgraph, compute the preceding states by walking backward from
   // the end states using the predecessor map.
-  let mut i = 0
-  while i < subgraphs.length() {
-    let subgraph = subgraphs[i]
-    if subgraph.nodes.length() == 0 {
-      ignore(subgraphs.remove(i))
-      continue
-    }
+  subgraphs.retain(subgraph => !subgraph.nodes.is_empty())
+  for subgraph in subgraphs {
     let next_nodes = subgraph.nodes.copy()
     while next_nodes.pop() is Some(node) {
       if node.child_index > 1 {
@@ -722,7 +715,6 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
         }
       }
     }
-    i += 1
   }
   // For each non-terminal pattern, determine if the pattern can successfully
   // match, and identify all of the possible children within the pattern
@@ -793,13 +785,11 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
     // If this pattern cannot match, store the pattern index so that it can
     // be returned to the caller.
     if analysis.finished_parent_symbols.length() == 0 {
-      let impossible_step_index = if analysis.final_step_indices.length() > 0 {
-        analysis.final_step_indices[analysis.final_step_indices.length() - 1]
-      } else {
-        // If there isn't a final step, then that means the parent step itself
-        // is unreachable.
-        parent_step_index
-      }
+      // If there isn't a final step, then that means the parent step itself
+      // is unreachable.
+      let impossible_step_index = analysis.final_step_indices
+        .last()
+        .unwrap_or(parent_step_index)
       let (found, _) = search_sorted_by(
         self.step_offsets,
         o => o.step_index,
@@ -847,12 +837,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
         if capture_id == none {
           break
         }
-        let (_, exists) = search_sorted_by(
-          predicate_capture_ids,
-          x => x,
-          capture_id,
-        )
-        if exists {
+        if predicate_capture_ids.binary_search(capture_id) is Ok(_) {
           step.root_pattern_guaranteed = false
           break
         }

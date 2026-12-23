@@ -858,11 +858,10 @@ async test "query_start_end_byte_for_pattern" {
       #|    
     ),
   )
-  let source = StringBuilder()
-  source.write_string(patterns_1)
-  source.write_string(patterns_2)
-  source.write_string(patterns_3)
-  let query = @treesitter.Query::new(language, source.to_string())
+  let query = @treesitter.Query::new(
+    language,
+    patterns_1 + patterns_2 + patterns_3,
+  )
   let len = (s : String) => utf8(s).length()
   assert_eq(query.start_byte_for_pattern(0), 0)
   assert_eq(query.end_byte_for_pattern(0), len("\"+\" @operator\n"))

@@ -240,20 +240,8 @@ fn HtmlTag::is_void(self : HtmlTag) -> Bool {
 
 ///|
 fn HtmlTag::eq(self : HtmlTag, other : HtmlTag) -> Bool {
-  if self.type_ != other.type_ {
-    return false
-  }
-  if self.type_ == HTML_CUSTOM {
-    if self.custom_tag_name.length() != other.custom_tag_name.length() {
-      return false
-    }
-    for i in 0..<self.custom_tag_name.length() {
-      if self.custom_tag_name[i] != other.custom_tag_name[i] {
-        return false
-      }
-    }
-  }
-  true
+  self.type_ == other.type_ &&
+  (self.type_ != HTML_CUSTOM || self.custom_tag_name == other.custom_tag_name)
 }
 
 ///|
@@ -262,14 +250,7 @@ fn HtmlTag::can_contain(self : HtmlTag, other : HtmlTag) -> Bool {
   match self.type_ {
     HTML_LI => child != HTML_LI
     HTML_DT | HTML_DD => child != HTML_DT && child != HTML_DD
-    HTML_P => {
-      for i in 0..<26 {
-        if child == html_tag_types_not_allowed_in_paragraphs[i] {
-          return false
-        }
-      }
-      true
-    }
+    HTML_P => !html_tag_types_not_allowed_in_paragraphs.contains(child)
     HTML_COLGROUP => child == HTML_COL
     HTML_RB | HTML_RT | HTML_RP =>
       child != HTML_RB && child != HTML_RT && child != HTML_RP

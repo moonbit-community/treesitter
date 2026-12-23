@@ -191,15 +191,11 @@ fn FindCompiler::c_byte_sequences(
     let mut cur = end
     for i = seq.length() - 1; i >= 0; i = i - 1 {
       let (lo, hi) = seq[i]
-      cur = match cache.get((lo, hi, cur)) {
-        Some(id) => id
-        None => {
-          let id = self.add(BByte(lo, hi))
-          self.patch(id, cur)
-          cache[(lo, hi, cur)] = id
-          id
-        }
-      }
+      cur = cache.get_or_init((lo, hi, cur), () => {
+        let id = self.add(BByte(lo, hi))
+        self.patch(id, cur)
+        id
+      })
     }
     starts.push(cur)
   }

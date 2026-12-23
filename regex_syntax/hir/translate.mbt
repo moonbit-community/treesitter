@@ -659,14 +659,12 @@ fn TranslatorI::push(self : TranslatorI, frame : HirFrame) -> Unit {
 /// is appended to the end of that literal. Otherwise, a new literal
 /// containing just the given char is pushed to the top of the stack.
 fn TranslatorI::push_char(self : TranslatorI, ch : Char) -> Unit {
-  let bytes = []
-  encode_utf8_into(ch.to_int(), bytes)
   let stack = self.trans().stack
   if stack.last() is Some(Literal(literal)) {
-    for b in bytes {
-      literal.push(b)
-    }
+    encode_utf8_into(ch.to_int(), literal)
   } else {
+    let bytes = []
+    encode_utf8_into(ch.to_int(), bytes)
     stack.push(Literal(bytes))
   }
 }
@@ -811,17 +809,11 @@ fn TranslatorI::case_fold_char(
     }
     Some(Hir::class(Unicode(cls)))
   } else {
-    if c.to_int() > 0x7F {
+    // If case folding won't do anything, then don't bother trying.
+    if !c.is_ascii_alphabetic() {
       return None
     }
-    // If case folding won't do anything, then don't bother trying.
-    match c {
-      'A'..<='Z' | 'a'..<='z' => ()
-      _ => return None
-    }
     let cls = ClassBytes::new([
-      // OK because 'c.len_utf8() == 1' which in turn implies
-      // that 'c' is ASCII.
       ClassBytesRange::new(c.to_int().to_byte(), c.to_int().to_byte()),
     ])
     cls.case_fold_simple()
@@ -975,7 +967,9 @@ fn TranslatorI::hir_ascii_unicode_class(
   ast : @ast.ClassAscii,
 ) -> ClassUnicode raise HirError {
   let cls = ClassUnicode::new(
-    ascii_class_as_chars(ast.kind).map(r => ClassUnicodeRange::new(r.0, r.1)),
+    ascii_class(ast.kind).map(r => {
+      ClassUnicodeRange::new(r.0.to_int(), r.1.to_int())
+    }),
   )
   self.unicode_fold_and_negate(ast.span, ast.negated, cls)
   cls
@@ -986,9 +980,7 @@ fn TranslatorI::hir_ascii_byte_class(
   self : TranslatorI,
   ast : @ast.ClassAscii,
 ) -> ClassBytes raise HirError {
-  let cls = ClassBytes::new(
-    ascii_class(ast.kind).map(r => ClassBytesRange::new(r.0, r.1)),
-  )
+  let cls = hir_ascii_class_bytes(ast.kind)
   self.bytes_fold_and_negate(ast.span, ast.negated, cls)
   cls
 }
@@ -1249,11 +1241,6 @@ fn ascii_class(kind : @ast.ClassAsciiKind) -> Array[(Byte, Byte)] {
     Word => [(b'0', b'9'), (b'A', b'Z'), (b'_', b'_'), (b'a', b'z')]
     Xdigit => [(b'0', b'9'), (b'A', b'F'), (b'a', b'f')]
   }
-}
-
-///|
-fn ascii_class_as_chars(kind : @ast.ClassAsciiKind) -> Array[(Int32, Int32)] {
-  ascii_class(kind).map(r => (r.0.to_int(), r.1.to_int()))
 }
 
 ///|

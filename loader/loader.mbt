@@ -333,15 +333,9 @@ pub async fn Loader::languages_at_path(
       rust_str_cmp(a.1, b.1)
     }
   })
-  let deduped : Array[(Int32, String)] = []
-  for entry in language_ids {
-    match deduped.last() {
-      Some(last) if last.0 == entry.0 && last.1 == entry.1 => ()
-      _ => deduped.push(entry)
-    }
-  }
+  language_ids.dedup()
   let result = []
-  for entry in deduped {
+  for entry in language_ids {
     result.push((self.language_for_id(entry.0), entry.1))
   }
   result
@@ -351,16 +345,7 @@ pub async fn Loader::languages_at_path(
 /// Rust's `str::cmp`: lexicographic by UTF-8 bytes, which is the order of
 /// code points (MoonBit's `String::compare` orders by length first).
 fn rust_str_cmp(a : String, b : String) -> Int32 {
-  let a = a.iter()
-  let b = b.iter()
-  for ;; {
-    match (a.next(), b.next()) {
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-      (Some(_), None) => return 1
-      (None, Some(_)) => return -1
-      (None, None) => return 0
-    }
-  }
+  a.to_array().lexical_compare(b.to_array())
 }
 
 ///|
@@ -431,11 +416,7 @@ fn extension_keys(path : String) -> Array[String] {
     current = @support.file_stem(current).unwrap_or("")
   }
   extensions.rev_in_place()
-  let keys = []
-  for i in 0..<extensions.length() {
-    keys.push(extensions[i:].to_owned().join("."))
-  }
-  keys
+  Array::makei(extensions.length(), i => extensions[i:].join("."))
 }
 
 ///|
@@ -775,11 +756,7 @@ async fn Loader::scanner_for(
     let path = @fs.realpath(mbtx)
     self.mbtx_scanners[name] = path
     required_mbtx_scanners[name] = path
-    let required = []
-    for n, p in self.mbtx_scanners {
-      required.push((n, p))
-    }
-    raise ScannerRequired(required)
+    raise ScannerRequired(self.mbtx_scanners.to_array())
   }
   if @scanners.scanner_for(name) is Some(factory) {
     return Some(factory)
@@ -953,24 +930,16 @@ pub async fn Loader::find_language_configurations_at_path(
         highlight_names: self.highlight_names,
         use_all_highlight_names: self.use_all_highlight_names,
       }
+      let config_id = self.language_configurations.length()
       for file_type in configuration.file_types {
-        match self.language_configuration_ids_by_file_type.get(file_type) {
-          Some(ids) => ids.push(self.language_configurations.length())
-          None =>
-            self.language_configuration_ids_by_file_type[file_type] = [
-              self.language_configurations.length(),
-            ]
-        }
+        self.language_configuration_ids_by_file_type
+        .get_or_init(file_type, () => [])
+        .push(config_id)
       }
       if configuration.first_line_regex is Some(first_line_regex) {
-        let key = first_line_regex.pattern
-        match self.language_configuration_ids_by_first_line_regex.get(key) {
-          Some(ids) => ids.push(self.language_configurations.length())
-          None =>
-            self.language_configuration_ids_by_first_line_regex[key] = [
-              self.language_configurations.length(),
-            ]
-        }
+        self.language_configuration_ids_by_first_line_regex
+        .get_or_init(first_line_regex.pattern, () => [])
+        .push(config_id)
       }
       self.language_configurations.push(configuration)
       if set_current_path_config &&
@@ -1031,13 +1000,13 @@ fn make_regex(pattern : String?) -> LoaderRegex? {
 ///|
 /// `grammar_name`: matches `"name":\s*"(.*?)"`, returning the capture.
 fn grammar_name(json_text : String) -> String? {
-  guard json_text.find("\"name\":") is Some(i) else { return None }
-  let rest = json_text.unsafe_substring(start=i + 7, end=json_text.length())
-  let rest = rest.trim_start().to_owned()
-  guard rest.has_prefix("\"") else { return None }
-  let rest = rest.unsafe_substring(start=1, end=rest.length())
-  guard rest.find("\"") is Some(end) else { return None }
-  Some(rest.unsafe_substring(start=0, end~))
+  if json_text.after("\"name\":") is Some(after_key) &&
+    after_key.trim_start().strip_prefix("\"") is Some(after_quote) &&
+    after_quote.before("\"") is Some(name) {
+    Some(name.to_owned())
+  } else {
+    None
+  }
 }
 
 ///|
@@ -1171,31 +1140,21 @@ pub async fn LanguageConfiguration::highlight_config(
         Some(paths.filter(p => ends_with(p, default_tags_query_file_name))),
         Some(paths.filter(p => ends_with(p, default_locals_query_file_name))),
       )
-    None => (None, None, None)
+    None =>
+      (
+        self.highlights_filenames,
+        self.injections_filenames,
+        self.locals_filenames,
+      )
   }
   let (highlights_query, highlight_ranges) = self.read_queries(
-    if highlights_filenames is Some(_) {
-      highlights_filenames
-    } else {
-      self.highlights_filenames
-    },
-    default_highlights_query_file_name,
+    highlights_filenames, default_highlights_query_file_name,
   )
   let (injections_query, injection_ranges) = self.read_queries(
-    if injections_filenames is Some(_) {
-      injections_filenames
-    } else {
-      self.injections_filenames
-    },
-    default_injections_query_file_name,
+    injections_filenames, default_injections_query_file_name,
   )
   let (locals_query, locals_ranges) = self.read_queries(
-    if locals_filenames is Some(_) {
-      locals_filenames
-    } else {
-      self.locals_filenames
-    },
-    default_locals_query_file_name,
+    locals_filenames, default_locals_query_file_name,
   )
   let result = if highlights_query.is_empty() {
     None

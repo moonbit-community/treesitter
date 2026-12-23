@@ -197,13 +197,11 @@ fn ConflictBits::new(minimizer : Minimizer) -> ConflictBits {
     conflict_rows,
     keywords,
     internal_external,
-    word_token: match minimizer.syntax_grammar.word_token {
-      Some(word) =>
-        match word.terminal_index() {
-          Some(index) => Some((minimizer.indexer.index(word), index))
-          None => None
-        }
-      None => None
+    word_token: if minimizer.syntax_grammar.word_token is Some(word) &&
+      word.terminal_index() is Some(index) {
+      Some((minimizer.indexer.index(word), index))
+    } else {
+      None
     },
   }
 }

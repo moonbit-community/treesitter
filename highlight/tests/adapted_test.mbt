@@ -126,11 +126,7 @@ async test "adapted: c and bash" {
 ///|
 async test "adapted: cancellation" {
   guard adapted_config("python") is Some(python) else { return }
-  let source = StringBuilder()
-  for _ in 0..<200 {
-    source.write_string("def f(a):\n  return a + 1\n")
-  }
-  let source = utf8(source.to_string())
+  let source = utf8("def f(a):\n  return a + 1\n".repeat(200))
 
   // A flag that is already set makes the initial parse fail.
   let highlighter = @highlight.Highlighter::new()
@@ -150,18 +146,16 @@ async test "adapted: cancellation" {
     None
   })
   let mut count = 0
-  let mut cancelled_after = None
-  while events.next() is Some(event) {
-    count += 1
-    if count == 10 {
-      flag.val = 1
-    }
-    if event is Err(Cancelled) {
-      cancelled_after = Some(count)
-      break
-    }
-  }
-  assert_true(cancelled_after is Some(_))
+  let cancelled = events
+    .iter()
+    .any(event => {
+      count += 1
+      if count == 10 {
+        flag.val = 1
+      }
+      event is Err(Cancelled)
+    })
+  assert_true(cancelled)
 }
 
 ///|

@@ -167,9 +167,7 @@ pub fn[I : Interval] IntervalSet::union(
     return
   }
   // This could almost certainly be done more efficiently.
-  for range in other.ranges {
-    self.ranges.push(range)
-  }
+  self.ranges.append(other.ranges)
   self.canonicalize()
   self.folded = self.folded && other.folded
 }
@@ -197,19 +195,13 @@ pub fn[I : Interval] IntervalSet::intersect(
   let drain_end = self.ranges.length()
   let mut a = 0
   let mut b = 0
-  while true {
+  while a < drain_end && b < other.ranges.length() {
     if interval_intersect(self.ranges[a], other.ranges[b]) is Some(ab) {
       self.ranges.push(ab)
     }
     if self.ranges[a].upper() < other.ranges[b].upper() {
-      if a + 1 >= drain_end {
-        break
-      }
       a += 1
     } else {
-      if b + 1 >= other.ranges.length() {
-        break
-      }
       b += 1
     }
   }
@@ -400,24 +392,16 @@ fn[I : Interval] IntervalSet::canonicalize(self : IntervalSet[I]) -> Unit {
   self.ranges.sort()
   guard !self.ranges.is_empty() else { abort("assertion failed") }
 
-  // Is there a way to do this in-place with constant memory? I couldn't
-  // figure out a way to do it. So just append the canonicalization to
-  // the end of this range, and then drain it before we're done.
-  let drain_end = self.ranges.length()
-  for oldi in 0..<drain_end {
-    // If we've added at least one new range, then check if we can
-    // merge this range in the previously added range.
-    if self.ranges.length() > drain_end {
-      let last = self.ranges.length() - 1
-      if interval_union(self.ranges[last], self.ranges[oldi]) is Some(union) {
-        self.ranges[last] = union
-        continue
-      }
+  let mut last = 0
+  for i in 1..<self.ranges.length() {
+    if interval_union(self.ranges[last], self.ranges[i]) is Some(union) {
+      self.ranges[last] = union
+    } else {
+      last += 1
+      self.ranges[last] = self.ranges[i]
     }
-    let range = self.ranges[oldi]
-    self.ranges.push(range)
   }
-  ignore(self.ranges.drain(0, drain_end))
+  self.ranges.truncate(last + 1)
 }
 
 ///|
