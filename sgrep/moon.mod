@@ -1,6 +1,6 @@
 name = "moonbit-community/sgrep"
 
-version = "0.1.0"
+version = "0.1.1"
 
 readme = "README.md"
 
@@ -13,5 +13,5 @@ keywords = [ "linter", "semgrep", "grep", "static-analysis", "ocaml" ]
 description = "Search and lint OCaml code with Semgrep rules and patterns."
 
 import {
-  "moonbit-community/treesitter-lint@0.1.0",
+  "moonbit-community/treesitter-lint@0.1.1",
 }
