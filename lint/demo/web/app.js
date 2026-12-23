@@ -1,0 +1,242 @@
+import { code as sampleCode, patterns, rules as ruleExamples } from './examples.js';
+
+const $ = id => document.getElementById(id);
+const fields = { pattern: $('pattern'), rules: $('rules') };
+const code = $('code');
+const examples = { pattern: patterns, rules: ruleExamples };
+const chosen = { pattern: 0, rules: 0 };
+
+let kind = 'pattern';
+let latest = 0;
+let shown = null;
+let active = -1;
+let timer = 0;
+
+const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// The worker: one request at a time, and only the newest one waits.
+
+const limit = 20000;
+let worker;
+let busy = 0;
+let running = null;
+let waiting = null;
+
+function startWorker() {
+  worker = new Worker('worker.js', { type: 'module' });
+  worker.onmessage = ({ data }) => {
+    if (!data.ready) finish(data.result, data.time);
+  };
+  worker.onerror = () => {
+    clearTimeout(busy);
+    $('summary').textContent = 'The linter could not be loaded. Reload the page to try again.';
+  };
+}
+
+function send(request) {
+  running = request;
+  waiting = null;
+  worker.postMessage(request);
+  busy = setTimeout(() => {
+    worker.terminate();
+    startWorker();
+    finish({ errors: [{ message: `This took more than ${limit / 1000} seconds and was stopped.` }], findings: [], syntaxErrors: [], total: 0, fixes: 0 }, limit);
+  }, limit);
+}
+
+function finish(result, time) {
+  clearTimeout(busy);
+  const { id } = running;
+  running = null;
+  if (id === latest) render(result, time);
+  if (waiting) send(waiting);
+}
+
+function run() {
+  outdate();
+  const request = { id: latest, kind, code: code.value, query: fields[kind].value };
+  if (running) waiting = request;
+  else send(request);
+}
+
+// The results, shown or still to come, are for an older text or query.
+function outdate() {
+  clearTimeout(timer);
+  latest += 1;
+  waiting = null;
+  shown = null;
+}
+
+function runSoon() {
+  outdate();
+  // Marks of the old text would be in the wrong place.
+  drawCode();
+  timer = setTimeout(run, 150);
+}
+
+// The code, with the matches behind it
+
+// Where to draw an error: something missing has no width of its own.
+function visible(text, { from, to }) {
+  if (from < to) return { from, to };
+  if (from < text.length && text[from] !== '\n') return { from, to: from + 1 };
+  const end = text.slice(0, from).trimEnd().length;
+  return { from: Math.max(0, end - 1), to: end };
+}
+
+function drawCode() {
+  const text = code.value;
+  const lines = text.split('\n').length;
+  $('gutter').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n') + '\n\n';
+  const marks = $('marks');
+  marks.replaceChildren();
+  const ranges = [];
+  if (shown) {
+    shown.syntaxErrors.forEach(e => ranges.push({ ...visible(text, e), name: 'broken' }));
+    shown.findings.forEach((f, i) => ranges.push({ from: f.from, to: f.to, name: i === active ? 'active' : 'match' }));
+  }
+  // Ranges can be nested: cut the text wherever one starts or ends.
+  const events = ranges.flatMap(r => [[r.from, r.name, 1], [r.to, r.name, -1]]).sort((a, b) => a[0] - b[0]);
+  const open = { broken: 0, match: 0, active: 0 };
+  let at = 0;
+  const write = end => {
+    if (end <= at) return;
+    const name = open.active ? 'active' : open.match ? 'match' : open.broken ? 'broken' : '';
+    const piece = text.slice(at, end);
+    marks.append(name ? element('mark', name, piece) : piece);
+    at = end;
+  };
+  for (const [offset, name, change] of events) {
+    write(offset);
+    open[name] += change;
+  }
+  write(text.length);
+  marks.append('\n\n');
+  syncScroll();
+}
+
+function syncScroll() {
+  $('marks').scrollTop = $('gutter').scrollTop = code.scrollTop;
+  $('marks').scrollLeft = code.scrollLeft;
+}
+
+function select(index) {
+  if (!shown) return;
+  active = index;
+  drawCode();
+  document.querySelectorAll('#findings button').forEach((b, i) => b.classList.toggle('active', i === index));
+  const lineHeight = parseFloat(getComputedStyle(code).lineHeight);
+  code.scrollTop = Math.max(0, (shown.findings[index].line - 4) * lineHeight);
+  syncScroll();
+}
+
+// The results
+
+function shorten(text) {
+  // Not between the two halves of a character.
+  return text.length > 240 ? text.slice(0, 240).replace(/[\uD800-\uDBFF]$/, '') + '…' : text;
+}
+
+function render(result, time) {
+  shown = result;
+  active = -1;
+  drawCode();
+  $('time').textContent = `${Math.max(1, Math.round(time))} ms`;
+
+  $('errors').replaceChildren(...result.errors.map(e => {
+    const place = [e.line && `line ${e.line}`, e.rule].filter(Boolean).join(', ');
+    return element('li', '', place ? `${place}: ${e.message}` : e.message);
+  }));
+
+  const word = kind === 'rules' ? 'finding' : 'match';
+  const count = result.total === 1 ? `1 ${word}` : `${result.total.toLocaleString('en')} ${word}${word === 'match' ? 'es' : 's'}`;
+  const broken = result.syntaxErrors.length;
+  $('summary').textContent = count +
+    (result.total > result.findings.length ? `, the first ${result.findings.length.toLocaleString('en')} shown` : '') +
+    (broken ? `, ${plural(broken, 'syntax error')} in the code` : '');
+
+  $('findings').replaceChildren(...result.findings.map((finding, i) => {
+    const item = element('li');
+    const button = element('button');
+    button.type = 'button';
+    const head = element('span', 'head');
+    head.append(element('span', 'at', `${finding.line}:${finding.column}`));
+    if (kind === 'rules') {
+      head.append(
+        element('span', `severity ${finding.severity.toLowerCase()}`, finding.severity.toLowerCase()),
+        element('span', 'at', finding.rule + (finding.ignored ? ' (suppressed)' : '')),
+      );
+    }
+    button.append(head);
+    if (finding.message) button.append(element('span', 'message', finding.message));
+    button.append(element('span', 'excerpt', shorten(code.value.slice(finding.from, finding.to))));
+    if (kind === 'pattern' && finding.captures.length) {
+      const captures = element('span', 'captures');
+      finding.captures.forEach((c, j) => captures.append(j ? '   ' : '', element('b', '', c.name), ` = ${c.text}`));
+      button.append(captures);
+    }
+    if (finding.fix !== undefined) button.append(element('span', 'replacement', `fix: ${finding.fix}`));
+    button.addEventListener('click', () => select(i));
+    item.append(button);
+    return item;
+  }));
+
+  $('fix').hidden = !result.fixes;
+  $('fix').textContent = `Apply ${result.fixes === 1 ? '1 fix' : `${result.fixes} fixes`}`;
+}
+
+// Controls
+
+function fillExamples() {
+  $('example').replaceChildren(...examples[kind].map((e, i) => {
+    const option = element('option', '', e.name);
+    option.value = i;
+    return option;
+  }));
+  $('example').value = chosen[kind];
+}
+
+function show(next, focus) {
+  kind = next;
+  for (const name of ['pattern', 'rules']) {
+    const tab = $(`tab-${name}`);
+    tab.setAttribute('aria-selected', name === kind);
+    tab.tabIndex = name === kind ? 0 : -1;
+    $(`panel-${name}`).hidden = name !== kind;
+    if (focus && name === kind) tab.focus();
+  }
+  fillExamples();
+  run();
+}
+
+for (const name of ['pattern', 'rules']) {
+  $(`tab-${name}`).addEventListener('click', () => show(name));
+  $(`tab-${name}`).addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') show(name === 'rules' ? 'pattern' : 'rules', true);
+  });
+  fields[name].value = examples[name][0].text;
+  fields[name].addEventListener('input', runSoon);
+}
+$('example').addEventListener('change', event => {
+  chosen[kind] = Number(event.target.value);
+  fields[kind].value = examples[kind][chosen[kind]].text;
+  run();
+});
+$('fix').addEventListener('click', () => {
+  if (shown?.fixed === undefined) return;
+  code.value = shown.fixed;
+  runSoon();
+});
+code.addEventListener('input', runSoon);
+code.addEventListener('scroll', syncScroll);
+
+code.value = sampleCode;
+startWorker();
+show('pattern');
