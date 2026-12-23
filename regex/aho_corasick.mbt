@@ -31,8 +31,6 @@ priv struct AhoCorasick {
   start : FixedArray[Int32]
   /// The trie transitions of the other states, by `state << 8 | byte`.
   trans : Map[Int32, Int32]
-  /// The trie transitions of each state, in insertion order.
-  children : Array[Array[(Int32, Int32)]]
   /// The failure transition of each state.
   fail : Array[Int32]
   /// The length of the state's first match, or -1 if it is no match state.
@@ -54,21 +52,23 @@ fn alternation_literals(hir : @hir.Hir) -> Array[Bytes]? {
   if alts.length() < 3000 {
     return None
   }
-  let lits = []
+  let lits = Array(capacity=alts.length())
   for alt in alts {
-    let lit = []
-    match alt.kind() {
-      Literal(Literal(bytes)) => lit.append(bytes.to_array())
-      Concat(exprs) =>
+    let bytes = match alt.kind() {
+      Literal(Literal(bytes)) => bytes
+      Concat(exprs) => {
+        let lit = []
         for e in exprs {
-          match e.kind() {
-            Literal(Literal(bytes)) => lit.append(bytes.to_array())
-            _ => abort("expected literal")
+          guard e.kind() is Literal(Literal(bytes)) else {
+            abort("expected literal")
           }
+          lit.push_iter(bytes.iter())
         }
+        Bytes::from_array(lit)
+      }
       _ => abort("expected literal or concat")
     }
-    lits.push(Bytes::from_array(lit))
+    lits.push(bytes)
   }
   Some(lits)
 }
@@ -85,33 +85,23 @@ fn AhoCorasick::follow(self : AhoCorasick, sid : Int32, byte : Int32) -> Int32 {
 }
 
 ///|
-fn AhoCorasick::alloc_state(self : AhoCorasick) -> Int32 {
-  self.children.push([])
-  self.fail.push(AC_START)
-  self.match_len.push(-1)
-  self.fail.length() - 1
-}
-
-///|
 /// Build the automaton for `patterns` in priority order (`Compiler::compile`
 /// with leftmost-first match semantics).
 fn AhoCorasick::new(patterns : Array[Bytes]) -> AhoCorasick {
   let ac : AhoCorasick = {
     start: FixedArray::make(256, AC_FAIL),
     trans: Map([]),
-    children: [[], []],
     fail: [AC_DEAD, AC_START],
     match_len: [-1, -1],
   }
+  let children : Array[Array[(Int32, Int32)]] = [[], []]
   // build_trie
   for pattern in patterns {
     let mut prev = AC_START
-    let mut skip = false
     for b in pattern {
       // A pattern with an earlier pattern as a prefix can never match under
       // leftmost-first semantics, and must not be added.
       if ac.match_len[prev] >= 0 {
-        skip = true
         break
       }
       let b = b.to_int()
@@ -119,19 +109,22 @@ fn AhoCorasick::new(patterns : Array[Bytes]) -> AhoCorasick {
       if next != AC_FAIL {
         prev = next
       } else {
-        let next = ac.alloc_state()
+        let next = ac.fail.length()
+        children.push([])
+        ac.fail.push(AC_START)
+        ac.match_len.push(-1)
         if prev == AC_START {
           ac.start[b] = next
         } else {
           ac.trans[(prev << 8) | b] = next
         }
-        ac.children[prev].push((b, next))
+        children[prev].push((b, next))
         prev = next
       }
     }
     // `add_match`: the first pattern ending in a state is reported; all of
     // them have the state's depth as their length.
-    if !skip && ac.match_len[prev] < 0 {
+    if ac.match_len[prev] < 0 {
       ac.match_len[prev] = pattern.length()
     }
   }
@@ -145,7 +138,7 @@ fn AhoCorasick::new(patterns : Array[Bytes]) -> AhoCorasick {
   // after one) fail to the dead state; matches reachable through a failure
   // transition are copied to its source.
   let queue = []
-  for child in ac.children[AC_START] {
+  for child in children[AC_START] {
     let next = child.1
     queue.push(next)
     if ac.match_len[next] >= 0 {
@@ -154,7 +147,7 @@ fn AhoCorasick::new(patterns : Array[Bytes]) -> AhoCorasick {
   }
   for head = 0; head < queue.length(); head = head + 1 {
     let id = queue[head]
-    for child in ac.children[id] {
+    for child in children[id] {
       let (byte, next) = child
       queue.push(next)
       if ac.match_len[next] >= 0 {

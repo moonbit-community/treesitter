@@ -5,28 +5,12 @@
 
 ///|
 fn hex(n : Int32) -> String {
-  let digits = "0123456789abcdef"
-  if n == 0 {
-    return "0"
-  }
-  let buf = []
-  let mut n = n
-  while n > 0 {
-    buf.push(digits[n % 16].to_int().unsafe_to_char())
-    n = n / 16
-  }
-  buf.rev_in_place()
-  String::from_array(buf)
+  n.to_string(radix=16)
 }
 
 ///|
 fn hex2(n : Int32) -> String {
-  let h = hex(n)
-  if h.length() < 2 {
-    "0" + h
-  } else {
-    h
-  }
+  hex(n).pad_start(2, '0')
 }
 
 ///|
@@ -67,20 +51,13 @@ fn dump(h : @hir.Hir, out : StringBuilder) -> Unit {
     Empty => out.write_char('E')
     Literal(Literal(bytes)) => {
       out.write_string("L(")
-      out.write_string(
-        bytes.iter().map(b => hex2(b.to_int())).collect().join(" "),
-      )
+      out.write_string(bytes.iter().map(b => hex2(b.to_int())).join(" "))
       out.write_char(')')
     }
     Class(Unicode(c)) => {
       out.write_string("U[")
       out.write_string(
-        c
-        .ranges()
-        .iter()
-        .map(r => "\{hex(r.start())}-\{hex(r.end())}")
-        .collect()
-        .join(","),
+        c.ranges().map(r => "\{hex(r.start())}-\{hex(r.end())}").join(","),
       )
       out.write_char(']')
     }
@@ -89,19 +66,14 @@ fn dump(h : @hir.Hir, out : StringBuilder) -> Unit {
       out.write_string(
         c
         .ranges()
-        .iter()
         .map(r => "\{hex(r.start().to_int())}-\{hex(r.end().to_int())}")
-        .collect()
         .join(","),
       )
       out.write_char(']')
     }
     Look(l) => out.write_string("K(\{look_name(l)})")
     Repetition(r) => {
-      let max = match r.max {
-        Some(m) => m.to_string()
-        None => "_"
-      }
+      let max = r.max.map_or("_", m => m.to_string())
       out.write_string(
         "R{\{r.min},\{max},\{if r.greedy { "g" } else { "ng" }}}(",
       )

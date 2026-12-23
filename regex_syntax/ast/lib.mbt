@@ -84,20 +84,17 @@ pub fn is_word_byte(c : Byte) -> Bool {
 /// Whether `c` is in one of the sorted, disjoint inclusive `ranges`.
 fn ranges_contain(ranges : FixedArray[(Int32, Int32)], c : Char) -> Bool {
   let cp = c.to_int()
-  let mut lo = 0
-  let mut hi = ranges.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let (start, end) = ranges[mid]
+  ranges.binary_search_by(range => {
+    let (start, end) = range
     if cp < start {
-      hi = mid
+      1
     } else if cp > end {
-      lo = mid + 1
+      -1
     } else {
-      return true
+      0
     }
-  }
-  false
+  })
+  is Ok(_)
 }
 
 ///|

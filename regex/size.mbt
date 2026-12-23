@@ -171,12 +171,11 @@ fn SizeCompiler::compile(
   let unanchored_prefix = if all_anchored {
     self.c_empty()
   } else {
-    self.c_at_least(@hir.Hir::dot(AnyByte), false, 0)
+    self.c_at_least(@hir.Hir::dot(AnyByte), 0)
   }
   let one = self.c_cap(expr)
-  let match_state_id = self.add(false, 0)
+  ignore(self.add(false, 0))
   self.patch(one.end)
-  ignore(match_state_id)
   self.patch(unanchored_prefix.end)
 }
 
@@ -228,13 +227,7 @@ fn SizeCompiler::c_alt_slice(
   self : SizeCompiler,
   exprs : ArrayView[@hir.Hir],
 ) -> ThompsonRef raise SizeLimitExceeded {
-  let mut literal_count = 0
-  for e in exprs {
-    if e.kind() is Literal(_) {
-      literal_count += 1
-    }
-  }
-  if literal_count <= 1 || literal_count < exprs.length() {
+  if exprs.length() <= 1 || !exprs.all(e => e.kind() is Literal(_)) {
     return self.c_alt_iter(exprs.length(), i => self.c(exprs[i]))
   }
   let trie = LiteralTrie::new(self.reverse)
@@ -272,7 +265,6 @@ fn SizeCompiler::c_alt_iter(
     self.patch(union)
     self.patch(compiled.end)
   }
-  ignore(end)
   { start: union, end, }
 }
 
@@ -300,10 +292,10 @@ fn SizeCompiler::c_repetition(
   rep : @hir.Repetition,
 ) -> ThompsonRef raise SizeLimitExceeded {
   match (rep.min, rep.max) {
-    (0, Some(1)) => self.c_zero_or_one(rep.sub, rep.greedy)
-    (min, None) => self.c_at_least(rep.sub, rep.greedy, min)
+    (0, Some(1)) => self.c_zero_or_one(rep.sub)
+    (min, None) => self.c_at_least(rep.sub, min)
     (min, Some(max)) if min == max => self.c_exactly(rep.sub, min)
-    (min, Some(max)) => self.c_bounded(rep.sub, rep.greedy, min, max)
+    (min, Some(max)) => self.c_bounded(rep.sub, min, max)
   }
 }
 
@@ -311,7 +303,6 @@ fn SizeCompiler::c_repetition(
 fn SizeCompiler::c_bounded(
   self : SizeCompiler,
   expr : @hir.Hir,
-  greedy : Bool,
   min : UInt32,
   max : UInt32,
 ) -> ThompsonRef raise SizeLimitExceeded {
@@ -330,7 +321,6 @@ fn SizeCompiler::c_bounded(
     prev_end = compiled.end
   }
   self.patch(prev_end)
-  ignore(greedy)
   { start: prefix.start, end: empty, }
 }
 
@@ -338,10 +328,8 @@ fn SizeCompiler::c_bounded(
 fn SizeCompiler::c_at_least(
   self : SizeCompiler,
   expr : @hir.Hir,
-  greedy : Bool,
   n : UInt32,
 ) -> ThompsonRef raise SizeLimitExceeded {
-  ignore(greedy)
   if n == 0 {
     // When the expression cannot match the empty string, then we can do
     // better with a single union.
@@ -383,9 +371,7 @@ fn SizeCompiler::c_at_least(
 fn SizeCompiler::c_zero_or_one(
   self : SizeCompiler,
   expr : @hir.Hir,
-  greedy : Bool,
 ) -> ThompsonRef raise SizeLimitExceeded {
-  ignore(greedy)
   let union = self.add_union()
   let compiled = self.c(expr)
   let empty = self.add_empty()
@@ -802,19 +788,25 @@ priv struct TrieFrame {
   mut chunk : Int32
   state : Int32
   mut transition : Int32
-  union : Array[Int32]
-  sparse : Array[Int32]
+  mut union_len : Int32
+  mut sparse_len : Int32
 }
 
 ///|
 fn LiteralTrie::frame(self : LiteralTrie, state : Int32) -> TrieFrame {
   let chunks = self.states[state].chunk_list()
-  { chunks, chunk: 0, state, transition: chunks[0].0, union: [], sparse: [], }
+  {
+    chunks,
+    chunk: 0,
+    state,
+    transition: chunks[0].0,
+    union_len: 0,
+    sparse_len: 0,
+  }
 }
 
 ///|
-/// `LiteralTrie::compile`: the builder states it adds. `sparse` holds the
-/// targets of the pending transitions (`-1` for the trie's own end state).
+/// `LiteralTrie::compile`: the builder states it adds.
 fn LiteralTrie::compile(
   self : LiteralTrie,
   builder : SizeCompiler,
@@ -827,37 +819,32 @@ fn LiteralTrie::compile(
     if f.transition < chunk_end {
       let (_, next) = self.states[f.state].transitions[f.transition]
       f.transition += 1
-      if self.states[next].transitions.is_empty() {
-        f.sparse.push(end)
-      } else {
-        f.sparse.push(0)
+      f.sparse_len += 1
+      if !self.states[next].transitions.is_empty() {
         stack.push(f)
         f = self.frame(next)
       }
       continue
     }
-    if !f.sparse.is_empty() {
-      let chunk_id = if f.sparse.length() == 1 {
-        builder.add(false, 0)
+    if f.sparse_len > 0 {
+      if f.sparse_len == 1 {
+        ignore(builder.add(false, 0))
       } else {
-        builder.add_sparse(f.sparse.length())
+        ignore(builder.add_sparse(f.sparse_len))
       }
-      f.sparse.clear()
-      f.union.push(chunk_id)
+      f.sparse_len = 0
+      f.union_len += 1
     }
     if f.chunk + 1 < f.chunks.length() {
       f.chunk += 1
-      f.union.push(end)
+      f.union_len += 1
       f.transition = f.chunks[f.chunk].0
       continue
     }
-    let start = builder.add(true, f.union.length().to_int64() * 4)
+    let start = builder.add(true, f.union_len.to_int64() * 4)
     match stack.pop() {
       None => return { start, end, }
-      Some(parent) => {
-        parent.sparse[parent.sparse.length() - 1] = start
-        f = parent
-      }
+      Some(parent) => f = parent
     }
   }
 }
@@ -886,10 +873,8 @@ fn utf8_sequences(start : Int32, end : Int32) -> Array[Array[(Int32, Int32)]] {
   let out = []
   let stack = [(start, end)]
   while stack.pop() is Some((s, e)) {
-    let s = s
     let mut e = e
-    let mut emitted = false
-    while !emitted {
+    for ;; {
       // Split around the surrogate gap.
       if s < 0xE000 && e > 0xD7FF {
         stack.push((0xE000, e))
@@ -914,8 +899,7 @@ fn utf8_sequences(start : Int32, end : Int32) -> Array[Array[(Int32, Int32)]] {
       }
       if e <= 0x7F {
         out.push([(s, e)])
-        emitted = true
-        continue
+        break
       }
       for i in 1..<4 {
         let m = (1 << (6 * i)) - 1
@@ -937,10 +921,8 @@ fn utf8_sequences(start : Int32, end : Int32) -> Array[Array[(Int32, Int32)]] {
       if split {
         continue
       }
-      let a = encode_utf8(s)
-      let b = encode_utf8(e)
-      out.push(Array::makei(a.length(), i => (a[i], b[i])))
-      emitted = true
+      out.push(encode_utf8(s).zip(encode_utf8(e)))
+      break
     }
   }
   out

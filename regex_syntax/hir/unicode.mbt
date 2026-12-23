@@ -163,20 +163,7 @@ fn SimpleCaseFolder::get(
   self : SimpleCaseFolder,
   c : Int32,
 ) -> Result[Int32, Int32] {
-  let mut lo = 0
-  let mut hi = self.keys.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let k = self.keys[mid]
-    if k == c {
-      return Ok(mid)
-    } else if k < c {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  Err(lo)
+  self.keys.binary_search(c)
 }
 
 ///|
@@ -216,33 +203,26 @@ fn ClassQuery::canonicalize(
     ByValue(property_name~, property_value~) => {
       let property_name = symbolic_name_normalize(property_name)
       let property_value = symbolic_name_normalize(property_value)
-      let canon_name = match canonical_prop(property_name) {
-        None => raise PropertyNotFound
-        Some(canon_name) => canon_name
+      guard canonical_prop(property_name) is Some(canon_name) else {
+        raise PropertyNotFound
       }
       match canon_name {
         "General_Category" => {
-          let canon = match canonical_gencat(property_value) {
-            None => raise PropertyValueNotFound
-            Some(canon) => canon
+          guard canonical_gencat(property_value) is Some(canon) else {
+            raise PropertyValueNotFound
           }
           GeneralCategory(canon)
         }
         "Script" => {
-          let canon = match canonical_script(property_value) {
-            None => raise PropertyValueNotFound
-            Some(canon) => canon
+          guard canonical_script(property_value) is Some(canon) else {
+            raise PropertyValueNotFound
           }
           Script(canon)
         }
         _ => {
-          let vals = match property_values(canon_name) {
-            None => raise PropertyValueNotFound
-            Some(vals) => vals
-          }
-          let canon_val = match canonical_value(vals, property_value) {
-            None => raise PropertyValueNotFound
-            Some(canon_val) => canon_val
+          guard property_values(canon_name) is Some(vals) &&
+            canonical_value(vals, property_value) is Some(canon_val) else {
+            raise PropertyValueNotFound
           }
           ByValue(property_name=canon_name, property_value=canon_val)
         }
@@ -411,7 +391,7 @@ pub fn is_word_character(c : Int32) -> Bool {
 type PropertyValues = Array[(String, String)]
 
 ///|
-fn canonical_gencat(normalized_value : String) -> String? raise UnicodeError {
+fn canonical_gencat(normalized_value : String) -> String? {
   match normalized_value {
     "any" => Some("Any")
     "assigned" => Some("Assigned")
@@ -424,7 +404,7 @@ fn canonical_gencat(normalized_value : String) -> String? raise UnicodeError {
 }
 
 ///|
-fn canonical_script(normalized_value : String) -> String? raise UnicodeError {
+fn canonical_script(normalized_value : String) -> String? {
   let scripts = property_values("Script").unwrap()
   canonical_value(scripts, normalized_value)
 }
@@ -436,17 +416,13 @@ fn canonical_script(normalized_value : String) -> String? raise UnicodeError {
 ///
 /// The normalized property name must have been normalized according to
 /// UAX44 LM3, which can be done using `symbolic_name_normalize`.
-fn canonical_prop(normalized_name : String) -> String? raise UnicodeError {
+fn canonical_prop(normalized_name : String) -> String? {
   let names = @unicode_tables.property_names
-  match
-    @unicode_tables.binary_search_str(
-      names.length(),
-      i => names[i].0,
-      normalized_name,
-    ) {
-    Some(i) => Some(names[i].1)
-    None => None
-  }
+  @unicode_tables.binary_search_str(
+    names.length(),
+    i => names[i].0,
+    normalized_name,
+  ).map(i => names[i].1)
 }
 
 ///|
@@ -458,34 +434,22 @@ fn canonical_prop(normalized_name : String) -> String? raise UnicodeError {
 ///
 /// If no such property value exists, then `None` is returned.
 fn canonical_value(vals : PropertyValues, normalized_value : String) -> String? {
-  match
-    @unicode_tables.binary_search_str(
-      vals.length(),
-      i => vals[i].0,
-      normalized_value,
-    ) {
-    Some(i) => Some(vals[i].1)
-    None => None
-  }
+  @unicode_tables.binary_search_str(
+    vals.length(),
+    i => vals[i].0,
+    normalized_value,
+  ).map(i => vals[i].1)
 }
 
 ///|
 /// Return the table of property values for the given property name.
-///
-/// If the property values data is not available, then an error is returned.
-fn property_values(
-  canonical_property_name : String,
-) -> PropertyValues? raise UnicodeError {
+fn property_values(canonical_property_name : String) -> PropertyValues? {
   let values = @unicode_tables.property_values
-  match
-    @unicode_tables.binary_search_str(
-      values.length(),
-      i => values[i].0,
-      canonical_property_name,
-    ) {
-    Some(i) => Some(values[i].1)
-    None => None
-  }
+  @unicode_tables.binary_search_str(
+    values.length(),
+    i => values[i].0,
+    canonical_property_name,
+  ).map(i => values[i].1)
 }
 
 ///|
@@ -515,15 +479,12 @@ fn ages(canonical_age : String) -> Array[Range] raise UnicodeError {
   guard ages_in_order.length() == @unicode_tables.age_by_name.length() else {
     abort("ages are out of sync")
   }
-  let pos = ages_in_order.search(canonical_age)
-  match pos {
-    None => raise PropertyValueNotFound
-    Some(i) =>
-      ages_in_order[:i + 1]
-      .iter()
-      .map(age => property_set(@unicode_tables.age_by_name, age).unwrap())
-      .collect()
+  guard ages_in_order.search(canonical_age) is Some(i) else {
+    raise PropertyValueNotFound
   }
+  ages_in_order[:i + 1].map(age => {
+    property_set(@unicode_tables.age_by_name, age).unwrap()
+  })
 }
 
 ///|
@@ -534,26 +495,20 @@ fn ages(canonical_age : String) -> Array[Range] raise UnicodeError {
 /// If the given general category could not be found, or if the general
 /// category data is not available, then an error is returned.
 fn gencat(canonical_name : String) -> ClassUnicode raise UnicodeError {
-  fn imp(name : String) -> ClassUnicode raise UnicodeError {
-    match name {
-      "ASCII" => hir_class([(0, 0x7F)])
-      "Any" => hir_class([(0, 0x10FFFF)])
-      "Assigned" => {
-        let cls = gencat("Unassigned")
-        cls.negate()
-        cls
-      }
-      name =>
-        match property_set(@unicode_tables.general_category_by_name, name) {
-          Some(set) => hir_class(set)
-          None => raise PropertyValueNotFound
-        }
-    }
-  }
-
   match canonical_name {
     "Decimal_Number" => perl_digit()
-    name => imp(name)
+    "ASCII" => hir_class([(0, 0x7F)])
+    "Any" => hir_class([(0, 0x10FFFF)])
+    "Assigned" => {
+      let cls = gencat("Unassigned")
+      cls.negate()
+      cls
+    }
+    name =>
+      match property_set(@unicode_tables.general_category_by_name, name) {
+        Some(set) => hir_class(set)
+        None => raise PropertyValueNotFound
+      }
   }
 }
 
@@ -652,70 +607,32 @@ fn sb(canonical_name : String) -> ClassUnicode raise UnicodeError {
 }
 
 ///|
-/// Like symbolic_name_normalize_bytes, but operates on a string.
-fn symbolic_name_normalize(x : String) -> String {
-  let tmp = utf8_encode(x)
-  let len = symbolic_name_normalize_bytes(tmp)
-  // This should always succeed because `symbolic_name_normalize_bytes`
-  // guarantees that `&tmp[..len]` is always valid UTF-8 (ASCII).
-  let buf = StringBuilder()
-  for i in 0..<len {
-    buf.write_char(tmp[i].to_int().unsafe_to_char())
-  }
-  buf.to_string()
-}
-
-///|
-/// Normalize the given symbolic name in place according to UAX44-LM3,
-/// returning the length of the normalized prefix.
+/// Normalize the given symbolic name according to UAX44-LM3.
 ///
 /// A "symbolic name" typically corresponds to property names and property
 /// value aliases. Note, though, that it should not be applied to property
 /// string values.
 ///
-/// The slice returned is guaranteed to be valid UTF-8 for all possible values
-/// of `slice`.
-///
 /// See: https://unicode.org/reports/tr44/#UAX44-LM3
-fn symbolic_name_normalize_bytes(slice : Array[Byte]) -> Int32 {
-  // I couldn't find a place in the standard that specified that property
-  // names/aliases had a particular structure (unlike character names), but
-  // we assume that it's ASCII only and drop anything that isn't ASCII.
-  let mut start = 0
-  let mut starts_with_is = false
-  if slice.length() >= 2 {
-    // Ignore any "is" prefix.
-    starts_with_is = (slice[0] == b'i' || slice[0] == b'I') &&
-      (slice[1] == b's' || slice[1] == b'S')
-    if starts_with_is {
-      start = 2
+fn symbolic_name_normalize(x : String) -> String {
+  let (starts_with_is, rest) = match x.to_string_view() {
+    ['i' | 'I', 's' | 'S', .. rest] => (true, rest)
+    rest => (false, rest)
+  }
+  let buf = StringBuilder()
+  for c in rest {
+    if c.is_ascii() && !(c is (' ' | '_' | '-')) {
+      buf.write_char(c.to_ascii_lowercase())
     }
   }
-  let mut next_write = 0
-  for i in start..<slice.length() {
-    // VALIDITY ARGUMENT: To guarantee that the resulting slice is valid
-    // UTF-8, we ensure that the slice contains only ASCII bytes. In
-    // particular, we drop every non-ASCII byte from the normalized string.
-    let b = slice[i]
-    if b == b' ' || b == b'_' || b == b'-' {
-      continue
-    } else if b'A' <= b && b <= b'Z' {
-      slice[next_write] = b + (b'a' - b'A')
-      next_write += 1
-    } else if b <= 0x7F {
-      slice[next_write] = b
-      next_write += 1
-    }
-  }
+  let s = buf.to_string()
   // Special case: ISO_Comment has a 'isc' abbreviation. Since we generally
   // ignore 'is' prefixes, the 'isc' abbreviation gets caught in the cross
   // fire and ends up creating an alias for 'c' to 'ISO_Comment', but it
   // is actually an alias for the 'Other' general category.
-  if starts_with_is && next_write == 1 && slice[0] == b'c' {
-    slice[0] = b'i'
-    slice[1] = b's'
-    slice[2] = b'c'
-    next_write = 3
+  if starts_with_is && s == "c" {
+    "isc"
+  } else {
+    s
   }
-  next_write
 }

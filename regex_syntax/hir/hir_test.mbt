@@ -16,7 +16,7 @@ fn bc(ranges : Array[(Byte, Byte)]) -> @hir.ClassBytes {
 
 ///|
 fn uranges(cls : @hir.ClassUnicode) -> Array[(Int32, Int32)] {
-  cls.ranges().iter().map(r => (r.start(), r.end())).collect()
+  cls.ranges().map(r => (r.start(), r.end()))
 }
 
 ///|
