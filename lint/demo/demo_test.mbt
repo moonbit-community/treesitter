@@ -53,3 +53,26 @@ test "a file of another language" {
     fail(result.stringify())
   }
 }
+
+///|
+test "the file name chooses the language" {
+  let result = @json.parse(
+    @demo.search("a.mbt", "let x = f(1, l=2)", "f($X, l=$L)"),
+  )
+  guard result
+    is { "errors": [], "findings": [{ "from": Number(8, ..), .. }], .. } else {
+    fail(result.stringify())
+  }
+  // Rules for another language are not run.
+  let rules =
+    #|rules:
+    #|  - id: other
+    #|    message: m
+    #|    severity: INFO
+    #|    languages: [ocaml]
+    #|    pattern: "1"
+  let result = @json.parse(@demo.lint("a.mbt", "let x = 1", rules))
+  guard result is { "errors": [{ "rule": "other", .. }], "findings": [], .. } else {
+    fail(result.stringify())
+  }
+}

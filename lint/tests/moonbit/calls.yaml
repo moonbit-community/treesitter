@@ -1,0 +1,42 @@
+rules:
+  - id: abort-in-function
+    message: "`$F` can end the program; raise an error instead"
+    severity: WARNING
+    languages: [moonbit]
+    patterns:
+      - pattern: abort(...)
+      - pattern-inside: fn $F(...) { ... }
+      - pattern-not-inside: test { ... }
+      - pattern-not-inside: fn main { ... }
+  - id: unlimited-run
+    message: Pass `max_steps` to `check_file`
+    severity: INFO
+    languages: [moonbit]
+    patterns:
+      - pattern: "@$LINT.check_file(...)"
+      - pattern-not: "@$LINT.check_file(max_steps=$N, ...)"
+      - metavariable-regex:
+          metavariable: $LINT
+          regex: ^lint$
+  - id: update-with-itself
+    message: This assignment does nothing
+    severity: ERROR
+    languages: [moonbit]
+    pattern: $X = $X
+  - id: file-not-closed
+    message: "`$FILE` stays open when `$READ` raises; use `defer`"
+    severity: WARNING
+    languages: [moonbit]
+    patterns:
+      - pattern: |
+          let $FILE = @fs.open(...)
+          ...
+          $FILE.close()
+      - pattern-not: |
+          let $FILE = @fs.open(...)
+          defer $_
+          ...
+      - pattern: |
+          let $FILE = $_
+          let $_ = $FILE.$READ(...)
+          ...

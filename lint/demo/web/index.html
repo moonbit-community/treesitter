@@ -4,17 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>treesitter-lint playground</title>
-<meta name="description" content="Search OCaml code by its syntax with Semgrep patterns and rules, in the browser.">
+<meta name="description" content="Search OCaml and MoonBit code by its syntax with Semgrep patterns and rules, in the browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123c4a'/%3E%3Cpath d='M3 8h10' stroke='%23ffc83d' stroke-width='5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
   <div>
-    <h1>Search OCaml by its syntax</h1>
+    <h1>Search <span class="language">OCaml</span> by its syntax</h1>
     <p>Write code with holes in it, and see what matches. <code>treesitter-lint</code> runs Semgrep patterns and rules on a Tree-sitter port written in MoonBit. Your code stays in this page.</p>
   </div>
-  <a href="https://github.com/moonbit-community/treesitter">Source on GitHub</a>
+  <div class="side">
+    <fieldset id="languages">
+      <legend>Language</legend>
+      <label><input type="radio" name="language" value="ocaml" checked><span>OCaml</span></label>
+      <label><input type="radio" name="language" value="moonbit"><span>MoonBit</span></label>
+    </fieldset>
+    <a href="https://github.com/moonbit-community/treesitter">Source on GitHub</a>
+  </div>
 </header>
 
 <main>
@@ -42,14 +49,14 @@
 
   <section class="source" aria-label="Code">
     <div class="bar">
-      <h2>OCaml code</h2>
+      <h2><span class="language">OCaml</span> code</h2>
       <button id="fix" hidden></button>
     </div>
     <div class="editor">
       <pre id="gutter" class="code" aria-hidden="true"></pre>
       <div class="layers">
         <pre id="marks" class="code" aria-hidden="true"></pre>
-        <textarea id="code" class="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="OCaml code"></textarea>
+        <textarea id="code" class="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code to search"></textarea>
       </div>
     </div>
   </section>

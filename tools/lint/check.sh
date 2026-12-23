@@ -51,7 +51,7 @@ contains() {
   fi
 }
 
-run test "$rules"
+run test "$rules" "$PWD/lint/tests/moonbit"
 
 cd "$work"
 mkdir -p src/_build broken
@@ -69,6 +69,21 @@ contains out '"check_id": "append-singleton"'
 expect 0 scan -l ocaml -e 'nothing' src
 expect 1 scan -l ocaml -e '[$X]' src
 contains out 'src/a.ml:1:9'
+
+# Each rule runs on the files of its language.
+mkdir mixed
+cp src/a.ml mixed
+printf 'fn main {\n  println([1])\n}\n' > mixed/a.mbt
+printf 'package "a/b"\n\npub fn f(Int) -> Unit\n' > mixed/pkg.mbti
+printf 'fn main {\n  println(2)\n}\n' > mixed/a.mbtx
+expect 1 scan -c rules.yaml mixed
+contains err '3 findings from 3 rules in 4 files'
+expect 1 scan -l moonbit -e 'println($X)' mixed
+contains out 'mixed/a.mbt:2:3'
+contains out 'mixed/a.mbtx:2:3'
+expect 1 scan -l mbt -e 'fn $F(...) -> Unit' mixed
+contains out 'mixed/pkg.mbti:3:1'
+expect 2 scan -l moonbit -e 'println(' mixed
 
 # Incomplete results.
 expect 0 scan -c rules.yaml broken

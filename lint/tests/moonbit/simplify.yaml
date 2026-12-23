@@ -1,0 +1,27 @@
+rules:
+  - id: length-compared-with-zero
+    message: Use `is_empty`
+    severity: INFO
+    languages: [moonbit]
+    pattern-either:
+      - pattern: $X.length() == 0
+      - pattern: 0 == $X.length()
+    fix: $X.is_empty()
+  - id: compare-with-bool
+    message: Comparing with a boolean constant is redundant
+    severity: WARNING
+    languages: [moonbit]
+    pattern-either:
+      - pattern: $E == true
+      - pattern: $E == false
+  - id: condition-as-value
+    message: "`$C` is a boolean already"
+    severity: INFO
+    languages: [moonbit]
+    pattern: if $C { true } else { false }
+    fix: $C
+  - id: ignored-error
+    message: This handler hides every error
+    severity: ERROR
+    languages: [moonbit]
+    pattern: "$E catch { _ => () }"

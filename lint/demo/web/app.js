@@ -1,11 +1,18 @@
-import { code as sampleCode, patterns, rules as ruleExamples } from './examples.js';
+import { languages } from './examples.js';
 
 const $ = id => document.getElementById(id);
 const fields = { pattern: $('pattern'), rules: $('rules') };
 const code = $('code');
-const examples = { pattern: patterns, rules: ruleExamples };
-const chosen = { pattern: 0, rules: 0 };
 
+// What is in the editors, for each language.
+const drafts = Object.fromEntries(Object.entries(languages).map(([name, { code, examples }]) => [name, {
+  code,
+  pattern: examples.pattern[0].text,
+  rules: examples.rules[0].text,
+  chosen: { pattern: 0, rules: 0 },
+}]));
+
+let language = Object.hasOwn(languages, location.hash.slice(1)) ? location.hash.slice(1) : 'ocaml';
 let kind = 'pattern';
 let latest = 0;
 let shown = null;
@@ -61,7 +68,7 @@ function finish(result, time) {
 
 function run() {
   outdate();
-  const request = { id: latest, kind, code: code.value, query: fields[kind].value };
+  const request = { id: latest, kind, file: languages[language].file, code: code.value, query: fields[kind].value };
   if (running) waiting = request;
   else send(request);
 }
@@ -195,12 +202,12 @@ function render(result, time) {
 // Controls
 
 function fillExamples() {
-  $('example').replaceChildren(...examples[kind].map((e, i) => {
+  $('example').replaceChildren(...languages[language].examples[kind].map((e, i) => {
     const option = element('option', '', e.name);
     option.value = i;
     return option;
   }));
-  $('example').value = chosen[kind];
+  $('example').value = drafts[language].chosen[kind];
 }
 
 function show(next, focus) {
@@ -216,18 +223,50 @@ function show(next, focus) {
   run();
 }
 
+// Fill the page with what it had for the language.
+function openLanguage(name) {
+  language = name;
+  const draft = drafts[language];
+  code.value = draft.code;
+  code.scrollTop = code.scrollLeft = 0;
+  fields.pattern.value = draft.pattern;
+  fields.rules.value = draft.rules;
+  document.querySelectorAll('.language').forEach(node => { node.textContent = languages[language].name; });
+  document.querySelector(`#languages [value=${language}]`).checked = true;
+}
+
+function changeLanguage(name) {
+  if (name === language) return;
+  Object.assign(drafts[language], { code: code.value, pattern: fields.pattern.value, rules: fields.rules.value });
+  openLanguage(name);
+  // The marks and results are those of the other language until the new ones are there.
+  $('findings').replaceChildren();
+  $('errors').replaceChildren();
+  $('fix').hidden = true;
+  show(kind);
+  drawCode();
+}
+
 for (const name of ['pattern', 'rules']) {
   $(`tab-${name}`).addEventListener('click', () => show(name));
   $(`tab-${name}`).addEventListener('keydown', event => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') show(name === 'rules' ? 'pattern' : 'rules', true);
   });
-  fields[name].value = examples[name][0].text;
   fields[name].addEventListener('input', runSoon);
 }
 $('example').addEventListener('change', event => {
-  chosen[kind] = Number(event.target.value);
-  fields[kind].value = examples[kind][chosen[kind]].text;
+  const index = Number(event.target.value);
+  drafts[language].chosen[kind] = index;
+  fields[kind].value = languages[language].examples[kind][index].text;
   run();
+});
+$('languages').addEventListener('change', event => {
+  changeLanguage(event.target.value);
+  history.replaceState(null, '', `#${language}`);
+});
+addEventListener('hashchange', () => {
+  const name = location.hash.slice(1);
+  if (Object.hasOwn(languages, name)) changeLanguage(name);
 });
 $('fix').addEventListener('click', () => {
   if (shown?.fixed === undefined) return;
@@ -237,6 +276,6 @@ $('fix').addEventListener('click', () => {
 code.addEventListener('input', runSoon);
 code.addEventListener('scroll', syncScroll);
 
-code.value = sampleCode;
+openLanguage(language);
 startWorker();
 show('pattern');

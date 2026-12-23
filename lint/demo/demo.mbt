@@ -55,6 +55,18 @@ fn error(
 }
 
 ///|
+/// The languages of the page.
+let languages : Array[@lint.Language] = [@ocaml.ocaml, @moonbit.moonbit]
+
+///|
+/// The language of a file, by its extension.
+fn language_of(path : String) -> @lint.Language? {
+  languages
+  .iter()
+  .find_first(language => language.grammar_for_path(path) is Some(_))
+}
+
+///|
 fn check(
   path : String,
   code : String,
@@ -62,8 +74,8 @@ fn check(
   errors : Array[Json],
 ) -> String {
   let bytes = @utf8.encode(code)
-  let language = @ocaml.ocaml
-  guard language.grammar_for_path(path) is Some(grammar) &&
+  guard language_of(path) is Some(language) &&
+    language.grammar_for_path(path) is Some(grammar) &&
     @lint.SyntaxTree::parse(language, grammar, bytes) is Some(tree) else {
     errors.push(error("the code cannot be parsed"))
     let nothing : Array[Json] = []
@@ -141,7 +153,10 @@ fn check(
 /// file, which is in no project.
 #export_name("lint")
 pub fn lint(path : String, code : String, rules : String) -> String {
-  let file = @rules.load(rules, [@ocaml.ocaml])
+  guard language_of(path) is Some(language) else {
+    return check(path, code, [], [])
+  }
+  let file = @rules.load(rules, [language])
   let errors = file.errors.map(e => {
     error(
       e.message,
@@ -160,14 +175,17 @@ pub fn lint(path : String, code : String, rules : String) -> String {
 /// Look for one pattern in code.
 #export_name("search")
 pub fn search(path : String, code : String, pattern : String) -> String {
-  let compiled = @lint.Pattern::compile(@ocaml.ocaml, pattern) catch {
+  guard language_of(path) is Some(language) else {
+    return check(path, code, [], [])
+  }
+  let compiled = @lint.Pattern::compile(language, pattern) catch {
     PatternError(message~, ..) => return check(path, code, [], [error(message)])
   }
   let rule : @lint.Rule = {
     id: "pattern",
     message: "",
     severity: Info,
-    language: @ocaml.ocaml,
+    language,
     formula: Pattern(compiled),
     fix: None,
     metadata: Json::null(),
