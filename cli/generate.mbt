@@ -383,6 +383,8 @@ async fn load_js_grammar_file(
   }
   defer child.close()
   defer child.stdout.close()
+  // Also when this is cancelled: the child waits for the end of its input.
+  defer child.stdin.close()
   let write_error = (item : String, e : Error) => {
     let error = @support.io_error_message(e)
     js_error(

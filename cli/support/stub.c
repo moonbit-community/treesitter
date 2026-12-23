@@ -144,28 +144,38 @@ int32_t ts_cli_spawn_dot(int32_t out_fd, int32_t *stdin_fd) {
   }
   fcntl(fds[0], F_SETFD, FD_CLOEXEC);
   fcntl(fds[1], F_SETFD, FD_CLOEXEC);
-  posix_spawn_file_actions_t actions;
-  posix_spawnattr_t attr;
-  posix_spawn_file_actions_init(&actions);
-  posix_spawnattr_init(&attr);
+  char *argv[] = {"dot", "-Tsvg", NULL};
+  pid_t pid = 0;
   sigset_t mask, defaults;
   sigemptyset(&mask);
   sigemptyset(&defaults);
   sigaddset(&defaults, SIGPIPE);
-  posix_spawnattr_setsigmask(&attr, &mask);
-  posix_spawnattr_setsigdefault(&attr, &defaults);
-  posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
-  char *argv[] = {"dot", "-Tsvg", NULL};
-  pid_t pid = 0;
-  int err = posix_spawn_file_actions_adddup2(&actions, fds[0], 0);
+  posix_spawn_file_actions_t actions;
+  posix_spawnattr_t attr;
+  int err = posix_spawn_file_actions_init(&actions);
   if (err == 0) {
-    err = posix_spawn_file_actions_adddup2(&actions, out_fd, 1);
+    err = posix_spawnattr_init(&attr);
+    if (err == 0) {
+      err = posix_spawnattr_setsigmask(&attr, &mask);
+      if (err == 0) {
+        err = posix_spawnattr_setsigdefault(&attr, &defaults);
+      }
+      if (err == 0) {
+        err = posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
+      }
+      if (err == 0) {
+        err = posix_spawn_file_actions_adddup2(&actions, fds[0], 0);
+      }
+      if (err == 0) {
+        err = posix_spawn_file_actions_adddup2(&actions, out_fd, 1);
+      }
+      if (err == 0) {
+        err = posix_spawnp(&pid, argv[0], &actions, &attr, argv, environ);
+      }
+      posix_spawnattr_destroy(&attr);
+    }
+    posix_spawn_file_actions_destroy(&actions);
   }
-  if (err == 0) {
-    err = posix_spawnp(&pid, argv[0], &actions, &attr, argv, environ);
-  }
-  posix_spawnattr_destroy(&attr);
-  posix_spawn_file_actions_destroy(&actions);
   close(fds[0]);
   if (err != 0) {
     close(fds[1]);

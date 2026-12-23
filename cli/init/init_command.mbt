@@ -29,7 +29,10 @@
 ///|
 /// Read one line of standard input, without its line terminator.
 async fn read_answer() -> String {
-  guard @stdio.stdin.text.read_until("\n") is Some(line) else {
+  let line = @stdio.stdin.text.read_until("\n") catch {
+    e => raise anyhow("IO error: \{@support.io_error_message(e)}")
+  }
+  guard line is Some(line) else {
     raise anyhow("IO error: unexpected end of input")
   }
   if line.strip_suffix("\r") is Some(trimmed) {

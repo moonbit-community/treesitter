@@ -26,12 +26,7 @@ pub fn error_message(e : Error) -> String {
   match e {
     CliError(chain) => chain.get(0).unwrap_or("")
     @init.InitError(chain) => chain.get(0).unwrap_or("")
-    _ =>
-      if @support.raw_os_error(e) is Some(_) {
-        @support.io_error_message(e)
-      } else {
-        e.to_string()
-      }
+    _ => @support.io_error_message(e)
   }
 }
 

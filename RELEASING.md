@@ -10,7 +10,11 @@ the remaining porting work.
    writes into the workspaces of `.mbtx` grammars and scanner drivers
    together. The CLI reports the upstream version it ports
    (`cli/commands/commands.mbt`), which changes only with the upstream
-   baseline. Update installation examples and compatibility notes.
+   baseline. Once the version is on Mooncakes, and before publishing grammar
+   modules, set `CORE_VERSION` in `tools/grammars/update.py` and `core` in
+   `grammars/grammars.json` to it and run the script again: their tests use
+   `cli_test`, and versions up to 0.1.2 have another async library.
+   Update installation examples and compatibility notes.
 2. Run `sh tools/check.sh`, `moon info`, `moon info --target native`, and the
    differential oracle (`CARGO="cargo +1.97.1" sh tools/oracle/oracle_setup.sh`,
    `sh tools/oracle/oracle.sh`, `sh tools/oracle/diff_cli.sh`). Review generated
