@@ -6,4 +6,5 @@ target/
 __pycache__/
 grammars/
 lint/
+sgrep/
 moon.work
