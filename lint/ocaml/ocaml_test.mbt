@@ -641,6 +641,8 @@ test "code with a type" {
   check("let x = f $X", "let x = (f 1 : int)", ["let x = (f 1 : int)"])
   // One match, not one for each reading.
   check("f $X", "let _ = (f x : int)", ["f x"])
+  check("\"...\"", "let s = (\"a\" : string)", ["\"a\""])
+  check("\"$S\"", "let s = (\"a\" : string)", ["\"a\""])
   check("ignore $X", "let _ = ignore (f x : int)", ["ignore (f x : int)"])
   // A pattern with a type needs one in the code.
   check("(f $X : int)", "let _ = (f 1 : int), (f 2 : t), f 3", ["(f 1 : int)"])

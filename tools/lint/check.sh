@@ -122,6 +122,8 @@ found repo/src/a.ml
 # The ignore files around a directory count, but not for a file given by name.
 expect 1 scan -c rules.yaml repo/src
 found repo/src/a.ml repo/src/ppx/a.ml
+expect 0 scan -c rules.yaml repo/vendor repo/src/gen
+contains err 'left out 2 paths'
 expect 1 scan -c rules.yaml repo/src/b_test.ml repo/vendor/a.ml
 found repo/src/b_test.ml repo/vendor/a.ml
 expect 0 scan -c rules.yaml --exclude '*_test.ml' repo/src/b_test.ml
@@ -130,7 +132,13 @@ contains err 'is empty'
 printf ':unknown\n' > repo/lib/.semgrepignore
 expect 2 scan -c rules.yaml repo
 contains err 'unknown directive'
-rm repo/lib/.semgrepignore
+# An included file counts where it is included.
+printf '*.ml\n:include keep.txt\n' > repo/lib/.semgrepignore
+printf '!a.ml\n' > repo/lib/keep.txt
+printf 'let a = [1] @ b\n' > repo/lib/b.ml
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
+rm repo/lib/.semgrepignore repo/lib/b.ml
 
 # `paths` of rules are relative to the repository, wherever the scan starts.
 cat > paths.yaml <<'EOF'
@@ -148,6 +156,10 @@ expect 1 scan -c paths.yaml repo
 found repo/src/a.ml
 (cd repo/src && expect 1 scan -c ../../paths.yaml . && found a.ml)
 expect 0 scan -c paths.yaml repo/src/ppx/a.ml
+# A file that is not for any rule is not even read.
+printf 'let = =\n' > repo/lib/broken.ml
+expect 1 scan -c paths.yaml --strict repo
+rm repo/lib/broken.ml
 
 # Results in a file.
 expect 1 scan -c rules.yaml --json --output report.json src

@@ -44,6 +44,11 @@ test "special characters of globs" {
   assert_true(glob("[a-c]x.ml", "bx.ml"))
   assert_false(glob("[!a-c]x.ml", "bx.ml"))
   assert_true(glob("[!a-c]x.ml", "dx.ml"))
+  // Never a slash, not even in the middle of a range.
+  assert_false(glob("/a[.-0]b.ml", "a/b.ml"))
+  assert_false(glob("/a[/]b.ml", "a/b.ml"))
+  assert_false(glob("/a[!x]b.ml", "a/b.ml"))
+  assert_true(glob("/a[.-0]b.ml", "a.b.ml"))
   assert_true(glob("[]-]", "-"))
   assert_true(glob("[]-]", "]"))
   assert_true(glob("a.b+(c)", "a.b+(c)"))

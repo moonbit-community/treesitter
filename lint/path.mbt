@@ -69,17 +69,17 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
   let regex = StringBuilder()
   let mut i = 1
   if i < glob.length() && glob[i] is ('!' | '^') {
-    regex.write_string("[^/")
+    regex.write_string("[[^/]&&[^")
     i += 1
   } else {
-    regex.write_string("[")
+    regex.write_string("[[^/]&&[")
   }
   let first = i
   while i < glob.length() {
     match glob.clamped_view(start=i) {
       // `]` is an ordinary character at the start.
       [']', ..] if i > first => {
-        regex.write_string("]")
+        regex.write_string("]]")
         return Some((regex.to_string(), i + 1))
       }
       ['-', ..] => {

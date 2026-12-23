@@ -284,11 +284,11 @@ async fn scan_files(matches : @clap.ArgMatches) -> Int32 {
     dry_run: matches.get_flag("dryrun"),
   }
   for path, relative in files {
-    state.file(
-      path,
-      rules.filter(rule => rule.paths.accepts(relative)),
-      options,
-    )
+    let rules = rules.filter(rule => rule.paths.accepts(relative))
+    if rules.is_empty() {
+      continue
+    }
+    state.file(path, rules, options)
     flush()
   }
   if state.json {

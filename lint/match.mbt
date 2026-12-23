@@ -665,6 +665,10 @@ fn Pattern::matches(
             // A whole file, maybe an empty one.
             continue
           }
+          if matcher.constrained(pattern, node) is Some(_) {
+            // The code in `(e : t)` has its own turn.
+            continue
+          }
           ignore(
             matcher.node(pattern, index, () => record(node.start, node.end)),
           )

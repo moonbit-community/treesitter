@@ -65,8 +65,8 @@ In the directories to scan, these leave out files and directories:
 
 The root of the project is the closest directory with a `.git`, or without one
 the directory to scan. The ignore files from there down to the directory to
-scan count too. A file given by name is checked even when an ignore file lists
-it, but not when `--exclude` does.
+scan count too, and a directory to scan can be ignored itself. A file given by
+name is checked even when an ignore file lists it, but not when `--exclude` does.
 
 The patterns of `--exclude` and of the `paths` of rules are relative to the
 root of the project. `*.ml` and `foo/bar` match in any directory, `/foo/bar`

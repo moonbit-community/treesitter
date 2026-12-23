@@ -111,8 +111,13 @@ async fn FileFilter::add_ignore_files(
       rules = rules.add(relative, text)
       continue
     }
+    // The order counts: the last pattern that matches decides.
+    let patterns = []
     for line in text.split("\n") {
-      guard line is [':', ..] else { continue }
+      if !(line is [':', ..]) {
+        patterns.push(line.to_owned())
+        continue
+      }
       guard line.strip_prefix(":include ") is Some(included) else {
         failed(path, "unknown directive `\{line.trim()}`")
         continue
@@ -123,14 +128,20 @@ async fn FileFilter::add_ignore_files(
         continue
       }
       let other = join_path(directory, included)
-      rules = rules.add(relative, read_text(other)) catch {
+      let text = read_text(other) catch {
         e => {
           failed(other, error_message(e))
-          rules
+          continue
+        }
+      }
+      for line in text.split("\n") {
+        if line is [':', ..] {
+          failed(other, "an included file cannot have directives")
+        } else {
+          patterns.push(line.to_owned())
         }
       }
     }
-    let patterns = text.split("\n").filter(line => !(line is [':', ..]))
     rules = rules.add(relative, patterns.join("\n"))
   }
   rules
@@ -153,11 +164,12 @@ priv struct FoundDirectory {
 
 ///|
 /// The directory to start from, with the ignore files of those around it.
+/// `None` when they list it or a directory it is in.
 async fn FileFilter::start(
   self : FileFilter,
   path : String,
   failed : (String, String) -> Unit,
-) -> FoundDirectory {
+) -> FoundDirectory? {
   let (root, relative) = self.locate(path)
   let mut rules = @lint.IgnoreRules::new()
   let mut around = ""
@@ -170,9 +182,13 @@ async fn FileFilter::start(
         failed,
       )
       around = join_path(around, name.to_owned())
+      if rules.ignores(around, is_directory=true) {
+        self.ignored += 1
+        return None
+      }
     }
   }
-  { path, relative, rules, }
+  Some({ path, relative, rules, })
 }
 
 ///|
@@ -212,12 +228,12 @@ async fn find_files(
     }
     return
   }
-  let directories = [
-    match filter {
-      Some(filter) => filter.start(path, failed)
-      None => { path, relative: "", rules: @lint.IgnoreRules::new(), }
-    },
-  ]
+  let start = match filter {
+    Some(filter) => filter.start(path, failed)
+    None => Some({ path, relative: "", rules: @lint.IgnoreRules::new(), })
+  }
+  guard start is Some(start) else { return }
+  let directories = [start]
   while directories.pop() is Some(directory) {
     let names = @fs.readdir(directory.path, sort=true) catch {
       e => {
