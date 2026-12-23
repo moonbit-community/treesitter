@@ -1,8 +1,13 @@
 #!/bin/sh
 # Build the linter's web page into a directory: demo.sh [OUTPUT]
 set -eu
+from=$PWD
 cd "$(dirname "$0")/../.."
-output=${1:-_build/lint-demo}
+case ${1:-} in
+  '') output=$PWD/_build/lint-demo ;;
+  /*) output=$1 ;;
+  *) output=$from/$1 ;;
+esac
 moon build --target js --release lint/demo
 mkdir -p "$output"
 cp lint/demo/web/* "$output/"

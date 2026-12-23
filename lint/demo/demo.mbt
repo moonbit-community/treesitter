@@ -66,7 +66,14 @@ fn check(
   guard language.grammar_for_path(path) is Some(grammar) &&
     @lint.SyntaxTree::parse(language, grammar, bytes) is Some(tree) else {
     errors.push(error("the code cannot be parsed"))
-    return Json::object({ "errors": json(errors) }).stringify()
+    let nothing : Array[Json] = []
+    return Json::object({
+      "errors": json(errors),
+      "findings": json(nothing),
+      "total": json(0),
+      "syntaxErrors": json(nothing),
+      "fixes": json(0),
+    }).stringify()
   }
   let report = @lint.check_file(tree, rules, max_steps~)
   for rule in report.abandoned {

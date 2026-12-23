@@ -37,3 +37,19 @@ test "rules, fixes and errors" {
   assert_eq(fixed, "let x = g 1")
   assert_eq(line, 12)
 }
+
+///|
+test "a file of another language" {
+  let result = @json.parse(@demo.search("a.txt", "let x = 1", "1"))
+  guard result
+    is {
+      "errors": [{ "message": _, .. }],
+      "findings": [],
+      "total": Number(0, ..),
+      "syntaxErrors": [],
+      "fixes": Number(0, ..),
+      ..
+    } else {
+    fail(result.stringify())
+  }
+}
