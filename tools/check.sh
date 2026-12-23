@@ -28,6 +28,7 @@ case ${1:-all} in
     moon test --target wasm --deny-warn
     # The web page of the linter has no other target.
     moon test --target js --deny-warn lint/demo
+    moon test --target js --deny-warn lint/demo/highlight
     sh tools/lint/check.sh wasm
     echo "check passed (wasm)"
     exit
