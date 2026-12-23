@@ -24,7 +24,8 @@ about 2.6 times as long as natively.
 ```sh
 treesitter-lint scan --config rules/ src/          # rule files, or directories of them
 treesitter-lint scan -l ocaml -e 'List.length $X = 0' src/
-treesitter-lint scan --config rules/ --json src/
+treesitter-lint scan --config rules/ --json --output report.json src/
+treesitter-lint scan --config rules/ --exclude '*_test.ml' --exclude /bench .
 treesitter-lint scan --config rules/ --autofix src/
 treesitter-lint test rules/                        # rules against annotated files
 ```
@@ -38,7 +39,8 @@ treesitter-lint test rules/                        # rules against annotated fil
 A file with syntax errors is checked except around the errors, with a warning;
 `--strict` turns this into status 2. In directories, only files of known
 languages are checked, and hidden directories, `_build`, `_opam` and
-`node_modules` are left out. Files over `--max-target-bytes` (1,000,000) are
+`node_modules` are left out, as is what ignore files list (see
+[below](#which-files-are-checked)). Files over `--max-target-bytes` (1,000,000) are
 skipped and listed.
 
 `--autofix` applies fixes that do not overlap; run it again for nested ones.
@@ -49,6 +51,28 @@ The JSON has the layout of Semgrep's: `results` (with `check_id`, `path`,
 ids of rules for other languages. Code longer than 2,000 bytes is cut in
 `extra.lines` and `abstract_content`; the offsets are always complete. Lines
 and columns count from 1, columns in Unicode code points; `offset` is in bytes.
+
+### Which files are checked
+
+In the directories to scan, these leave out files and directories:
+
+- `.gitignore` files, unless `--no-git-ignore` is given, and `.semgrepignore`
+  files. Both have the syntax of `.gitignore`, with `!` to take something back.
+  They apply to the directory they are in, a `.semgrepignore` after the
+  `.gitignore` next to it. `:include FILE` in a `.semgrepignore` adds the
+  patterns of another file.
+- `--exclude PATTERN`, any number of times, whatever the ignore files say.
+
+The root of the project is the closest directory with a `.git`, or without one
+the directory to scan (for a file, the directory it is in). Each path given has
+one root: a repository inside it, such as a submodule, does not start another.
+The ignore files from there down to the directory to
+scan count too, and a directory to scan can be ignored itself. A file given by
+name is checked even when an ignore file lists it, but not when `--exclude` does.
+
+The patterns of `--exclude` and of the `paths` of rules are relative to the
+root of the project. `*.ml` and `foo/bar` match in any directory, `/foo/bar`
+only at the root, and a directory stands for everything in it.
 
 ## Rules
 
@@ -63,8 +87,18 @@ rules:
 ```
 
 `id`, `message`, `severity`, `languages` and one of `pattern`, `patterns` and
-`pattern-either` are required; `fix`, `metadata` and `mode: search` are
+`pattern-either` are required; `fix`, `metadata`, `paths` and `mode: search` are
 optional.
+
+`paths` limits a rule to some files, with [patterns](#which-files-are-checked)
+under `include`, `exclude` or both; `exclude` wins. `treesitter-lint test` runs
+rules whatever their `paths`.
+
+```yaml
+    paths:
+      include: [/src]
+      exclude: ["/src/ppx/**", "*_gen.ml"]
+```
 
 | Operator | Meaning |
 | --- | --- |
@@ -81,8 +115,7 @@ patterns and regular expressions: a rule is never run without one of its
 conditions. The other rules of the file still run. Rules for other languages
 only are not looked into. In particular `pattern-regex`,
 `pattern-not-regex`, `focus-metavariable`, `metavariable-pattern`,
-`metavariable-comparison`, `metavariable-type`, `options`, `paths`,
-`fix-regex` and `mode: taint` are not supported.
+`metavariable-comparison`, `metavariable-type`, `options`, `fix-regex` and `mode: taint` are not supported.
 
 A ` nosemgrep` (or ` nosem`) comment on the line where the code starts, or alone
 on the line before, suppresses findings. `nosemgrep: id-1, id-2` does so for
@@ -126,6 +159,9 @@ labelled argument. `a |> f` and `f @@ a` are not `f a`. `C $X` does not match
 - `let x = e` matches `let rec`, and with a type annotation or attributes.
   Attributes of other definitions do not matter either, unless the pattern has
   some.
+- `(e : t)` and `(e :> t)` match what `e` does, so `ignore ($F ...)` matches
+  `ignore (f x : int)`. A metavariable stands for all of `(e : t)`, and a
+  pattern that has a type matches only code with one.
 - Numbers are compared by value (`0x10` is `16`), but not across types (`16L`).
 - `a; b` matches anywhere in a longer sequence.
 - `let $X = $E in`, `if $C`, `try $E` and `| $P -> $E` are accepted although
@@ -160,6 +196,12 @@ pattern can have 1,000 syntax nodes, and four metavariables before a `.`.
   error.
 - A metavariable right after `\#open` or `for%module` is taken for a module, as
   after `open` and `module`.
+- Without a `.semgrepignore`, tests and vendored code are not left out: there is
+  no default list. Files that Git tracks although a `.gitignore` lists them are
+  left out.
+- `borrow_`, `exclave_`, `global_`, `kind_`, `local_` and `stack_` are keywords of
+  OxCaml. A file with syntax errors is read again with these words as names, and
+  the reading with fewer errors is used.
 - Columns are in code points, and a rule over its budget gives status 2.
 
 ## Testing rules

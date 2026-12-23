@@ -2,11 +2,38 @@
 # Type-check every backend, run the test suites and exercise the CLI on the
 # examples. The differential checks against upstream are separate
 # (tools/oracle/oracle_setup.sh, tools/oracle/oracle.sh, tools/oracle/diff_cli.sh).
+#
+# Usage: sh tools/check.sh [wasm|native]
+#   wasm    what needs no C compiler: formatting, types on every backend, and
+#           the tests and the linter on WebAssembly. It takes seconds, so it is
+#           the one to run while working on the library or the linter.
+#   native  the rest: the other backends, with the tests that only run natively
+#           (the CLI, the loader, the ported upstream suites), and the CLI.
+# Without an argument, both.
 set -eu
 cd "$(dirname "$0")/.."
-moon fmt --check
-moon fmt --check examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx
-moon check --target all --deny-warn --warn-list +unnecessary_annotation
+case ${1:-all} in
+  all)
+    sh tools/check.sh wasm
+    exec sh tools/check.sh native
+    ;;
+  wasm)
+    moon fmt --check
+    moon fmt --check examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx
+    moon check --target all --deny-warn --warn-list +unnecessary_annotation
+    moon test --target wasm --deny-warn
+    # The web page of the linter has no other target.
+    moon test --target js --deny-warn lint/demo
+    sh tools/lint/check.sh wasm
+    echo "check passed (wasm)"
+    exit
+    ;;
+  native) ;;
+  *)
+    echo "usage: check.sh [wasm|native]" >&2
+    exit 2
+    ;;
+esac
 moon test --target native --deny-warn
 moon test --target js --deny-warn
 moon test --target wasm-gc --deny-warn
@@ -43,6 +70,6 @@ done
   "$ts" parse sample.quoted
 )
 
-sh tools/lint/check.sh
+sh tools/lint/check.sh native
 
-echo "check passed"
+echo "check passed (native)"

@@ -172,6 +172,12 @@ fn Matcher::node(
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
   self.budget.step()
+  let mut inner = index
+  while self.constrained(pattern, self.tree.nodes[inner]) is Some(next) {
+    self.budget.step()
+    inner = next
+  }
+  let index = inner
   let node = self.tree.nodes[index]
   if node.error {
     return false
@@ -218,6 +224,31 @@ fn Matcher::node(
       node.named && self.bind_nodes(name, [index][:], node.start, k)
     Tree(tree) => self.subtree(tree, index, k)
   }
+}
+
+///|
+/// The code without its type, if `node` is `(e : t)` and the pattern is not
+/// about types. A metavariable stands for all of it.
+fn Matcher::constrained(
+  self : Matcher,
+  pattern : PatternNode,
+  node : SyntaxNode,
+) -> Int32? {
+  match pattern {
+    Tree(tree) if tree.kind != node.kind => ()
+    AnyString | StringRegex(_) | StringMetavariable(_) => ()
+    _ => return None
+  }
+  self.without_type(node)
+}
+
+///|
+/// The code `e` in `(e : t)`.
+fn Matcher::without_type(self : Matcher, node : SyntaxNode) -> Int32? {
+  if node.broken || !self.language.type_constraints.contains(node.kind) {
+    return None
+  }
+  node.children.iter().find_first(i => self.tree.nodes[i].named)
 }
 
 ///|
@@ -596,8 +627,14 @@ fn Matcher::labels(
         (Some(pattern), Some(value)) => self.node(pattern, value, next)
         // `~x` is short for `~x:x`.
         (Some(pattern), None) => self.node(pattern, label, next)
-        (None, Some(value)) =>
+        (None, Some(value)) => {
+          let mut value = value
+          while self.without_type(self.tree.nodes[value]) is Some(inner) {
+            self.budget.step()
+            value = inner
+          }
           self.tree.same_code(label, value, () => self.budget.step()) && next()
+        }
       }
     })
     used[j] = false
@@ -641,6 +678,10 @@ fn Pattern::matches(
           let node = tree.nodes[index]
           if language.wrappers.contains(node.kind) && !(pattern is Tree(_)) {
             // A whole file, maybe an empty one.
+            continue
+          }
+          if matcher.constrained(pattern, node) is Some(_) {
+            // The code in `(e : t)` has its own turn.
             continue
           }
           ignore(

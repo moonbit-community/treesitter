@@ -21,7 +21,9 @@ generated tables.
 | `regex` | the `regex` crate subset tags and loader use | matching, `find_iter` and errors identical |
 | `cli`, `loader`, `config`, `clap`, `clap_complete`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config`, clap | 1,148 command lines identical to the upstream CLI |
 
-CI runs the ported test suites on every backend (`tools/check.sh`) and the
+CI tests the library and the linter on WebAssembly (`tools/check.sh wasm`) and,
+unless a pull request is only about the linter or documentation, the ported
+test suites on the other backends (`tools/check.sh native`) and the
 whole differential oracle against a fresh build of the pinned upstream
 (`tools/oracle/oracle_setup.sh`, `tools/oracle/oracle.sh`,
 `tools/oracle/diff_cli.sh`).

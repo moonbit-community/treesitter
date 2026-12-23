@@ -146,6 +146,7 @@ fn load_rule(
   let mut metadata = Json::empty_object()
   let mut fix = None
   let mut formula = None
+  let mut paths = @lint.PathFilter::all()
   for entry in entries {
     let (key, node, location) = entry
     match key {
@@ -159,6 +160,7 @@ fn load_rule(
         // The end of a block scalar is not part of the code.
         fix = Some(text.trim_end(chars="\n").to_owned())
       }
+      "paths" => paths = load_paths(node)
       "mode" => {
         let mode = node.text("`mode`")
         if mode != "search" {
@@ -191,7 +193,27 @@ fn load_rule(
       item.location,
     )
   }
-  { id, message, severity, language, formula, fix, metadata, }
+  { id, message, severity, language, formula, fix, metadata, paths, }
+}
+
+///|
+fn load_paths(node : Node) -> @lint.PathFilter raise LoadError {
+  let paths = @lint.PathFilter::all()
+  for entry in node.entries("`paths`") {
+    let (key, value, location) = entry
+    let globs = match key {
+      "include" => paths.include_
+      "exclude" => paths.exclude
+      _ => raise LoadError("unknown key `\{key}` in `paths`", location)
+    }
+    for item in value.items("`\{key}`") {
+      match @lint.PathGlob::new(item.text("a path pattern")) {
+        Ok(glob) => globs.push(glob)
+        Err(message) => raise LoadError(message, item.location)
+      }
+    }
+  }
+  paths
 }
 
 ///|
@@ -218,9 +240,9 @@ let unsupported_keys : Array[String] = [
   "pattern-regex", "pattern-not-regex", "pattern-sources", "pattern-sinks", "pattern-sanitizers",
   "pattern-propagators", "pattern-where-python", "focus-metavariable", "metavariable-pattern",
   "metavariable-comparison", "metavariable-type", "metavariable-analysis", "metavariable-name",
-  "options", "paths", "fix-regex", "min-version", "max-version", "match", "taint",
-  "join", "extract", "equivalences", "validators", "r2c-internal-project-depends-on",
-  "product", "interfile",
+  "options", "fix-regex", "min-version", "max-version", "match", "taint", "join",
+  "extract", "equivalences", "validators", "r2c-internal-project-depends-on", "product",
+  "interfile",
 ]
 
 ///|

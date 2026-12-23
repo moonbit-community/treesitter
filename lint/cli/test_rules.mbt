@@ -46,7 +46,7 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
     say("ERROR \{problem.path}\{at}: \{problem.message}\{rule}")
   }
 
-  let files = []
+  let files = Map([])
   for path in matches.get_many("paths").unwrap_or(["."]) {
     find_files(path, is_rule_file, files, (path, message) => {
       failed(file_problem(path, message))
@@ -55,7 +55,7 @@ async fn test_rules(matches : @clap.ArgMatches) -> Int32 {
   let mut passed = 0
   let mut failures = 0
   let mut untested = 0
-  for path in files {
+  for path, _ in files {
     let file = read_rules(path, failed)
     let rules = file.rules
     let targets = test_targets(path)

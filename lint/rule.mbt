@@ -78,6 +78,9 @@ pub(all) struct Rule {
   /// The replacement for the matched code.
   fix : String?
   metadata : Json
+  /// The files the rule is for. `check_file` knows no path, so it is up to its
+  /// caller to leave out the rules for other files.
+  paths : PathFilter
 }
 
 ///|

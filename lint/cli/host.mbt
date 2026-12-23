@@ -6,10 +6,16 @@
 priv struct Printer {
   out : StringBuilder
   err : StringBuilder
+  /// Keep what goes to standard output for a file.
+  mut to_file : Bool
 }
 
 ///|
-let printer : Printer = { out: StringBuilder(), err: StringBuilder(), }
+let printer : Printer = {
+  out: StringBuilder(),
+  err: StringBuilder(),
+  to_file: false,
+}
 
 ///|
 /// Print to standard output, at the next `flush`.
@@ -34,13 +40,22 @@ async fn flush() -> Unit {
       _ => ()
     }
   }
-  if !printer.out.is_empty() {
+  if !printer.out.is_empty() && !printer.to_file {
     let text = printer.out.to_string()
     printer.out.reset()
     @stdio.stdout.write(text) catch {
       _ => ()
     }
   }
+}
+
+///|
+/// Write what was printed since `to_file` was set to a file.
+async fn write_output(path : String) -> Unit {
+  let text = printer.out.to_string()
+  printer.out.reset()
+  printer.to_file = false
+  @fs.write_file(path, text, create_mode=CreateOrTruncate)
 }
 
 ///|
@@ -52,6 +67,11 @@ async fn read_file(path : String) -> Bytes {
 /// The file is not UTF-8 text.
 priv suberror NotText {
   NotText
+}
+
+///|
+priv suberror NotRegular {
+  NotRegular
 }
 
 ///|
@@ -74,6 +94,7 @@ fn error_message(error : Error) -> String {
   match error {
     @os_error.OSError(errno, ..) => @os_error.errno_to_string(errno)
     NotText => "the file is not valid UTF-8"
+    NotRegular => "not a regular file"
     _ => "\{error}"
   }
 }

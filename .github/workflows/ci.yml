@@ -10,11 +10,62 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  check:
+  changes:
+    # The linter has no part in the native checks and the oracle, which take
+    # most of the time: a pull request about it, or about documentation, needs
+    # only the `wasm` job. On main everything runs.
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.diff.outputs.core }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # A pull request is checked out as its merge into the base.
+          fetch-depth: 2
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          core=true
+          if [ "$EVENT" = pull_request ]; then
+            # Without renames, the old path of a moved file counts too.
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD)
+            echo "$files"
+            if ! echo "$files" | grep -vE '^(lint/|sgrep/|tools/lint/|[^/]*\.md$)' > /dev/null; then
+              core=false
+            fi
+          fi
+          echo "core=$core" | tee -a "$GITHUB_OUTPUT"
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install MoonBit
+        run: |
+          curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - run: moon version --all
+      - run: moon update
+      - name: Check on WebAssembly
+        run: sh tools/check.sh wasm
+      - name: Check generated interfaces
+        run: |
+          moon info
+          moon info --target native
+          git diff --exit-code -- '*.mbti'
+  native:
+    # For a pull request on macOS only: the oracle runs the native tests on
+    # Linux. The rest is checked there on main.
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -29,19 +80,16 @@ jobs:
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon update
-      - name: Check portable library and native CLI
-        run: sh tools/check.sh
-      - name: Check generated interfaces
-        run: |
-          moon info
-          moon info --target native
-          git diff --exit-code -- '*.mbti'
+      - name: Check the other backends and the native CLI
+        run: sh tools/check.sh native
   oracle:
     # Differential test against the pinned upstream Tree-sitter: generator
     # output, runtime trees (all modes), query results, CLI output and the
     # grammar modules' tables must be identical. The steps of
     # tools/oracle/oracle.sh run as parallel jobs.
     name: oracle (${{ matrix.steps }})
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

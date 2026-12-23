@@ -24,6 +24,7 @@ case $1 in
     ;;
 esac
 rules=$PWD/lint/tests/ocaml
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' lint/moon.mod)
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-lint.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
@@ -89,6 +90,150 @@ expect 2 scan -c unsupported.yaml src
 contains err '`pattern-regex` is not supported'
 expect 0 scan -c rules.yaml --max-target-bytes 5 src
 contains err 'larger than 5 bytes'
+
+# What to check. The files of a project: a repository with ignore files.
+mkdir -p repo/.git repo/src/gen repo/src/ppx repo/vendor repo/bench repo/lib/test
+for f in src/a src/b_test src/gen/a src/ppx/a vendor/a bench/a lib/a lib/test/a; do
+  printf 'let a = [1] @ b\n' > "repo/$f.ml"
+done
+printf 'vendor/\n' > repo/.gitignore
+printf '# generated\n:include more.txt\n*_test.ml\n**/test/\n' > repo/.semgrepignore
+printf '/bench\n' > repo/more.txt
+printf '/gen\n' > repo/src/.semgrepignore
+
+# The files with findings have to be these: found NAMES...
+found() {
+  printf '%s\n' "$@" > "$work/expected"
+  sed -n 's/^\([^ ]*\.ml\):[0-9].*/\1/p' "$work/out" > "$work/actual"
+  if ! cmp -s "$work/expected" "$work/actual"; then
+    echo "findings in other files than expected:" >&2
+    diff "$work/expected" "$work/actual" >&2 || true
+    exit 1
+  fi
+}
+
+expect 1 scan -c rules.yaml repo
+found repo/lib/a.ml repo/src/a.ml repo/src/ppx/a.ml
+contains err 'left out 5 paths by ignore files or --exclude'
+expect 1 scan -c rules.yaml --no-git-ignore repo
+found repo/lib/a.ml repo/src/a.ml repo/src/ppx/a.ml repo/vendor/a.ml
+expect 1 scan -c rules.yaml --exclude ppx --exclude '/lib/*.ml' repo
+found repo/src/a.ml
+# The ignore files around a directory count, but not for a file given by name.
+expect 1 scan -c rules.yaml repo/src
+found repo/src/a.ml repo/src/ppx/a.ml
+expect 0 scan -c rules.yaml repo/vendor repo/src/gen
+contains err 'left out 2 paths'
+expect 1 scan -c rules.yaml repo/src/b_test.ml repo/vendor/a.ml
+found repo/src/b_test.ml repo/vendor/a.ml
+expect 0 scan -c rules.yaml --exclude '*_test.ml' repo/src/b_test.ml
+# What is excluded is not even looked into.
+printf ':unknown\n' > repo/bench/.semgrepignore
+expect 0 scan -c rules.yaml --exclude /bench repo/bench
+rm repo/bench/.semgrepignore
+expect 2 scan -c rules.yaml --exclude / repo
+contains err 'is empty'
+printf ':unknown\n' > repo/lib/.semgrepignore
+expect 2 scan -c rules.yaml repo
+contains err 'unknown directive'
+# An included file counts where it is included.
+printf '*.ml\n:include keep.txt\n' > repo/lib/.semgrepignore
+printf '!a.ml\n' > repo/lib/keep.txt
+printf 'let a = [1] @ b\n' > repo/lib/b.ml
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
+# Also when that is the .gitignore, which may be missing.
+printf '!b.ml\n:include .gitignore\n' > repo/lib/.semgrepignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+printf 'b.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
+for line in ':include ' ':include'; do
+  printf '%s\n' "$line" > repo/lib/.semgrepignore
+  expect 2 scan -c rules.yaml repo/lib
+  contains err '`:include` without a file'
+done
+# Reading these would never end.
+mkfifo pipe
+for file in /dev/zero ../../pipe; do
+  rm -f repo/lib/.semgrepignore
+  ln -s "$file" repo/lib/.semgrepignore
+  expect 2 scan -c rules.yaml repo/lib
+  contains err 'not a regular file'
+done
+rm repo/lib/.semgrepignore pipe
+printf ':include ../../../../../../../../../../../../dev/zero\n' > repo/lib/.semgrepignore
+expect 2 scan -c rules.yaml repo/lib
+# --no-git-ignore is also about a .gitignore somewhere else.
+printf ':include ../lib/.gitignore\n' > repo/lib/.semgrepignore
+printf 'b.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml --no-git-ignore repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+# Git does not read a .gitignore that is a link.
+mv repo/lib/.gitignore repo/lib/patterns
+ln -s patterns repo/lib/.gitignore
+: > repo/lib/.semgrepignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml repo/lib/b.ml
+rm repo/lib/.gitignore repo/lib/patterns
+# A byte order mark is not part of the first pattern.
+for file in .gitignore .semgrepignore; do
+  rm repo/lib/.semgrepignore
+  printf '\357\273\277b.ml\n' > "repo/lib/$file"
+  expect 1 scan -c rules.yaml repo/lib
+  found repo/lib/a.ml
+  printf '' > repo/lib/.gitignore
+  printf '' >> repo/lib/.semgrepignore
+done
+# A `:` is nothing special in a .gitignore.
+printf ':include\t.gitignore\n' > repo/lib/.semgrepignore
+printf ':a\nb.ml\n' > repo/lib/.gitignore
+expect 1 scan -c rules.yaml repo/lib
+found repo/lib/a.ml
+rm repo/lib/.semgrepignore repo/lib/.gitignore repo/lib/b.ml
+
+# `paths` of rules are relative to the repository, wherever the scan starts.
+cat > paths.yaml <<'EOF'
+rules:
+  - id: append
+    message: append
+    severity: INFO
+    languages: [ocaml]
+    pattern: "[$X] @ $L"
+    paths:
+      include: [/src]
+      exclude: ["/src/ppx/**"]
+EOF
+expect 1 scan -c paths.yaml repo
+found repo/src/a.ml
+(cd repo/src && expect 1 scan -c ../../paths.yaml . && found a.ml)
+expect 0 scan -c paths.yaml repo/src/ppx/a.ml
+# Without a repository each path is a root, and one of them is enough.
+mkdir -p plain/src
+cp repo/src/a.ml plain/src
+(cd plain && expect 1 scan -c ../paths.yaml src . && found src/a.ml)
+(cd plain && expect 1 scan -c ../paths.yaml . src && found src/a.ml)
+rm -r plain
+# A file that is not for any rule is not even read.
+printf 'let = =\n' > repo/lib/broken.ml
+expect 1 scan -c paths.yaml --strict repo
+rm repo/lib/broken.ml
+
+# Results in a file.
+expect 1 scan -c rules.yaml --json --output report.json src
+contains report.json '"check_id": "append-singleton"'
+test ! -s out
+expect 1 scan -c rules.yaml -o report.txt src
+contains report.txt '[append-singleton]'
+cp report.txt before.txt
+expect 2 scan -c rules.yaml -o report.txt --exclude / src
+cmp report.txt before.txt
+expect 2 scan -c rules.yaml -o missing/report.txt src
+contains err 'missing/report.txt: error: No such file or directory'
+
+run --version > out
+contains out " $version"
 
 # Fixes: nested ones take two runs.
 cp src/a.ml before.ml

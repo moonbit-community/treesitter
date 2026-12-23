@@ -17,6 +17,10 @@ let exit_findings = 1
 let exit_error = 2
 
 ///|
+/// The version of the module, which `tools/lint/check.sh` compares.
+let version = "0.2.0"
+
+///|
 fn command() -> @clap.Command {
   let config = @clap.Arg::new("config")
     .long("config")
@@ -25,7 +29,7 @@ fn command() -> @clap.Command {
     .value_name("PATH")
     .help("A rule file, or a directory of rule files")
   @clap.Command::new("treesitter-lint")
-  .version("0.1.0")
+  .version(version)
   .about("Find code by its syntax, with Semgrep rules")
   .subcommand_required(true)
   .arg_required_else_help(true)
@@ -51,6 +55,23 @@ fn command() -> @clap.Command {
       .requires("pattern"),
     )
     .arg(flag("json", "Print the results as JSON"))
+    .arg(
+      @clap.Arg::new("output")
+      .long("output")
+      .short('o')
+      .value_name("PATH")
+      .help("Write the results to a file instead of standard output"),
+    )
+    .arg(
+      @clap.Arg::new("exclude")
+      .long("exclude")
+      .action(Append)
+      .value_name("PATTERN")
+      .help(
+        "Leave out the files and directories that match, such as `*_test.ml`",
+      ),
+    )
+    .arg(flag("no-git-ignore", "Do not leave out what .gitignore files list"))
     .arg(flag("autofix", "Apply the fixes of the rules to the files"))
     .arg(
       flag("dryrun", "With --autofix, do not write the files").requires(
@@ -133,73 +154,6 @@ async fn run_command(args : Array[String]) -> Int32 {
     Some(("scan", matches)) => scan(matches)
     Some(("test", matches)) => test_rules(matches)
     _ => exit_error
-  }
-}
-
-///|
-/// Whether a directory is not worth looking into.
-fn is_ignored_directory(name : String) -> Bool {
-  name.has_prefix(".") || name is ("_build" | "_opam" | "node_modules")
-}
-
-///|
-/// The files at a path: itself, or what is in the directory and accepted.
-/// Links to directories are not followed, so there are no cycles.
-async fn find_files(
-  path : String,
-  accept : (String) -> Bool,
-  files : Array[String],
-  failed : (String, String) -> Unit,
-) -> Unit {
-  let kind = @fs.kind(path, follow_symlink=true) catch {
-    e => {
-      failed(path, error_message(e))
-      return
-    }
-  }
-  if !(kind is Directory) {
-    if !files.contains(path) {
-      files.push(path)
-    }
-    return
-  }
-  let seen : Map[String, Unit] = Map([])
-  for file in files {
-    seen[file] = ()
-  }
-  let directories = [path]
-  while directories.pop() is Some(directory) {
-    let names = @fs.readdir(directory, sort=true) catch {
-      e => {
-        failed(directory, error_message(e))
-        continue
-      }
-    }
-    let inner = []
-    for name in names {
-      let path = if directory == "." {
-        name
-      } else if directory.has_suffix("/") {
-        directory + name
-      } else {
-        directory + "/" + name
-      }
-      match (@fs.kind(path, follow_symlink=false) catch { _ => Unknown }) {
-        Directory => if !is_ignored_directory(name) { inner.push(path) }
-        Regular | SymLink =>
-          if accept(name) &&
-            !seen.contains(path) &&
-            (@fs.kind(path, follow_symlink=true) catch { _ => Unknown })
-            is Regular {
-            seen[path] = ()
-            files.push(path)
-          }
-        _ => ()
-      }
-    }
-    for i in inner.length()>..0 {
-      directories.push(inner[i])
-    }
   }
 }
 

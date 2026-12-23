@@ -92,6 +92,12 @@ pub(all) struct Language {
   /// Nodes whose children are a sequence a pattern can match a part of.
   sequences : Array[String]
   calls : CallSyntax
+  /// Nodes that only give a type to their first named child, such as `(e : t)`.
+  /// They match what that child matches.
+  type_constraints : Array[String]
+  /// Words that the grammar takes for keywords, but that are names in most
+  /// code. They are read as names where the code is not valid otherwise.
+  soft_keywords : Array[String]
   /// The literal, comment or identifier at an offset of a pattern.
   literal_at : (String, Int32) -> Literal?
   /// Words after which a metavariable stands for a capitalized name.

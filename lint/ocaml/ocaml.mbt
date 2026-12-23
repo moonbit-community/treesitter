@@ -79,6 +79,9 @@ pub let ocaml : @lint.Language = {
     constructors: ["constructor_path", "constructor_name", "tag"],
     tuple: "tuple_expression",
   },
+  type_constraints: ["typed_expression"],
+  // Keywords of OxCaml.
+  soft_keywords: ["borrow_", "exclave_", "global_", "kind_", "local_", "stack_"],
   literal_at,
   capitalized_after: ["open", "include", "module", "functor"],
   contexts: [

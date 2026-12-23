@@ -551,3 +551,56 @@ test "fixes do not add parentheses to names" {
     assert_eq(findings.map(f => f.fix), [Some(entry.2)])
   }
 }
+
+///|
+test "paths" {
+  let file = load(
+    one_rule(
+      (
+        #|pattern: f $X
+        #|paths:
+        #|  include:
+        #|    - /src
+        #|  exclude:
+        #|    - "*_gen.ml"
+        #|    - /src/ppx/**
+      ),
+    ),
+  )
+  @debug.assert_eq(file.errors, [])
+  let paths = file.rules[0].paths
+  assert_true(paths.accepts("src/a.ml"))
+  assert_false(paths.accepts("lib/a.ml"))
+  assert_false(paths.accepts("src/a_gen.ml"))
+  assert_false(paths.accepts("src/ppx/a/b.ml"))
+  assert_true(load(one_rule("pattern: f $X")).rules[0].paths.accepts("a.ml"))
+}
+
+///|
+test "invalid paths" {
+  inspect(
+    errors(one_rule("pattern: f $X\npaths:\n  only: [a]")),
+    content="8:7 [r] unknown key `only` in `paths`",
+  )
+  inspect(
+    errors(one_rule("pattern: f $X\npaths:\n  exclude: a")),
+    content="8:16 [r] `exclude` must be a list",
+  )
+  inspect(
+    errors(one_rule("pattern: f $X\npaths:\n  exclude: ['/']")),
+    content="8:17 [r] the path pattern `/` is empty",
+  )
+}
+
+///|
+test "pattern-not and code with a type" {
+  check(
+    (
+      #|patterns:
+      #|  - pattern: ignore $E
+      #|  - pattern-not: ignore ($FUN ...)
+    ),
+    "let _ = ignore (f x : int); ignore (f x); ignore (x : int)",
+    ["ignore (x : int)"],
+  )
+}
