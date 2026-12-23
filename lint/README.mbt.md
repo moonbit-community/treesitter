@@ -223,7 +223,8 @@ A pattern is read as statements in a block, or else as definitions. So
 - `...` in the code, for what is still to be written, only matches `$X`.
 - There cannot be metavariables in `\{...}` in a string.
 - After a `;` that ends a statement, the grammar loses the `f` or `fo` at the start
-  of a name: in `a(); foo()` it reads `o()`. `moon fmt` leaves no such `;`.
+  of a name, and the `#` of an attribute: in `a(); foo()` it reads `o()`. `moon fmt`
+  leaves no such `;`.
 
 ## Differences from Semgrep
 
