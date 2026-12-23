@@ -1,0 +1,18 @@
+import {
+  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/treesitter-lint/ocaml",
+  "moonbit-community/treesitter-lint/rules",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/core/json",
+} for "test"
+
+supported_targets = "+js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)
