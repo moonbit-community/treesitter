@@ -51,16 +51,7 @@ pub fn Theme::deserialize(de : @support.Deserializer) -> Theme {
 ///|
 /// Rust's `Ord for str`.
 pub fn compare_bytes(a : String, b : String) -> Int32 {
-  let x = @support.utf8(a)
-  let y = @support.utf8(b)
-  let n = if x.length() < y.length() { x.length() } else { y.length() }
-  for i in 0..<n {
-    let c = x[i].compare(y[i])
-    if c != 0 {
-      return c
-    }
-  }
-  x.length().compare(y.length())
+  @support.utf8(a).lexical_compare(@support.utf8(b))
 }
 
 ///|
@@ -301,12 +292,7 @@ fn hex_string_to_rgb(s : String) -> (Int32, Int32, Int32)? {
 
 ///|
 fn hex2(n : Int32) -> String {
-  let s = n.to_string(radix=16)
-  if s.length() < 2 {
-    "0" + s
-  } else {
-    s
-  }
+  n.to_string(radix=16).pad_start(2, '0')
 }
 
 ///|
@@ -520,36 +506,32 @@ pub async fn highlight(
         let index = highlight.0
         if style == Inline {
           push_bytes(output, @support.utf8("style='"))
-          match theme.styles[index].css {
-            Some(css) => push_bytes(output, @support.utf8(css))
-            None => ()
+          if theme.styles[index].css is Some(css) {
+            push_bytes(output, @support.utf8(css))
           }
         } else {
           push_bytes(output, @support.utf8("class='"))
-          let parts = theme.highlight_names[index].split(".").collect()
-          for i, part in parts {
-            push_bytes(output, @support.utf8(part.to_owned()))
-            if i + 1 < parts.length() {
-              output.push(b' ')
-            }
-          }
+          push_bytes(
+            output,
+            @support.utf8(
+              theme.highlight_names[index].replace_all(old=".", new=" "),
+            ),
+          )
         }
         output.push(b'\'')
       })
       if !opts.quiet {
         if layout == NumberedDocument {
           stdout.write_string("<table>\n")
-          for i, line in renderer.lines().collect() {
+          for i, line in renderer.lines() {
             stdout.write_string(
               "<tr><td class=line-number>\{i + 1}</td><td class=line>\{line}</td></tr>\n",
             )
           }
           stdout.write_string("</table>\n")
         } else {
-          let mut body = renderer.lines().collect().join("")
-          if body.has_suffix("\n") {
-            body = body.unsafe_substring(start=0, end=body.length() - 1)
-          }
+          let raw = renderer.lines().join("")
+          let body = raw.strip_suffix("\n").unwrap_or(raw.clamped_view())
           stdout.write_string(
             "<div class=\"highlight\">\n<pre><code>\{body}</code></pre>\n</div>\n",
           )

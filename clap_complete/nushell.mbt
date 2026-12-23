@@ -2,47 +2,29 @@
 
 ///|
 fn generate_nushell(cmd : @clap.Command, buf : StringBuilder) -> Unit {
-  let completions = StringBuilder()
-  completions.write_string("module completions {\n\n")
-  nushell_generate_completion(completions, cmd, false)
+  buf.write_string("module completions {\n\n")
+  nushell_generate_completion(buf, cmd, false)
   for sub in cmd.get_subcommands() {
-    nushell_generate_completion(completions, sub, true)
+    nushell_generate_completion(buf, sub, true)
   }
-  completions.write_string("}\n\n")
-  completions.write_string("export use completions *\n")
-  buf.write_string(completions.to_string())
+  buf.write_string("}\n\n")
+  buf.write_string("export use completions *\n")
 }
 
 ///|
 /// The text after the last newline of `s` (the line `str::lines().last()`
 /// yields while `s` does not end with a newline).
-fn nushell_last_line(s : StringBuilder) -> String? {
+fn nushell_last_line(s : StringBuilder) -> StringView? {
   let s = s.to_string()
   if s.is_empty() {
     return None
   }
-  let s = if s.has_suffix("\n") {
-    // `lines()` does not yield an empty last line.
-    let t = s.clamped_view(end=s.length() - 1)
-    let t = if t.has_suffix("\r") {
-      t.clamped_view(end=t.length() - 1)
-    } else {
-      t
-    }
-    t
-  } else {
-    s.clamped_view()
+  let s = match s.strip_suffix("\n") {
+    Some(t) => t.strip_suffix("\r").unwrap_or(t)
+    None => s.clamped_view()
   }
-  let line = match s.rev_find("\n") {
-    Some(i) => s.clamped_view(start=i + 1)
-    None => s
-  }
-  let line = if line.has_suffix("\r") {
-    line.clamped_view(end=line.length() - 1)
-  } else {
-    line
-  }
-  Some(line.to_owned())
+  let line = s.rev_after("\n").unwrap_or(s)
+  Some(line.strip_suffix("\r").unwrap_or(line))
 }
 
 ///|
@@ -79,19 +61,18 @@ fn nushell_append_value_completion_and_help(
   }
   if arg.get_help() is Some(help) {
     let indent = 30
-    let width = match nushell_last_line(s) {
+    // `format!("{:>width$}", ' ')`: at least the one space.
+    let pad = match nushell_last_line(s) {
       Some(line) => {
         let w = indent - utf8_len(line)
-        if w < 0 {
-          0
-        } else {
+        if w > 1 {
           w
+        } else {
+          1
         }
       }
-      None => 0
+      None => 1
     }
-    // `format!("{:>width$}", ' ')`: at least the one space.
-    let pad = if width > 1 { width } else { 1 }
     s.write_string(" ".repeat(pad))
     s.write_string("# \{nushell_single_line(help)}")
   }
@@ -112,7 +93,7 @@ fn nushell_append_value_completion_defs(
   s.write_string("\n    [")
   for value in possible_values {
     let vname = value.get_name()
-    if vname.iter().any(c => c.is_whitespace()) {
+    if vname.any(c => c.is_whitespace()) {
       s.write_string(" \"\\\"\{vname}\\\"\"")
     } else {
       s.write_string(" \"\{vname}\"")
@@ -204,14 +185,9 @@ fn nushell_generate_completion(
   let flags = cmd.get_arguments().filter(a => !a.is_positional())
   let positionals = cmd.get_positionals()
   // `sort_by_key(get_index)`: stable, `None` first.
-  stable_sort_by(positionals, (a, b) => {
-    match (a.get_index(), b.get_index()) {
-      (None, None) => 0
-      (None, Some(_)) => -1
-      (Some(_), None) => 1
-      (Some(x), Some(y)) => x.compare(y)
-    }
-  })
+  positionals
+  .mut_view()
+  .stable_sort_by((a, b) => a.get_index().compare(b.get_index()))
   for arg in flags {
     nushell_append_argument(arg, name, completions)
   }

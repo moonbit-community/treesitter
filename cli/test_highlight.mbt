@@ -25,24 +25,24 @@ async fn test_highlight_loading(
   source : Bytes,
 ) -> Int32 {
   for ;; {
-    let result = try
-      @query_testing.test_highlight(
-        highlighter,
-        config,
-        loader.highlight_names(),
-        loader.injection_callback(),
-        source,
-      )
-    catch {
-      e => if loader.has_pending_injections() { None } else { raise e }
-    } noraise {
-      count => Some(count)
+    let count = @query_testing.test_highlight(
+      highlighter,
+      config,
+      loader.highlight_names(),
+      loader.injection_callback(),
+      source,
+    ) catch {
+      e => {
+        guard loader.has_pending_injections() else { raise e }
+        loader.resolve_pending_injections()
+        continue
+      }
     }
     if loader.has_pending_injections() {
       loader.resolve_pending_injections()
       continue
     }
-    return result.unwrap()
+    return count
   }
 }
 

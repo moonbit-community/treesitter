@@ -132,25 +132,13 @@ fn[T] Visitor::map(self : Visitor[T], map : MapAccess) -> T raise JsonError {
 
 ///|
 /// `String::deserialize`'s visitor.
-pub let string_visitor : Visitor[String] = Visitor::new("a string", visit_str=s => {
-  visit_string(s)
-})
-
-///|
-fn visit_string(s : String) -> String {
-  s
-}
+pub let string_visitor : Visitor[String] = Visitor::new("a string", visit_str=s =>
+  s)
 
 ///|
 /// `bool::deserialize`'s visitor.
-pub let bool_visitor : Visitor[Bool] = Visitor::new("a boolean", visit_bool=b => {
-  visit_bool(b)
-})
-
-///|
-fn visit_bool(b : Bool) -> Bool {
-  b
-}
+pub let bool_visitor : Visitor[Bool] = Visitor::new("a boolean", visit_bool=b =>
+  b)
 
 ///|
 /// `i32::deserialize`'s visitor.

@@ -42,15 +42,10 @@ fn parent_directory(path : String) -> String? {
 ///|
 fn module_name(source : String) -> String? {
   for line in source.split("\n") {
-    let line = line.trim()
-    if line.has_prefix("name") {
-      let rest = line[4:].trim()
-      if rest.has_prefix("=") {
-        let value = @json.parse(rest[1:].trim()) catch { _ => Json::null() }
-        if value is String(name) {
-          return Some(name)
-        }
-      }
+    if line.trim().strip_prefix("name") is Some(rest) &&
+      rest.trim().strip_prefix("=") is Some(rhs) &&
+      (@json.parse(rhs.trim()) catch { _ => Json::null() }) is String(name) {
+      return Some(name)
     }
   }
   None
@@ -174,13 +169,9 @@ pub async fn build_scanner_driver(
   @support.create_dir_all(@support.path_join(script, "driver"))
   let checkout = module_checkout(current_dir)
   prepare_workspace(dir, checkout)
-  let deps = StringBuilder()
-  deps.write_string(
-    "\"moonbit-community/treesitter@0.1.1\", \"moonbitlang/async@0.22.9\"",
-  )
   write_file(
     @support.path_join(script, "moon.mod"),
-    "name = \"treesitter/local_scanners\"\nimport { \{deps.to_string()} }\n",
+    "name = \"treesitter/local_scanners\"\nimport { \"moonbit-community/treesitter@0.1.1\", \"moonbitlang/async@0.22.9\" }\n",
   )
   let driver_imports = StringBuilder()
   let cases = StringBuilder()

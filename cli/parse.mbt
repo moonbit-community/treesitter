@@ -63,12 +63,7 @@ pub fn format_fixed(x : Double, precision : Int32) -> String {
       q
     }
   }
-  let digits = scaled.to_string()
-  let digits = if digits.length() <= precision {
-    "0".repeat(precision + 1 - digits.length()) + digits
-  } else {
-    digits
-  }
+  let digits = scaled.to_string().pad_start(precision + 1, '0')
   let point = digits.length() - precision
   let int_part = digits.unsafe_substring(start=0, end=point)
   if precision == 0 {
@@ -128,8 +123,7 @@ pub impl Show for Stats with fn output(self, f) {
     if q == 0 {
       "\{r} bytes/ms"
     } else {
-      let r = r.to_string()
-      "\{q}\{"0".repeat(3 - r.length())}\{r} bytes/ms"
+      "\{q}\{r.to_string().pad_start(3, '0')} bytes/ms"
     }
   }
   f.write_string(
@@ -254,17 +248,15 @@ fn deserialize_parse_theme_raw(
   de.deserialize_struct(
     "struct ParseThemeRaw",
     seq => {
-      let values = []
-      for i in 0..<parse_theme_raw_fields.length() {
-        values.push(seq.next_field(deserialize_opt_rgb, i, expecting))
-      }
-      values
+      Array::makei(parse_theme_raw_fields.length(), i => {
+        seq.next_field(deserialize_opt_rgb, i, expecting)
+      })
     },
     map => {
-      let fields : Array[@support.StructField[ParseRgb?]] = parse_theme_raw_fields
-        .iter()
-        .map(name => @support.StructField::new(name))
-        .collect()
+      let fields : Array[@support.StructField[ParseRgb?]] = Array::makei(
+        parse_theme_raw_fields.length(),
+        i => @support.StructField::new(parse_theme_raw_fields[i]),
+      )
       while map.next_key() is Some(key) {
         match parse_theme_raw_fields.search(key) {
           Some(i) => fields[i].next_value(map, deserialize_opt_rgb)
@@ -315,8 +307,8 @@ pub fn ParseTheme::from_config(
   let raw = @support.from_value(config, deserialize_parse_config) catch {
     e => raise anyhow(Show::to_string(e))
   }
-  let raw = raw.unwrap_or(Array::make(11, None))
   let default = ParseTheme::default()
+  guard raw is Some(raw) else { return default }
   fn val_or_default(val : ParseRgb?, default : Color?) -> Color? {
     match val {
       Some(ParseRgb(r, g, b)) => Some(Rgb(r, g, b))
@@ -443,16 +435,10 @@ pub struct ParseFileOptions {
 
 ///|
 fn utf16_units(bytes : Bytes, big_endian : Bool) -> Array[UInt16] {
-  let units = []
-  let mut i = 0
-  while i + 1 < bytes.length() {
-    let (a, b) = (bytes[i].to_int(), bytes[i + 1].to_int())
-    units.push(
-      (if big_endian { (a << 8) | b } else { (b << 8) | a }).to_uint16(),
-    )
-    i += 2
-  }
-  units
+  Array::makei(bytes.length() / 2, i => {
+    let (a, b) = (bytes[2 * i].to_int(), bytes[2 * i + 1].to_int())
+    (if big_endian { (a << 8) | b } else { (b << 8) | a }).to_uint16()
+  })
 }
 
 ///|
@@ -479,9 +465,9 @@ pub async fn parse_file_at_path(
     }
   })
   parser.set_language(language)
-  let source_code = (@support.read_file(path) catch {
+  let source_code = @support.read_file(path) catch {
     e => raise with_context(e, "Error reading \{rust_debug_str(name)}")
-  }).to_array()
+  }
   // Render an HTML graph if `--debug-graph` was passed
   if opts.debug_graph {
     log_session = Some(log_graphs(parser, "log.html", opts.open_log))
@@ -515,14 +501,8 @@ pub async fn parse_file_at_path(
   }
   let parse_time = @support.now_ns()
   let encoding = match opts.encoding {
-    None if source_code.length() >= 2 =>
-      if source_code[0] == 0xFF && source_code[1] == 0xFE {
-        Some(Utf16LE)
-      } else if source_code[0] == 0xFE && source_code[1] == 0xFF {
-        Some(Utf16BE)
-      } else {
-        None
-      }
+    None if source_code.has_prefix(b"\xff\xfe"[:]) => Some(Utf16LE)
+    None if source_code.has_prefix(b"\xfe\xff"[:]) => Some(Utf16BE)
     e => e
   }
   // If the `--time` flag was passed, end the parse after the specified
@@ -539,31 +519,24 @@ pub async fn parse_file_at_path(
     }
   }
   let parse_opts = @treesitter.ParseOptions::new(progress_callback~)
-  let source_bytes = Bytes::from_array(source_code)
   let tree = match encoding {
     Some(Utf16LE) => {
-      let units = utf16_units(source_bytes, false)
+      let units = utf16_units(source_code, false)
       parser.parse_utf16_le_with_options(
-        (i, _) => if i < units.length() { units[i:] } else { [][:] },
+        (i, _) => units.clamped_view(start=i),
         options=parse_opts,
       )
     }
     Some(Utf16BE) => {
-      let units = utf16_units(source_bytes, true)
+      let units = utf16_units(source_code, true)
       parser.parse_utf16_be_with_options(
-        (i, _) => if i < units.length() { units[i:] } else { [][:] },
+        (i, _) => units.clamped_view(start=i),
         options=parse_opts,
       )
     }
     _ =>
       parser.parse_with_options(
-        (i, _) => {
-          if i < source_bytes.length() {
-            source_bytes[i:]
-          } else {
-            b""[:]
-          }
-        },
+        (i, _) => source_code.clamped_view(start=i),
         options=parse_opts,
       )
   }
@@ -572,32 +545,33 @@ pub async fn parse_file_at_path(
   defer stdout.drop()
   if tree is Some(tree) {
     let mut tree = tree
-    let source_code = source_code
-    if opts.debug_graph && !opts.edits.is_empty() {
-      log_info(
-        "BEFORE:\n\{@support.utf8_lossy(Bytes::from_array(source_code))}",
-      )
-    }
-    let edit_time = @support.now_ns()
-    for i, edit in opts.edits {
-      let edit = parse_edit_flag(source_code, edit)
-      perform_flag_edit(tree, source_code, edit)
-      tree = match parser.parse(Bytes::from_array(source_code), old_tree=tree) {
-        Some(tree) => tree
-        None =>
-          @support.rust_panic(
-            "called `Option::unwrap()` on a `None` value", "crates/cli/src/parse.rs:445:60",
-          )
-      }
+    let mut source_bytes = source_code
+    let mut edit_duration = 0L
+    if !opts.edits.is_empty() {
+      let buf = source_code.to_array()
       if opts.debug_graph {
-        log_info(
-          "AFTER \{i}:\n\{@support.utf8_lossy(Bytes::from_array(source_code))}",
-        )
+        log_info("BEFORE:\n\{@support.utf8_lossy(source_bytes)}")
       }
+      let edit_time = @support.now_ns()
+      for i, edit in opts.edits {
+        let edit = parse_edit_flag(buf, edit)
+        perform_flag_edit(tree, buf, edit)
+        source_bytes = Bytes::from_array(buf)
+        tree = match parser.parse(source_bytes, old_tree=tree) {
+          Some(tree) => tree
+          None =>
+            @support.rust_panic(
+              "called `Option::unwrap()` on a `None` value", "crates/cli/src/parse.rs:445:60",
+            )
+        }
+        if opts.debug_graph {
+          log_info("AFTER \{i}:\n\{@support.utf8_lossy(source_bytes)}")
+        }
+      }
+      edit_duration = @support.now_ns() - edit_time
     }
-    let edit_duration = @support.now_ns() - edit_time
     parser.stop_printing_dot_graphs()
-    let source_bytes = Bytes::from_array(source_code)
+    let source_code = source_bytes
     let parse_duration_ms = (parse_duration / 1000L).to_double() / 1.0e3
     let edit_duration_ms = (edit_duration / 1000L).to_double() / 1.0e3
     let cursor = tree.walk()
@@ -998,7 +972,7 @@ pub fn render_cst(
 
 ///|
 /// `Display for CstNodeText`.
-fn cst_node_text(s : String) -> String {
+fn cst_node_text(s : StringView) -> String {
   let sb = StringBuilder()
   for c in s {
     match escape_invisible(c) {
@@ -1017,14 +991,7 @@ fn cst_node_text(s : String) -> String {
 /// `Display for CstLineFeed`.
 fn cst_line_feed(source : String, opts : ParseFileOptions) -> String {
   let painted = paint(opts.parse_theme.line_feed, cst_node_text("\n"))
-  let parts = source.split("\n").map(p => p.to_owned()).collect()
-  let sb = StringBuilder()
-  sb.write_string(cst_node_text(parts[0]))
-  for part in parts[1:] {
-    sb.write_string(painted)
-    sb.write_string(cst_node_text(part))
-  }
-  sb.to_string()
+  source.split("\n").map(cst_node_text).join(painted)
 }
 
 ///|
@@ -1214,33 +1181,32 @@ fn parse_edit_flag(
   source_code : Array[Byte],
   flag : String,
 ) -> FlagEdit raise CliError {
-  let error = () => {
-    anyhow(
-      "Invalid edit string '\{flag}'. Edit strings must match the pattern '<START_BYTE_OR_POSITION> <REMOVED_LENGTH> <NEW_TEXT>'",
-    )
-  }
+  let err = anyhow(
+    "Invalid edit string '\{flag}'. Edit strings must match the pattern '<START_BYTE_OR_POSITION> <REMOVED_LENGTH> <NEW_TEXT>'",
+  )
   // Three whitespace-separated parts: edit position, deleted length,
   // inserted text.
-  let parts = flag.split(" ").map(p => p.to_owned()).collect()
-  guard parts.length() >= 2 else { raise error() }
-  let position = parts[0]
-  let deleted_length = parts[1]
-  let inserted_text = @support.utf8(parts[2:].to_owned().join(" ")).to_array()
+  guard flag.split_once(" ") is Some((position, rest)) else { raise err }
+  let (deleted_length, inserted_text) = match rest.split_once(" ") {
+    Some((len, text)) => (len, text)
+    None => (rest, "")
+  }
+  let inserted_text = @support.utf8(inserted_text.to_owned()).to_array()
   // Position can either be a byte_offset or row,column pair, separated by a
   // comma
   let position = if position == "$" {
     source_code.length().to_uint64()
-  } else if position.contains(",") {
-    let ps = position.split(",").map(p => p.to_owned()).collect()
-    let row = @cli_test.parse_usize(ps[0]).or_raise(error())
-    guard ps.length() >= 2 else { raise error() }
-    let column = @cli_test.parse_usize(ps[1]).or_raise(error())
+  } else if position.split(",").to_array() is [row, column, ..] {
+    let row = @cli_test.parse_usize(row.to_owned()).unwrap_or_error(err)
+    let column = @cli_test.parse_usize(column.to_owned()).unwrap_or_error(err)
     offset_for_usize_position(source_code, row, column).to_uint64()
   } else {
-    @cli_test.parse_usize(position).or_raise(error())
+    @cli_test.parse_usize(position.to_owned()).unwrap_or_error(err)
   }
   // Deleted length must be a byte count.
-  let deleted_length = @cli_test.parse_usize(deleted_length).or_raise(error())
+  let deleted_length = @cli_test.parse_usize(deleted_length.to_owned()).unwrap_or_error(
+    err,
+  )
   { position, deleted_length, inserted_text, }
 }
 
@@ -1285,14 +1251,6 @@ fn check_flag_edit(len : Int32, edit : FlagEdit) -> (Int32, Int32) raise {
     )
   }
   (start_byte.to_int(), edit.deleted_length.to_int())
-}
-
-///|
-fn[T] Option::or_raise(self : T?, err : CliError) -> T raise CliError {
-  match self {
-    Some(v) => v
-    None => raise err
-  }
 }
 
 ///|

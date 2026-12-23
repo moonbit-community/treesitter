@@ -58,12 +58,17 @@ fn grammar_path_arg(help : String, short~ : Bool = true) -> @clap.Arg {
 }
 
 ///|
-fn encoding_values() -> Array[@clap.PossibleValue] {
-  [
-    @clap.PossibleValue::new("utf8"),
-    @clap.PossibleValue::new("utf16-le"),
-    @clap.PossibleValue::new("utf16-be"),
-  ]
+fn encoding_arg() -> @clap.Arg {
+  opt("encoding")
+  .long("encoding")
+  .value_parser(
+    Enum([
+      @clap.PossibleValue::new("utf8"),
+      @clap.PossibleValue::new("utf16-le"),
+      @clap.PossibleValue::new("utf16-be"),
+    ]),
+  )
+  .help("The encoding of the input files")
 }
 
 ///|
@@ -77,11 +82,11 @@ fn derive_args(
   groups~ : Array[@clap.ArgGroup] = [],
 ) -> @clap.Command {
   let members = cmd.get_arguments().map(a => a.get_id())
-  let cmd = cmd.group(
+  let mut cmd = cmd.group(
     @clap.ArgGroup::new(group_id).multiple(true).args(members),
   )
   for group in groups {
-    let _ = cmd.group(group)
+    cmd = cmd.group(group)
   }
   cmd
 }
@@ -374,12 +379,7 @@ fn parse_command() -> @clap.Command {
       "Apply edits in the format: \\\"row,col|position delcount insert_text\\\", can be supplied multiple times",
     ),
   )
-  .arg(
-    opt("encoding")
-    .long("encoding")
-    .value_parser(Enum(encoding_values()))
-    .help("The encoding of the input files"),
-  )
+  .arg(encoding_arg())
   .arg(
     flag("open_log")
     .long("open-log")
@@ -404,11 +404,7 @@ fn parse_command() -> @clap.Command {
     .help("Output parsing results in a JSON format"),
   )
   .arg(config_path_arg())
-  .arg(
-    test_number_arg("Parse the contents of a specific test")
-    .conflicts_with("paths")
-    .conflicts_with("paths_file"),
-  )
+  .arg(test_number_arg("Parse the contents of a specific test"))
   .arg(rebuild_arg())
   .arg(flag("no_ranges").long("no-ranges").help("Omit ranges in the output"))
 }
@@ -422,7 +418,13 @@ fn config_path_arg() -> @clap.Arg {
 
 ///|
 fn test_number_arg(help : String) -> @clap.Arg {
-  opt("test_number").long("test-number").short('n').value_parser(U32).help(help)
+  opt("test_number")
+  .long("test-number")
+  .short('n')
+  .value_parser(U32)
+  .help(help)
+  .conflicts_with("paths")
+  .conflicts_with("paths_file")
 }
 
 ///|
@@ -687,11 +689,7 @@ fn query_command() -> @clap.Command {
   )
   .arg(flag("test").long("test").help("Whether to run query tests or not"))
   .arg(config_path_arg())
-  .arg(
-    test_number_arg("Query the contents of a specific test")
-    .conflicts_with("paths")
-    .conflicts_with("paths_file"),
-  )
+  .arg(test_number_arg("Query the contents of a specific test"))
   .arg(rebuild_arg())
 }
 
@@ -803,18 +801,9 @@ fn highlight_command() -> @clap.Command {
     ).conflicts_with("rebuild"),
   )
   .arg(config_path_arg())
-  .arg(
-    test_number_arg("Highlight the contents of a specific test")
-    .conflicts_with("paths")
-    .conflicts_with("paths_file"),
-  )
+  .arg(test_number_arg("Highlight the contents of a specific test"))
   .arg(rebuild_arg())
-  .arg(
-    opt("encoding")
-    .long("encoding")
-    .value_parser(Enum(encoding_values()))
-    .help("The encoding of the input files"),
-  )
+  .arg(encoding_arg())
 }
 
 ///|
@@ -846,11 +835,7 @@ fn tags_command() -> @clap.Command {
     ).conflicts_with("rebuild"),
   )
   .arg(config_path_arg())
-  .arg(
-    test_number_arg("Generate tags from the contents of a specific test")
-    .conflicts_with("paths")
-    .conflicts_with("paths_file"),
-  )
+  .arg(test_number_arg("Generate tags from the contents of a specific test"))
   .arg(rebuild_arg())
 }
 

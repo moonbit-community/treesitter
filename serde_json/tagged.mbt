@@ -138,9 +138,9 @@ pub fn Content::deserialize_internally_tagged(
       }
     }
     Seq(items) => {
-      guard items.get(0) is Some(first) else { raise missing_field(tag) }
+      guard items is [first, .. rest] else { raise missing_field(tag) }
       let variant = first.deserialize_variant(variants)
-      (variant, Seq(items[1:].to_owned()))
+      (variant, Seq(rest.to_owned()))
     }
     _ => raise invalid_type(self.unexpected(), expecting)
   }
@@ -185,9 +185,9 @@ pub fn Value::deserialize_internally_tagged(
       }
     }
     Array(values) => {
-      guard values.get(0) is Some(first) else { raise missing_field(tag) }
+      guard values is [first, .. rest] else { raise missing_field(tag) }
       let variant = first.deserialize_variant(variants)
-      (variant, Seq(values[1:].iter().map(Value::to_content).collect()))
+      (variant, Seq(rest.map(Value::to_content)))
     }
     _ => raise invalid_type(self.unexpected(), expecting)
   }
