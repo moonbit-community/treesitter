@@ -164,12 +164,12 @@ fn RuleJSON::from_variant(
     return if name == "BLANK" { BLANK } else { EOF }
   }
   let fields = rule_json_fields(name)
-  let rule : Ref[RuleJSON?] = { val: None, }
-  let members : Ref[Array[RuleJSON]?] = { val: None, }
-  let named : Ref[Bool?] = { val: None, }
-  let int_value : Ref[Int32?] = { val: None, }
-  let prec : Ref[PrecedenceValueJSON?] = { val: None, }
-  let flags : Ref[String?] = { val: None, }
+  let mut rule = None
+  let mut members = None
+  let mut named = None
+  let mut int_value = None
+  let mut prec = None
+  let mut flags = None
   let strings : Map[String, String] = Map([])
   content.deserialize_struct(
     "struct variant RuleJSON::\{name}",
@@ -177,16 +177,15 @@ fn RuleJSON::from_variant(
     (i, value) => {
       let field = fields[i]
       match field {
-        "content" => rule.val = Some(RuleJSON::from_content(value))
+        "content" => rule = Some(RuleJSON::from_content(value))
         "members" =>
-          members.val = Some(value.deserialize_vec(RuleJSON::from_content))
-        "named" => named.val = Some(value.deserialize_bool())
+          members = Some(value.deserialize_vec(RuleJSON::from_content))
+        "named" => named = Some(value.deserialize_bool())
         "value" if name == "PREC_DYNAMIC" =>
-          int_value.val = Some(value.deserialize_i32())
+          int_value = Some(value.deserialize_i32())
         "value" if name is ("PREC_LEFT" | "PREC_RIGHT" | "PREC") =>
-          prec.val = Some(PrecedenceValueJSON::from_content(value))
-        "flags" =>
-          flags.val = value.deserialize_option(c => c.deserialize_string())
+          prec = Some(PrecedenceValueJSON::from_content(value))
+        "flags" => flags = value.deserialize_option(c => c.deserialize_string())
         _ => strings[field] = value.deserialize_string()
       }
     },
@@ -199,29 +198,27 @@ fn RuleJSON::from_variant(
         }
       }
       let string_field = (field : String) => strings.get(field).unwrap()
-      let content_field = () => rule.val.unwrap()
+      let content_field = () => rule.unwrap()
       match name {
         "ALIAS" =>
           ALIAS(
             content=content_field(),
-            named=named.val.unwrap(),
+            named=named.unwrap(),
             value=string_field("value"),
           )
         "STRING" => STRING(value=string_field("value"))
-        "PATTERN" => PATTERN(value=string_field("value"), flags=flags.val)
+        "PATTERN" => PATTERN(value=string_field("value"), flags~)
         "SYMBOL" => SYMBOL(name=string_field("name"))
-        "CHOICE" => CHOICE(members=members.val.unwrap())
+        "CHOICE" => CHOICE(members=members.unwrap())
         "FIELD" => FIELD(name=string_field("name"), content=content_field())
-        "SEQ" => SEQ(members=members.val.unwrap())
+        "SEQ" => SEQ(members=members.unwrap())
         "REPEAT" => REPEAT(content=content_field())
         "REPEAT1" => REPEAT1(content=content_field())
         "PREC_DYNAMIC" =>
-          PREC_DYNAMIC(value=int_value.val.unwrap(), content=content_field())
-        "PREC_LEFT" =>
-          PREC_LEFT(value=prec.val.unwrap(), content=content_field())
-        "PREC_RIGHT" =>
-          PREC_RIGHT(value=prec.val.unwrap(), content=content_field())
-        "PREC" => PREC(value=prec.val.unwrap(), content=content_field())
+          PREC_DYNAMIC(value=int_value.unwrap(), content=content_field())
+        "PREC_LEFT" => PREC_LEFT(value=prec.unwrap(), content=content_field())
+        "PREC_RIGHT" => PREC_RIGHT(value=prec.unwrap(), content=content_field())
+        "PREC" => PREC(value=prec.unwrap(), content=content_field())
         "TOKEN" => TOKEN(content=content_field())
         "IMMEDIATE_TOKEN" => IMMEDIATE_TOKEN(content=content_field())
         _ =>
@@ -463,20 +460,15 @@ fn InputGrammar::normalize(self : InputGrammar) -> InputGrammar {
   }
 
   // Drop unused variables and clean up references to them in the config
-  let dropped = self.variables
-    .filter(v => !used.contains(v.name))
-    .map(v => v.name)
-  self.variables.retain(v => used.contains(v.name))
-  for name in dropped {
+  let pool = self.pool
+  for variable in self.variables.extract_if(v => !used.contains(v.name)) {
+    let name = variable.name
     self.conflict_names.retain(c => !c.contains(name))
     self.supertype_names.retain(s => s != name)
     self.inline_names.retain(s => s != name)
-    let pool = self.pool
     self.extra_roots.retain(r => !pool.rule_is_referenced(r, name, true))
     self.external_roots.retain(r => !pool.rule_is_referenced(r, name, true))
-    self.precedence_orderings.retain(o => {
-      !o.iter().any(e => e is Symbol(s) && s == name)
-    })
+    self.precedence_orderings.retain(o => !o.contains(Symbol(name)))
     // Prune entries but keep the context: an intentionally-empty
     // reserved-word context is a meaningful marker that rule bodies
     // may reference by name.

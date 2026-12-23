@@ -405,17 +405,9 @@ pub fn ProdRef::first_symbol(self : ProdRef) -> Symbol? {
 
 ///|
 pub impl Eq for ProdRef with fn equal(self, other) {
-  if self.dynamic_precedence != other.dynamic_precedence ||
-    self.requires_eof_lookahead != other.requires_eof_lookahead ||
-    self.steps.length() != other.steps.length() {
-    return false
-  }
-  for i in 0..<self.steps.length() {
-    if self.steps[i] != other.steps[i] {
-      return false
-    }
-  }
-  true
+  self.dynamic_precedence == other.dynamic_precedence &&
+  self.requires_eof_lookahead == other.requires_eof_lookahead &&
+  self.steps == other.steps
 }
 
 ///|

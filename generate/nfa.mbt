@@ -133,19 +133,13 @@ pub fn CharacterSet::raw_ranges(self : CharacterSet) -> Array[CharRange] {
 ///|
 /// Create a character set containing all characters *not* present in this set.
 pub fn CharacterSet::negate(self : CharacterSet) -> CharacterSet {
-  let ranges = self.ranges.copy()
-  let mut i = 0
+  let ranges : Array[CharRange] = Array(capacity=self.ranges.length() + 1)
   let mut previous_end = 0
-  while i < ranges.length() {
-    let range = ranges[i]
-    let start = previous_end
-    previous_end = range.end
-    if start < range.start {
-      ranges[i] = { start, end: range.start, }
-      i += 1
-    } else {
-      ignore(ranges.remove(i))
+  for range in self.ranges {
+    if previous_end < range.start {
+      ranges.push({ start: previous_end, end: range.start, })
     }
+    previous_end = range.end
   }
   if previous_end < char_set_end {
     ranges.push({ start: previous_end, end: char_set_end, })
@@ -156,7 +150,7 @@ pub fn CharacterSet::negate(self : CharacterSet) -> CharacterSet {
 ///|
 pub fn CharacterSet::add_char(self : CharacterSet, c : Int32) -> CharacterSet {
   let result = self.copy()
-  ignore(result.add_int_range(0, c, c + 1))
+  result.add_char_in_place(c)
   result
 }
 
@@ -167,7 +161,7 @@ pub fn CharacterSet::add_range(
   end : Int32,
 ) -> CharacterSet {
   let result = self.copy()
-  ignore(result.add_int_range(0, start, end + 1))
+  result.add_range_in_place(start, end)
   result
 }
 
@@ -177,10 +171,7 @@ pub fn CharacterSet::add(
   other : CharacterSet,
 ) -> CharacterSet {
   let result = self.copy()
-  let mut index = 0
-  for range in other.ranges {
-    index = result.add_int_range(index, range.start, range.end)
-  }
+  result.add_in_place(other)
   result
 }
 
@@ -213,9 +204,7 @@ pub fn CharacterSet::add_in_place(
 ///|
 pub fn CharacterSet::assign(self : CharacterSet, other : CharacterSet) -> Unit {
   self.ranges.clear()
-  for range in other.ranges {
-    self.ranges.push(range)
-  }
+  self.ranges.append(other.ranges)
 }
 
 ///|
@@ -445,23 +434,21 @@ pub fn CharacterSet::simplify_ignoring(
 ) -> CharacterSet {
   let result = []
   let mut prev_range : CharRange? = None
-  let items : Array[CharRange?] = self.ranges.map(r => Some(r))
-  items.push(None)
-  for item in items {
-    if item is Some(range) {
-      if ruled_out_characters.contains_codepoint_range(range.start, range.end) {
-        continue
-      }
-      if prev_range is Some(prev) &&
-        ruled_out_characters.contains_codepoint_range(prev.end, range.start) {
+  for range in self.ranges {
+    if ruled_out_characters.contains_codepoint_range(range.start, range.end) {
+      continue
+    }
+    if prev_range is Some(prev) {
+      if ruled_out_characters.contains_codepoint_range(prev.end, range.start) {
         prev_range = Some({ start: prev.start, end: range.end, })
         continue
       }
-    }
-    if prev_range is Some(prev) {
       result.push(prev)
     }
-    prev_range = item
+    prev_range = Some(range)
+  }
+  if prev_range is Some(prev) {
+    result.push(prev)
   }
   { ranges: result, }
 }
@@ -603,7 +590,7 @@ pub fn NfaCursor::transitions_and_any_sep(
   self : NfaCursor,
 ) -> (Array[NfaTransition], Bool) {
   let raw = self.raw_transitions()
-  let any_sep = raw.iter().any(t => t.1)
+  let any_sep = raw.any(t => t.1)
   (group_transitions(raw), any_sep)
 }
 
@@ -672,10 +659,7 @@ fn group_transitions(
       if result[j].states == result[i].states &&
         result[j].is_separator == result[i].is_separator &&
         result[j].precedence == result[i].precedence {
-        result[j] = {
-          ..result[j],
-          characters: result[j].characters.add(result[i].characters),
-        }
+        result[j].characters.add_in_place(result[i].characters)
         ignore(swap_remove(result, i))
         i -= 1
         break

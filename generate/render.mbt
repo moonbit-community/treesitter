@@ -92,46 +92,6 @@ priv struct Generator {
 }
 
 ///|
-/// Rust's `str` ordering (byte-wise UTF-8, i.e. code point order). MoonBit's
-/// `String::compare` is shortlex over UTF-16 code units, so it can't be used
-/// where upstream sorts strings.
-fn Generator::compare_strs(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  for ;; {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => if x != y { return x.to_int().compare(y.to_int()) }
-    }
-  }
-}
-
-///|
-/// Rust's `binary_search_by` on a sorted array, returning the insertion
-/// index when no element compares equal (`Err(i)`), and `None` otherwise.
-fn[T] Generator::insertion_point(
-  array : Array[T],
-  cmp : (T) -> Int32,
-) -> Int32? {
-  let mut lo = 0
-  let mut hi = array.length()
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    let c = cmp(array[mid])
-    if c < 0 {
-      lo = mid + 1
-    } else if c > 0 {
-      hi = mid
-    } else {
-      return None
-    }
-  }
-  Some(lo)
-}
-
-///|
 fn Generator::new(
   name : StrId,
   tables : Tables,
@@ -225,10 +185,10 @@ fn Generator::init(self : Generator) -> Unit {
     // Build a list of all field names
     for field_name in production_info.field_map.keys() {
       let field_name_str = self.str_pool.resolve(field_name)
-      if Generator::insertion_point(self.field_names, sid => {
-          Generator::compare_strs(self.str_pool.resolve(sid), field_name_str)
+      if self.field_names.binary_search_by(sid => {
+          rust_str_cmp(self.str_pool.resolve(sid), field_name_str)
         })
-        is Some(i) {
+        is Err(i) {
         self.field_names.insert(i, field_name)
       }
     }
@@ -244,8 +204,8 @@ fn Generator::init(self : Generator) -> Unit {
         // identifiers.
         None => {
           let alias_str = self.str_pool.resolve(alias.value)
-          if Generator::insertion_point(self.unique_aliases, candidate => {
-              let c = Generator::compare_strs(
+          if self.unique_aliases.binary_search_by(candidate => {
+              let c = rust_str_cmp(
                 self.str_pool.resolve(candidate.value),
                 alias_str,
               )
@@ -255,7 +215,7 @@ fn Generator::init(self : Generator) -> Unit {
                 candidate.is_named.compare(alias.is_named)
               }
             })
-            is Some(i) {
+            is Err(i) {
             self.unique_aliases.insert(i, alias)
           }
           if alias.is_named {
@@ -288,8 +248,7 @@ fn Generator::init(self : Generator) -> Unit {
   // Assign an id to each unique reserved word set
   self.reserved_word_sets.push(TokenSet::new())
   for state in self.parse_table.states {
-    let id = match
-      self.reserved_word_sets.search_by(set => set == state.reserved_words) {
+    let id = match self.reserved_word_sets.search(state.reserved_words) {
       Some(ix) => ix
       None => {
         self.reserved_word_sets.push(state.reserved_words.copy())
@@ -308,7 +267,7 @@ fn Generator::init(self : Generator) -> Unit {
       }
     }
     let keys = supertype_map.keys().collect()
-    stable_sort_by(keys, Generator::compare_strs)
+    stable_sort_by(keys, rust_str_cmp)
     for key in keys {
       self.supertype_map.push((key, supertype_map[key]))
     }
@@ -318,12 +277,10 @@ fn Generator::init(self : Generator) -> Unit {
 
   // Determine which states should use the "small state" representation, and which should
   // use the normal array representation.
-  let threshold = if small_state_threshold <
-    self.parse_table.symbols.length() / 2 {
-    small_state_threshold
-  } else {
-    self.parse_table.symbols.length() / 2
-  }
+  let threshold = @cmp.minimum(
+    small_state_threshold,
+    self.parse_table.symbols.length() / 2,
+  )
   let mut large_state_count = 0
   for i, s in self.parse_table.states {
     if i <= 1 ||
@@ -438,27 +395,19 @@ fn Generator::symbols_for_alias(
 ///|
 /// Rust's `{:0width$x}`.
 fn Generator::hex(value : Int32, width : Int32) -> String {
-  let digits = value.to_string(radix=16)
-  if digits.length() >= width {
-    digits
-  } else {
-    "0".repeat(width - digits.length()) + digits
-  }
+  value.to_string(radix=16).pad_start(width, '0')
 }
 
 ///|
 fn Generator::sanitize_identifier(self : Generator, name : StrId) -> String {
   let name = self.str_pool.resolve(name)
   let result = StringBuilder()
-  // Upstream checks `result.ends_with('_')`; track the last pushed character.
-  let mut last : Char? = None
+  // Upstream checks `!result.is_empty() && !result.ends_with('_')`.
+  let mut needs_underscore = false
   for c in name {
-    if (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      c == '_' {
+    if c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' {
       result.write_char(c)
-      last = Some(c)
+      needs_underscore = c != '_'
     } else {
       let code = c.to_int()
       let replacement = match c {
@@ -530,22 +479,22 @@ fn Generator::sanitize_identifier(self : Generator, name : StrId) -> String {
         '\u{feff}' => "BOM"
         _ if code >= 0x80 && code <= 0xFFFF => {
           result.write_string("u\{Generator::hex(code, 4)}")
-          last = Some('0')
+          needs_underscore = true
           continue
         }
         _ if code >= 0x10000 => {
           result.write_string("U\{Generator::hex(code, 8)}")
-          last = Some('0')
+          needs_underscore = true
           continue
         }
         // ' ' in a longer name
         _ => continue
       }
-      if last is Some(l) && l != '_' {
+      if needs_underscore {
         result.write_char('_')
       }
       result.write_string(replacement)
-      last = Some('A')
+      needs_underscore = true
     }
   }
   result.to_string()

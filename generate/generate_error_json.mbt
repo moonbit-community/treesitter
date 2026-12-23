@@ -243,9 +243,9 @@ pub fn generate_error_json(e : Error) -> Json? {
 }
 
 ///|
-/// `{"name": Json::string(payload)}`: a variant with data.
+/// `{"name": payload}`: a variant with data.
 fn variant(name : String, payload : Json) -> Json {
-  Json::object(Map::from_array([(name, payload)]))
+  Json::object(Map([(name, payload)]))
 }
 
 ///|
@@ -313,17 +313,6 @@ fn pattern_span_json(span : PatternSpan?) -> Json {
 ///|
 fn regex_error_kind_json(kind : RegexErrorKind) -> Json {
   match kind {
-    NestLimitExceeded(limit) =>
-      variant("NestLimitExceeded", Json::number(limit.to_double()))
-    Other(message) => variant("Other", Json::string(message))
-    kind => Json::string(regex_error_kind_name(kind))
-  }
-}
-
-///|
-/// The variant name of a unit `RegexErrorKind`.
-fn regex_error_kind_name(kind : RegexErrorKind) -> String {
-  match kind {
     CaptureLimitExceeded => "CaptureLimitExceeded"
     ClassEscapeInvalid => "ClassEscapeInvalid"
     ClassRangeInvalid => "ClassRangeInvalid"
@@ -365,8 +354,9 @@ fn regex_error_kind_name(kind : RegexErrorKind) -> String {
     FlagDuplicate => "FlagDuplicate"
     FlagRepeatedNegation => "FlagRepeatedNegation"
     GroupNameDuplicate => "GroupNameDuplicate"
-    NestLimitExceeded(_) => "NestLimitExceeded"
-    Other(_) => "Other"
+    NestLimitExceeded(limit) =>
+      variant("NestLimitExceeded", Json::number(limit.to_double()))
+    Other(message) => variant("Other", Json::string(message))
   }
 }
 

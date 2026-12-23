@@ -133,10 +133,9 @@ fn validate_indirect_recursion(
     let path = []
     if get_cycle(start_symbol, epsilon_transitions, visited, path)
       is Some((start_idx, end_idx)) {
-      let cycle_symbols = path[start_idx:end_idx + 1]
-        .iter()
-        .map(s => grammar.pool.resolve(s))
-        .to_array()
+      let cycle_symbols = path[start_idx:end_idx + 1].map(s => {
+        grammar.pool.resolve(s)
+      })
       raise IndirectRecursionError(cycle_symbols)
     }
   }
@@ -288,13 +287,11 @@ fn EmptyMatches::rule(self : EmptyMatches, index : Int32) -> Bool {
     let since = self.provisional.length()
     self.depth += 1
     let (start, end) = self.productions.var_prods[index]
-    let empty = self.productions.productions[start:end]
-      .iter()
-      .any(p => {
-        self.productions.steps[p.steps_start:p.steps_start + p.steps_len]
-        .iter()
-        .all(step => self.symbol(step.symbol))
+    let empty = self.productions.productions[start:end].any(p => {
+      self.productions.steps[p.steps_start:p.steps_start + p.steps_len].all(step => {
+        self.symbol(step.symbol)
       })
+    })
     self.depth -= 1
     if empty {
       self.empty_rules.set(index, true)
@@ -330,30 +327,9 @@ fn compare_precedence_entries(
 ) -> Int32 {
   match (a, b) {
     (Name(a), Name(b)) | (Symbol(a), Symbol(b)) =>
-      compare_str_bytes(grammar.pool.resolve(a), grammar.pool.resolve(b))
+      rust_str_cmp(grammar.pool.resolve(a), grammar.pool.resolve(b))
     (Name(_), Symbol(_)) => -1
     (Symbol(_), Name(_)) => 1
-  }
-}
-
-///|
-/// Rust's `str::cmp`: lexicographic over the UTF-8 bytes, which is the same as
-/// comparing code points.
-fn compare_str_bytes(a : String, b : String) -> Int32 {
-  let ai = a.iter()
-  let bi = b.iter()
-  for ;; {
-    match (ai.next(), bi.next()) {
-      (None, None) => return 0
-      (None, Some(_)) => return -1
-      (Some(_), None) => return 1
-      (Some(x), Some(y)) => {
-        let c = x.to_int().compare(y.to_int())
-        if c != 0 {
-          return c
-        }
-      }
-    }
   }
 }
 

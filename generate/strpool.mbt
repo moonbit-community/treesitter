@@ -41,24 +41,22 @@ pub fn StrPool::new() -> StrPool {
 
 ///|
 pub fn StrPool::intern(self : StrPool, s : StringView) -> StrId {
-  let s = s.to_owned()
-  match self.ids.get(s) {
-    Some(id) => id
-    None => {
-      // The pool is specialized for use only in the generate crate. A
-      // pool that has accumulated more than 4GB of data is not a use
-      // case we support.
-      let end = self.buf_len + utf8_length(s)
-      if end > 0xFFFFFFFFL {
-        abort("called `Option::unwrap()` on a `None` value")
-      }
-      self.buf_len = end
-      self.strings.push(s)
-      let id = StrId(self.strings.length())
-      self.ids[s] = id
-      id
-    }
+  if self.ids.get_from_string(s) is Some(id) {
+    return id
   }
+  let s = s.to_owned()
+  // The pool is specialized for use only in the generate crate. A
+  // pool that has accumulated more than 4GB of data is not a use
+  // case we support.
+  let end = self.buf_len + utf8_length(s)
+  if end > 0xFFFFFFFFL {
+    abort("called `Option::unwrap()` on a `None` value")
+  }
+  self.buf_len = end
+  self.strings.push(s)
+  let id = StrId(self.strings.length())
+  self.ids[s] = id
+  id
 }
 
 ///|

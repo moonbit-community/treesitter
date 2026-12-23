@@ -56,7 +56,6 @@ fn Generator::lex_state_code(
     if action.in_main_token &&
       chars
       .ranges()
-      .iter()
       .all(r => {
         let (start, end) = r
         end <= start + 1 && end <= 0xFFFF

@@ -49,17 +49,10 @@ fn render_tables(identifier : String, text : String, source : String) -> String 
       $|
     ),
   )
-  let mut i = 0
-  while i < text.length() {
-    let end = if i + line_width < text.length() {
-      i + line_width
-    } else {
-      text.length()
-    }
+  for i = 0; i < text.length(); i = i + line_width {
     sb.write_string("  #|")
-    sb.write_string(text.unsafe_substring(start=i, end~))
+    sb.write_stringview(text.clamped_view(start=i, end=i + line_width))
     sb.write_char('\n')
-    i = end
   }
   sb.to_string()
 }
@@ -70,9 +63,8 @@ fn render_tables(identifier : String, text : String, source : String) -> String 
 fn extract_tables(source : String) -> String {
   let sb = StringBuilder()
   for line in source.split("\n") {
-    let line = line.trim_start(chars=" ")
-    if line.has_prefix("#|") {
-      sb.write_stringview(line[2:])
+    if line.trim_start(chars=" ").strip_prefix("#|") is Some(rest) {
+      sb.write_stringview(rest)
     }
   }
   sb.to_string()
@@ -87,12 +79,10 @@ async fn emit(args : ArrayView[String]) -> Unit {
     )
   }
   let grammar_json = @fs.read_file(grammar_path).text()
-  let semantic_version = parse_version(version)
-  let generated = match semantic_version {
-    Some(v) =>
-      @generate.generate_from_grammar_json(grammar_json, semantic_version=v)
-    None => @generate.generate_from_grammar_json(grammar_json)
-  }
+  let generated = @generate.generate_from_grammar_json(
+    grammar_json,
+    semantic_version?=parse_version(version),
+  )
   let text = generated.language.to_compact_base64()
   // Check the round trip before writing anything.
   guard @language.Language::from_compact_base64(text) == generated.language else {
@@ -137,42 +127,39 @@ async fn bench(paths : ArrayView[String]) -> Unit {
     "language\tjson_bytes\tcompact_bytes\tbase64_chars\tjson_decode_ms\tcompact_decode_ms\tencode_ms",
   )
   for path in paths {
-    let json_text = @fs.read_file(path).text()
+    let raw = @fs.read_file(path)
+    let json_text = raw.text()
     let t0 = @env.now()
     let language : @language.Language = @json.from_json(@json.parse(json_text))
     let t1 = @env.now()
     let compact = language.to_compact()
-    let text = @language.Language::from_compact_base64(
-      language.to_compact_base64(),
-    )
-    let t2 = @env.now()
-    guard text == language else { fail("round trip failed for \{path}") }
     let base64 = language.to_compact_base64()
+    let decoded = @language.Language::from_compact_base64(base64)
+    let t2 = @env.now()
+    guard decoded == language else { fail("round trip failed for \{path}") }
     let runs = 5
     let t3 = @env.now()
     for _ in 0..<runs {
       ignore(@language.Language::from_compact_base64(base64))
     }
     let t4 = @env.now()
-    let name = path.split("/").last().unwrap().to_owned()
+    let name = path.rev_after("/").unwrap_or(path.clamped_view())
     println(
-      "\{name}\t\{@utf8.encode(json_text).length()}\t\{compact.length()}\t\{base64.length()}\t\{t1 - t0}\t\{(t4 - t3) / runs.to_uint64()}\t\{t2 - t1}",
+      "\{name}\t\{raw.binary().length()}\t\{compact.length()}\t\{base64.length()}\t\{t1 - t0}\t\{(t4 - t3) / runs.to_uint64()}\t\{t2 - t1}",
     )
   }
 }
 
 ///|
 async fn main {
-  let args = @env.args()
-  guard args.length() >= 2 else {
+  guard @env.args() is [_, command, .. rest] else {
     println("usage: grammar_modules emit|dump|bench ...")
     return
   }
-  let rest = args[2:]
-  match args[1] {
+  match command {
     "emit" => emit(rest)
     "dump" => dump(rest)
     "bench" => bench(rest)
-    command => fail("unknown command \{command}")
+    _ => fail("unknown command \{command}")
   }
 }

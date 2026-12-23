@@ -56,19 +56,13 @@ fn extract_default_aliases(
         continue
       }
       if step.alias is Some(alias) {
-        let found = for i, entry in status.aliases {
+        for i, entry in status.aliases {
           if entry.0 == alias {
-            break Some(i)
+            status.aliases[i] = (entry.0, entry.1 + 1)
+            break
           }
         } nobreak {
-          None
-        }
-        match found {
-          Some(i) => {
-            let (a, count) = status.aliases[i]
-            status.aliases[i] = (a, count + 1)
-          }
-          None => status.aliases.push((alias, 1))
+          status.aliases.push((alias, 1))
         }
       } else {
         status.appears_unaliased = true
@@ -123,27 +117,21 @@ fn extract_default_aliases(
     for i, prod in productions {
       for j in 0..<prod.steps_len {
         let step = out.steps[prod.steps_start + j]
-        let symbol = step.symbol
-        let status = status_for(symbol)
+        let status = status_for(step.symbol)
 
         // If this step is aliased as the symbol's default alias, then remove that alias.
-        let default_alias = match status.aliases.get(0) {
-          Some(t) => Some(t.0)
-          None => None
-        }
-        if step.alias is Some(_) && step.alias == default_alias {
-          let mut other_productions_must_use_this_alias_at_this_index = false
+        if step.alias is Some(alias) &&
+          status.aliases is [(default_alias, _)] &&
+          alias == default_alias {
           for other_i, other_prod in productions {
-            if other_i != i &&
-              other_prod.steps_len > j &&
-              out.steps[other_prod.steps_start + j].alias == step.alias &&
-              result.get(out.steps[other_prod.steps_start + j].symbol) !=
-              step.alias {
-              other_productions_must_use_this_alias_at_this_index = true
-              break
+            if other_i != i && other_prod.steps_len > j {
+              let other_step = out.steps[other_prod.steps_start + j]
+              if other_step.alias == step.alias &&
+                result.get(other_step.symbol) != step.alias {
+                break
+              }
             }
-          }
-          if !other_productions_must_use_this_alias_at_this_index {
+          } nobreak {
             alias_positions_to_clear.push(prod.steps_start + j)
           }
         }
