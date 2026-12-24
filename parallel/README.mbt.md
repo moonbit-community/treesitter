@@ -51,8 +51,12 @@ async test "count words" {
 - There is one worker for each processor, or as many as `workers` says. Starting
   one takes some milliseconds; `items_per_worker` keeps a few quick items in one
   process.
-- When no worker can be started, the program does the work itself. So it does on
-  WebAssembly, and in a job that runs another job.
+- On WebAssembly, workers run in `moonrun`, which has to be in the `PATH`. They
+  do not get options that `moonrun` itself was given, such as `--stack-size`,
+  and no `--policy`: one that lets a program start processes does not hold for
+  its workers.
+- When no worker can be started, the program does the work itself. So it does in
+  a job that runs another job.
 - A worker reads its items from standard input: a job must not read it. What it
   prints appears on the standard output of the program, in no particular order.
 - Using a job that `serve` does not know raises `NotServed`.

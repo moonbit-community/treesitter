@@ -2,14 +2,21 @@
 // starts itself again as workers.
 
 ///|
-/// Processes on WebAssembly take longer to start, and can only be started when
-/// `moonrun` is known.
+/// The program and the arguments that start this program again as a worker.
 #cfg(target="native")
-let has_workers = true
+fn worker_command() -> (String, Array[String])? {
+  guard @env.args() is [program, ..] else { return None }
+  Some((program, [worker_argument]))
+}
 
 ///|
+/// On WebAssembly the first argument is the path of the module, which needs
+/// `moonrun` to run. That is how `moon run` and `moonx` do it too.
 #cfg(not(target="native"))
-let has_workers = false
+fn worker_command() -> (String, Array[String])? {
+  guard @env.args() is [program, ..] else { return None }
+  Some(("moonrun", [program, "--", worker_argument]))
+}
 
 ///|
 /// How long to wait until a worker is ready, in milliseconds. Another program
@@ -98,11 +105,11 @@ priv struct Worker {
 /// cannot be started again by the name it was started with, or when that is
 /// another program.
 async fn Worker::start(group : @async.TaskGroup, first : Bytes) -> Worker? {
-  guard @env.args() is [program, ..] else { return None }
+  guard worker_command() is Some((program, arguments)) else { return None }
   let process = @process.spawn(
     group,
     program,
-    [worker_argument],
+    arguments,
     stdin=FeedFromParent,
     stdout=Collect,
     cancel_handler=@process.graceful_cancel(timeout=1_000),

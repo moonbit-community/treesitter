@@ -137,7 +137,7 @@ async fn number_of_workers(
   items_per_worker : Int32,
 ) -> Int32 {
   // The processors are busy with the other workers already.
-  if !has_workers || is_worker() {
+  if is_worker() {
     return 1
   }
   match wanted {

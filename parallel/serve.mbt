@@ -48,7 +48,7 @@ pub async fn serve(jobs : Array[&Served]) -> Unit {
   for job in jobs {
     served.insert(job.name())
   }
-  if has_workers && is_worker() {
+  if is_worker() {
     let status = answer(jobs) catch {
       // Nobody reads the answers any more, for example.
       _ => 1
