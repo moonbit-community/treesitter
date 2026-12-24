@@ -126,9 +126,10 @@ printf 'fn main {\n  println(1)\n}\n' > other/a.mbt
 expect 1 scan -l moonbit -e 'println($X)' --strict other
 contains err '1 finding from 1 rule in 1 file'
 lacks err 'a.ml'
-# A file given by name is listed.
-expect 0 scan -c rules.yaml --strict other/a.mbt
-contains err 'skipped other/a.mbt: no rule for `moonbit`'
+# A file given by name is listed, and not read either: this one is broken.
+expect 0 scan -l moonbit -e 'println($X)' --strict other/a.ml
+contains err '0 findings from 1 rule in 0 files; skipped 1 file'
+contains err 'skipped other/a.ml: no rule for `ocaml`'
 expect 0 scan -c rules.yaml --json other/a.mbt
 contains out '"path": "other/a.mbt"'
 printf 'a\n' > other/a.txt
