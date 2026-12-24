@@ -1,0 +1,68 @@
+name: Publish the linter demo
+# Builds the linter's web page from main and puts it on the `gh-pages` branch,
+# which GitHub Pages serves at https://moonbit-community.github.io/treesitter/.
+# A build that gives the same files publishes nothing. It does not wait for the
+# checks of ci.yml, only for the page's own tests.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # One at a time, the newest last.
+  group: demo
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'moonbit-community/treesitter' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # to push gh-pages
+      pages: write # to start the build of the site
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # What builds the page has no use for the token.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Install MoonBit
+        run: |
+          curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - run: moon version --all
+      - run: moon update
+      - name: Test the page
+        run: |
+          moon test --target js --deny-warn lint/demo
+          moon test --target js --deny-warn lint/demo/highlight
+      - name: Build the page
+        run: sh tools/lint/demo.sh "$RUNNER_TEMP/demo"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - name: Publish
+        working-directory: gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # All files are replaced, so that a file the page lost goes too.
+          git rm -r --quiet .
+          cp -R "$RUNNER_TEMP/demo/." .
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The page has not changed."
+            exit
+          fi
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet -m "Publish the linter demo from $(echo "$GITHUB_SHA" | cut -c1-7)"
+          git push origin HEAD:gh-pages
+          # A push with the token of a workflow does not start this by itself.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
