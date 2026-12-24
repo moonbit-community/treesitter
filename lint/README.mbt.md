@@ -41,11 +41,11 @@ treesitter-lint test rules/                        # rules against annotated fil
 | 2 | the result is incomplete: bad command line, invalid rule, unreadable file, or a rule that took too many steps | invalid rule or unreadable file |
 
 A file with syntax errors is checked except around the errors, with a warning;
-`--strict` turns this into status 2. In directories, only files of known
-languages are checked, and hidden directories, `_build`, `_opam` and
+`--strict` turns this into status 2. In directories, only files in a language
+that has a rule are checked, and hidden directories, `_build`, `_opam` and
 `node_modules` are left out, as is what ignore files list (see
-[below](#which-files-are-checked)). Files over `--max-target-bytes` (1,000,000) are
-skipped and listed.
+[below](#which-files-are-checked)). Files over `--max-target-bytes` (1,000,000)
+are skipped and listed, as are files given by name in a language without rules.
 
 `--autofix` applies fixes that do not overlap; run it again for nested ones.
 Code next to a syntax error is never rewritten.

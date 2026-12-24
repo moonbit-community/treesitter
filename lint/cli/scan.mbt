@@ -275,7 +275,9 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
     for path in values(matches, "paths") {
       find_files(
         path,
-        name => language_of(name) is Some(_),
+        name => {
+          language_of(name) is Some(language) && has_rules(rules, language)
+        },
         files,
         (path, message) => state.problem(file_problem(path, message)),
         filter~,
@@ -290,13 +292,23 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
     dry_run: has_flag(matches, "dryrun"),
   }
   for path, relatives in files {
+    guard language_of(path) is Some(language) else {
+      state.skipped.push((path, "unknown language"))
+      continue
+    }
+    // Only a file given by name can be one of these.
+    if !has_rules(rules, language) {
+      state.skipped.push((path, "no rule for `\{language.name}`"))
+      continue
+    }
     let rules = rules.filter(rule => {
+      rule.language.name == language.name &&
       relatives.iter().any(relative => rule.paths.accepts(relative))
     })
     if rules.is_empty() {
       continue
     }
-    state.file(path, rules, options)
+    state.file(path, language, rules, options)
     flush()
   }
   if state.json {
@@ -313,6 +325,11 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
   } else {
     exit_ok
   }
+}
+
+///|
+fn has_rules(rules : Array[@lint.Rule], language : @lint.Language) -> Bool {
+  rules.iter().any(rule => rule.language.name == language.name)
 }
 
 ///|
@@ -342,18 +359,14 @@ priv struct ScanOptions {
 }
 
 ///|
-/// Check one file.
+/// Check one file with rules for its language.
 async fn Scan::file(
   self : Scan,
   path : String,
+  language : @lint.Language,
   rules : Array[@lint.Rule],
   options : ScanOptions,
 ) -> Unit {
-  guard language_of(path) is Some(language) else {
-    self.skipped.push((path, "unknown language"))
-    return
-  }
-  let rules = rules.filter(rule => rule.language.name == language.name)
   if options.max_bytes > 0 &&
     (@fs.file_size(path) catch { _ => 0L }) > options.max_bytes.to_int64() {
     self.skipped.push((path, "larger than \{options.max_bytes} bytes"))
