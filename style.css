@@ -6,11 +6,17 @@
   --muted: light-dark(#52676f, #93a9b1);
   --line: light-dark(#cdd8db, #29424d);
   --accent: light-dark(#0b6478, #6fcbe0);
-  --mark: light-dark(#ffd968, #7a5a00);
-  --mark-active: light-dark(#ffb42e, #b07f00);
+  --mark: light-dark(#ffe38f, #4a3c0c);
+  --mark-active: light-dark(#ffcb5c, #5c4804);
   --error: light-dark(#b3261e, #ff9a8f);
   --warning: light-dark(#8a5a00, #f2be4b);
   --info: light-dark(#0b6478, #6fcbe0);
+  --keyword: light-dark(#8a2a6b, #f09ccb);
+  --string: light-dark(#2b6122, #a3d48e);
+  --number: light-dark(#94340c, #f5b08a);
+  --type: light-dark(#0b5a8a, #8cc8f5);
+  --function: light-dark(#4a3fa0, #c0b6ff);
+  --comment: light-dark(#4d5b65, #a9b9bf);
   --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -91,11 +97,13 @@ textarea {
   width: 100%;
   border: 0;
   background: none;
-  color: inherit;
+  color: transparent;
+  caret-color: var(--text);
   resize: vertical;
 }
+textarea::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: transparent; }
 textarea:focus-visible { outline-offset: -2px; }
-#pattern { font-size: 1.05rem; white-space: pre-wrap; }
+#pattern, #pattern-text { font-size: 1.05rem; white-space: pre-wrap; overflow-wrap: break-word; scrollbar-gutter: stable; }
 #rules { height: 21rem; }
 .hints { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin: 0; padding: .2rem .9rem .8rem; color: var(--muted); font-size: .85rem; }
 .hints div { display: flex; gap: .4rem; }
@@ -106,13 +114,24 @@ textarea:focus-visible { outline-offset: -2px; }
 
 .editor { display: flex; flex: 1; min-height: 26rem; }
 #gutter { padding-right: .4rem; color: var(--muted); text-align: right; overflow: hidden; user-select: none; height: 0; min-height: 100%; }
-.layers { position: relative; flex: 1; min-width: 0; }
-.layers > * { position: absolute; inset: 0; height: 100%; overflow: auto; }
-#marks { overflow: hidden; color: transparent; pointer-events: none; }
+.editor .layers { flex: 1; min-width: 0; }
+.editor .layers > * { height: 100%; }
 #code { resize: none; }
-mark { background: var(--mark); color: transparent; border-radius: 2px; }
-mark.active { background: var(--mark-active); }
-mark.broken { background: none; text-decoration: underline wavy var(--error); }
+
+/* A text box over the copy of its text that has the colors. */
+.layers { position: relative; }
+.layers > textarea { position: relative; overflow: auto; }
+.layers > pre { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.layers .keyword { color: var(--keyword); }
+.layers :is(.string, .regexp, .escape) { color: var(--string); }
+.layers .number { color: var(--number); }
+.layers .type { color: var(--type); }
+.layers .function { color: var(--function); }
+.layers :is(.comment, .meta, .attribute) { color: var(--comment); }
+.layers .hole { color: var(--accent); font-weight: 600; }
+.layers .match { background: var(--mark); }
+.layers .active { background: var(--mark-active); }
+.layers .broken { text-decoration: underline wavy var(--error); }
 
 #findings { flex: 1; margin: 0; padding: 0; list-style: none; max-height: 34rem; overflow: auto; }
 #findings li + li { border-top: 1px solid var(--line); }

@@ -34,7 +34,10 @@
       <label>Example <select id="example"></select></label>
     </div>
     <div id="panel-pattern" role="tabpanel" aria-labelledby="tab-pattern">
-      <textarea id="pattern" class="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern"></textarea>
+      <div class="layers">
+        <pre id="pattern-text" class="code" aria-hidden="true"></pre>
+        <textarea id="pattern" class="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern"></textarea>
+      </div>
       <dl class="hints">
         <div><dt><code>$X</code></dt><dd>any code, the same each time</dd></div>
         <div><dt><code>...</code></dt><dd>any number of arguments, elements or statements</dd></div>
@@ -42,7 +45,10 @@
       </dl>
     </div>
     <div id="panel-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
-      <textarea id="rules" class="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Rules in YAML"></textarea>
+      <div class="layers">
+        <pre id="rules-text" class="code" aria-hidden="true"></pre>
+        <textarea id="rules" class="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Rules in YAML"></textarea>
+      </div>
     </div>
     <ul id="errors" role="alert"></ul>
   </section>
