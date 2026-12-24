@@ -4,12 +4,17 @@ import {
   "moonbit-community/treesitter-lint/ocaml",
   "moonbit-community/treesitter-lint/rules",
   "moonbitlang/core/argparse",
+  "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/io",
   "moonbitlang/core/async/os_error",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/async/stdio",
+  "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
 }
 
 supported_targets = "+native+wasm"

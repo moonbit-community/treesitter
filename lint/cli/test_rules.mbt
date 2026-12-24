@@ -56,7 +56,8 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
   let mut failures = 0
   let mut untested = 0
   for path, _ in files {
-    let file = read_rules(path, failed)
+    guard read_rule_text(path, failed) is Some(text) else { continue }
+    let file = parse_rules(path, text, failed)
     let rules = file.rules
     let targets = test_targets(path)
     // For each rule: whether a test file mentions it, and what is wrong.
