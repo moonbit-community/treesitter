@@ -67,6 +67,18 @@ test "the ranges around and inside a range" {
         !expected.is_empty(),
       )
       assert_true(calls <= 1)
+      // Also after others that are not.
+      let mut taken = false
+      let mut late = false
+      assert_eq(
+        index.any_around(range, budget, i => {
+          late = late || taken
+          taken = i % 3 == 0
+          taken
+        }),
+        expected.iter().any(i => i % 3 == 0),
+      )
+      assert_false(late)
 
       // The condition of `Evaluation::intersect`.
       fn useful(i : Int32) {
@@ -82,6 +94,21 @@ test "the ranges around and inside a range" {
   }
   // They are not all empty.
   assert_true(around > 10_000 && nested > 10_000)
+}
+
+///|
+/// A look at every range would take as many steps.
+test "steps for equal ranges" {
+  let count = 1000
+  let ranges = Array::make(count, Range::{
+    start: 0,
+    end: 100,
+    bindings: Map([]),
+    inside: false,
+  })
+  let budget = Budget::new(count)
+  let found = RangeIndex::new(ranges).nested(ranges[0], budget)
+  assert_eq(found.length(), count)
 }
 
 ///|

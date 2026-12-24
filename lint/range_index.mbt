@@ -102,8 +102,12 @@ fn RangeIndex::nested(
       if other.start > range.end {
         break
       }
+      if range.is_in(other) {
+        // Found above.
+        continue
+      }
       budget.step()
-      if other.is_in(range) && !range.is_in(other) {
+      if other.is_in(range) {
         found.push(self.order[i])
       }
     }

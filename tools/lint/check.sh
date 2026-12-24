@@ -175,7 +175,7 @@ rules:
       - pattern: List.length $X = 0
       - pattern-not-inside: let g = ...
       - pattern-not: List.length y = 0
-      - pattern-not-inside: if $C then $A else $B
+      - pattern-not-inside: List.length y
 EOF
 expect 1 scan -c many.yaml --max-steps 200000 many.ml
 contains err '3000 findings from 2 rules in 1 file'

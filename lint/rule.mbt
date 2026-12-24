@@ -280,6 +280,9 @@ fn Evaluation::formula(
       guard all.get(0) is Some(first) else { return [] }
       let mut ranges = first
       for i in 1..<all.length() {
+        if ranges.is_empty() {
+          return []
+        }
         ranges = self.intersect(ranges, all[i])
       }
       for formula in negative {
