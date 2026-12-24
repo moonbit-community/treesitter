@@ -9,9 +9,17 @@ case ${1:-} in
   *) output=$from/$1 ;;
 esac
 moon build --target js --release lint/demo
+moon build --target js --release lint/demo/highlight
 mkdir -p "$output"
 cp lint/demo/web/* "$output/"
 cp _build/js/release/build/moonbit-community/treesitter-lint/demo/demo.js "$output/demo.js"
+# The tokenizers come with a license to keep.
+{
+  echo '/*'
+  cat .mooncakes/bobzhang/codemirror-lang/LICENSE
+  echo '*/'
+  cat _build/js/release/build/moonbit-community/treesitter-lint-highlight/treesitter-lint-highlight.js
+} > "$output/highlight.js"
 # GitHub Pages: serve the files as they are.
 touch "$output/.nojekyll"
 echo "$output"

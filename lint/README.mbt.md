@@ -10,7 +10,8 @@ It is syntactic only: there is no type checking, no typed metavariables, no
 name resolution, no taint tracking and no constant propagation.
 
 Try it in the browser: <https://moonbit-community.github.io/treesitter/>.
-`sh tools/lint/demo.sh DIRECTORY` builds that page from [demo](demo).
+`sh tools/lint/demo.sh DIRECTORY` builds that page from [demo](demo). Its colors are
+from [codemirror.mbt](https://github.com/bobzhang/codemirror.mbt).
 
 ## Command line
 

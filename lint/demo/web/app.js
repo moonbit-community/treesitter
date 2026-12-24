@@ -88,7 +88,72 @@ function runSoon() {
   timer = setTimeout(run, 150);
 }
 
-// The code, with the matches behind it
+// The texts. A text box cannot have colors, so its text is transparent and a copy
+// behind it is what one sees.
+
+// Until this is loaded, and if it cannot be, the texts have one color.
+let highlight = () => [];
+import('./highlight.js').then(module => {
+  highlight = (name, text) => JSON.parse(module.highlight(name, text));
+  drawCode();
+  drawQuery();
+}, () => {});
+
+// Text that is too long to be colored at every key.
+const longest = 50000;
+let colored = {};
+
+// `code` is often drawn again with other marks only.
+function codeTokens(text) {
+  if (colored.text !== text || colored.language !== language || colored.highlight !== highlight) {
+    const tokens = text.length > longest ? [] : highlight(language, text);
+    colored = { text, language, highlight, tokens };
+  }
+  return colored.tokens;
+}
+
+// Fill `target` with a text. The classes of a piece are all those of the ranges
+// `[from, to, class]` around it.
+function draw(target, text, ranges) {
+  // Ranges can be nested: cut the text wherever one starts or ends.
+  const events = ranges.flatMap(([from, to, name]) => [[from, name, 1], [to, name, -1]]).sort((a, b) => a[0] - b[0]);
+  const open = new Map();
+  const pieces = document.createDocumentFragment();
+  let at = 0;
+  const write = end => {
+    if (end <= at) return;
+    const names = [...open.keys()].join(' ');
+    const piece = text.slice(at, end);
+    pieces.append(names ? element('span', names, piece) : piece);
+    at = end;
+  };
+  for (const [offset, name, change] of events) {
+    write(offset);
+    const count = (open.get(name) ?? 0) + change;
+    if (count) open.set(name, count);
+    else open.delete(name);
+  }
+  write(text.length);
+  // The last line is not there without something in it.
+  pieces.append('\n\n');
+  target.replaceChildren(pieces);
+}
+
+function drawQuery() {
+  const text = fields[kind].value;
+  const ranges = text.length > longest ? [] : highlight(kind === 'rules' ? 'yaml' : language, text);
+  for (const { index, 0: hole } of text.matchAll(/\$(?:\.\.\.)?[A-Z_][A-Z_0-9]*\b|\.\.\./g)) {
+    ranges.push([index, index + hole.length, 'hole']);
+  }
+  draw($(`${kind}-text`), text, ranges);
+  syncQuery();
+}
+
+function syncQuery() {
+  $(`${kind}-text`).scrollTop = fields[kind].scrollTop;
+  $(`${kind}-text`).scrollLeft = fields[kind].scrollLeft;
+}
+
 
 // Where to draw an error: something missing has no width of its own.
 function visible(text, { from, to }) {
@@ -102,30 +167,15 @@ function drawCode() {
   const text = code.value;
   const lines = text.split('\n').length;
   $('gutter').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n') + '\n\n';
-  const marks = $('marks');
-  marks.replaceChildren();
-  const ranges = [];
+  const ranges = [...codeTokens(text)];
   if (shown) {
-    shown.syntaxErrors.forEach(e => ranges.push({ ...visible(text, e), name: 'broken' }));
-    shown.findings.forEach((f, i) => ranges.push({ from: f.from, to: f.to, name: i === active ? 'active' : 'match' }));
+    for (const e of shown.syntaxErrors) {
+      const { from, to } = visible(text, e);
+      ranges.push([from, to, 'broken']);
+    }
+    shown.findings.forEach((f, i) => ranges.push([f.from, f.to, i === active ? 'active' : 'match']));
   }
-  // Ranges can be nested: cut the text wherever one starts or ends.
-  const events = ranges.flatMap(r => [[r.from, r.name, 1], [r.to, r.name, -1]]).sort((a, b) => a[0] - b[0]);
-  const open = { broken: 0, match: 0, active: 0 };
-  let at = 0;
-  const write = end => {
-    if (end <= at) return;
-    const name = open.active ? 'active' : open.match ? 'match' : open.broken ? 'broken' : '';
-    const piece = text.slice(at, end);
-    marks.append(name ? element('mark', name, piece) : piece);
-    at = end;
-  };
-  for (const [offset, name, change] of events) {
-    write(offset);
-    open[name] += change;
-  }
-  write(text.length);
-  marks.append('\n\n');
+  draw($('marks'), text, ranges);
   syncScroll();
 }
 
@@ -220,6 +270,7 @@ function show(next, focus) {
     if (focus && name === kind) tab.focus();
   }
   fillExamples();
+  drawQuery();
   run();
 }
 
@@ -252,12 +303,17 @@ for (const name of ['pattern', 'rules']) {
   $(`tab-${name}`).addEventListener('keydown', event => {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') show(name === 'rules' ? 'pattern' : 'rules', true);
   });
-  fields[name].addEventListener('input', runSoon);
+  fields[name].addEventListener('input', () => {
+    drawQuery();
+    runSoon();
+  });
+  fields[name].addEventListener('scroll', syncQuery);
 }
 $('example').addEventListener('change', event => {
   const index = Number(event.target.value);
   drafts[language].chosen[kind] = index;
   fields[kind].value = languages[language].examples[kind][index].text;
+  drawQuery();
   run();
 });
 $('languages').addEventListener('change', event => {

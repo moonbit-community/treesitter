@@ -765,7 +765,7 @@ def main():
         for name in pool.map(generate, entries):
             print(f'grammars/{name}')
     # The workspace: the core module, the linter, its command line and every grammar module.
-    members = ['.', './lint', './sgrep'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
+    members = ['.', './lint', './lint/demo/highlight', './sgrep'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
     (ROOT / 'moon.work').write_text('members = [\n' + ''.join(f'  "{m}",\n' for m in members) + ']\n')
 
 

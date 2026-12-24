@@ -1,0 +1,20 @@
+import {
+  "bobzhang/codemirror-lang/syntax",
+  "bobzhang/codemirror-lang/syntax/mllike",
+  "bobzhang/codemirror-lang/syntax/moonbit",
+  "bobzhang/codemirror-lang/syntax/yaml",
+}
+
+import {
+  "moonbit-community/treesitter-lint-highlight" @highlight,
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+} for "test"
+
+supported_targets = "+js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)
