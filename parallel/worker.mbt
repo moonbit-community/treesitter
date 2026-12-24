@@ -69,6 +69,7 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
       group.spawn_bg(() => {
         while started < items.length() {
           guard Worker::start(group, first) is Some(worker) else { break }
+          defer worker.close()
           let mut failed = false
           while !failed && started < items.length() {
             let index = started
@@ -122,6 +123,7 @@ async fn Worker::start(group : @async.TaskGroup, first : Bytes) -> Worker? {
     }
   }
   let worker = { process, }
+  errdefer worker.close()
   let ready = @async.with_timeout_opt(start_timeout, () => {
     guard process.stdout.read_until(b"\n") is Some(line) &&
       line.find(separator) == Some(0) &&
@@ -136,11 +138,17 @@ async fn Worker::start(group : @async.TaskGroup, first : Bytes) -> Worker? {
   if ready is Some(true) {
     Some(worker)
   } else {
-    process.stdin.close()
-    process.stdout.close()
+    worker.close()
     process.cancel()
     None
   }
+}
+
+///|
+/// Close the pipes, also a second time. The end of the process does not do it.
+fn Worker::close(self : Worker) -> Unit {
+  self.process.stdin.close()
+  self.process.stdout.close()
 }
 
 ///|
