@@ -151,6 +151,34 @@ expect 2 scan -l cobol -e x src
 expect 2 scan -l ocaml -e '((' src
 expect 2 scan -l ocaml -e '[...; $X; ...] @ $Y' --max-steps 3 src
 contains err 'took more than 3 steps'
+# Many matches inside many others: each needs a few steps, not one for each of
+# the others.
+i=0
+while [ $i -lt 1000 ]; do
+  echo 'let f x = match x with Some y -> List.length y = 0 | None -> List.length x = 0'
+  i=$((i + 1))
+done > many.ml
+cat > many.yaml <<'EOF'
+rules:
+  - id: inside
+    message: inside
+    severity: INFO
+    languages: [ocaml]
+    patterns:
+      - pattern: List.length $X = 0
+      - pattern-inside: match $Y with Some $Z -> ... | None -> ...
+  - id: not-inside
+    message: not inside
+    severity: INFO
+    languages: [ocaml]
+    patterns:
+      - pattern: List.length $X = 0
+      - pattern-not-inside: let g = ...
+      - pattern-not: List.length y = 0
+      - pattern-not-inside: if $C then $A else $B
+EOF
+expect 1 scan -c many.yaml --max-steps 200000 many.ml
+contains err '3000 findings from 2 rules in 1 file'
 sed 's/pattern: "\[/pattern-regex: "[/' rules.yaml > unsupported.yaml
 expect 2 scan -c unsupported.yaml src
 contains err '`pattern-regex` is not supported'

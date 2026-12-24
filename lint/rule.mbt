@@ -188,9 +188,10 @@ fn Evaluation::intersect(
   ys : Array[Range],
 ) -> Array[Range] raise BudgetExceeded {
   let result = []
+  let index = RangeIndex::new(ys)
   for x in xs {
-    for y in ys {
-      self.budget.step()
+    for i in index.nested(x, self.budget) {
+      let y = ys[i]
       let smaller = if x.is_in(y) && (!x.inside || y.inside) {
         x
       } else if y.is_in(x) && (!y.inside || x.inside) {
@@ -285,7 +286,7 @@ fn Evaluation::formula(
         if ranges.is_empty() {
           return []
         }
-        let excluded = self.formula(formula)
+        let excluded = RangeIndex::new(self.formula(formula))
         let kept = []
         for range in ranges {
           if !self.is_excluded(range, excluded) {
@@ -326,17 +327,12 @@ fn Evaluation::pattern(
 fn Evaluation::is_excluded(
   self : Evaluation,
   range : Range,
-  excluded : Array[Range],
+  excluded : RangeIndex,
 ) -> Bool raise BudgetExceeded {
-  for other in excluded {
-    self.budget.step()
-    if range.is_in(other) &&
-      (other.inside || other.is_in(range)) &&
-      self.compatible(range, other) {
-      return true
-    }
-  }
-  false
+  excluded.any_around(range, self.budget, position => {
+    let other = excluded.ranges[position]
+    (other.inside || other.is_in(range)) && self.compatible(range, other)
+  })
 }
 
 ///|
