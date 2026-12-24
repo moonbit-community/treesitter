@@ -51,6 +51,15 @@ contains() {
   fi
 }
 
+# They must not contain it.
+lacks() {
+  if grep -F -q -e "$2" "$work/$1"; then
+    echo "not expected in the output: $2" >&2
+    cat "$work/$1" >&2
+    exit 1
+  fi
+}
+
 run test "$rules" "$PWD/lint/tests/moonbit"
 
 cd "$work"
@@ -77,13 +86,54 @@ printf 'fn main {\n  println([1])\n}\n' > mixed/a.mbt
 printf 'package "a/b"\n\npub fn f(Int) -> Unit\n' > mixed/pkg.mbti
 printf 'fn main {\n  println(2)\n}\n' > mixed/a.mbtx
 expect 1 scan -c rules.yaml mixed
-contains err '3 findings from 3 rules in 4 files'
+contains err '3 findings from 3 rules in 1 file'
 expect 1 scan -l moonbit -e 'println($X)' mixed
+contains err '2 findings from 1 rule in 3 files'
 contains out 'mixed/a.mbt:2:3'
 contains out 'mixed/a.mbtx:2:3'
 expect 1 scan -l mbt -e 'fn $F(...) -> Unit' mixed
 contains out 'mixed/pkg.mbti:3:1'
 expect 2 scan -l moonbit -e 'println(' mixed
+cat > println.yaml <<'EOF'
+rules:
+  - id: println
+    message: println
+    severity: INFO
+    languages: [moonbit]
+    pattern: println($X)
+EOF
+expect 1 scan -c rules.yaml -c println.yaml mixed
+contains err '5 findings from 4 rules in 4 files'
+
+# A file of a language without rules is not even read: its syntax errors and
+# its size do not matter.
+mkdir other
+printf 'let a = b\n' > other/a.ml
+printf 'fn main { let = }\n' > other/a.mbt
+expect 0 scan -c rules.yaml --strict other
+contains err '0 findings from 3 rules in 1 file'
+lacks err 'a.mbt'
+expect 0 scan -c rules.yaml --max-target-bytes 12 other
+lacks err 'skipped'
+expect 0 scan -c rules.yaml --exclude '*.mbt' other
+lacks err 'left out'
+# It is when there are rules for both.
+expect 2 scan -c rules.yaml -c println.yaml --strict other
+contains err 'other/a.mbt:1:11: warning: syntax error'
+# The other way round.
+printf 'let = = b\n' > other/a.ml
+printf 'fn main {\n  println(1)\n}\n' > other/a.mbt
+expect 1 scan -l moonbit -e 'println($X)' --strict other
+contains err '1 finding from 1 rule in 1 file'
+lacks err 'a.ml'
+# A file given by name is listed.
+expect 0 scan -c rules.yaml --strict other/a.mbt
+contains err 'skipped other/a.mbt: no rule for `moonbit`'
+expect 0 scan -c rules.yaml --json other/a.mbt
+contains out '"path": "other/a.mbt"'
+printf 'a\n' > other/a.txt
+expect 0 scan -c rules.yaml other/a.txt
+contains err 'skipped other/a.txt: unknown language'
 
 # Incomplete results.
 expect 0 scan -c rules.yaml broken
@@ -250,6 +300,8 @@ rm -r plain
 # A file that is not for any rule is not even read.
 printf 'let = =\n' > repo/lib/broken.ml
 expect 1 scan -c paths.yaml --strict repo
+# Nor when only rules for another language would take it.
+expect 1 scan -c paths.yaml -c println.yaml --strict repo
 rm repo/lib/broken.ml
 
 # Results in a file.
