@@ -438,6 +438,7 @@ echo '"treesitter-lint $version"'
 read -r rules
 echo '"treesitter-lint $version"'
 read -r file
+: > "$work/failed"
 exit 3
 EOF
   chmod +x failing
@@ -450,9 +451,12 @@ EOF
   cat > once <<EOF
 #!/bin/sh
 if mkdir "$work/once.lock" 2> /dev/null; then exec "$work/failing"; fi
+# Leave a file for it.
+while [ ! -e "$work/failed" ]; do sleep 0.1; done
 exec "$lint" "\$@"
 EOF
   chmod +x once
+  rm failed
   run() { as "$work/once" "$@"; }
   expect 2 scan --jobs 2 -c numbers.yaml jobs/?.ml
   contains err 'exited with status 3'
