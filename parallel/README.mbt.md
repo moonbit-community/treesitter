@@ -7,9 +7,10 @@ back what the function makes of them.
 ```moonbit check
 ///|
 /// The outer function runs once in each process, the inner one for each item.
-let count_words : @parallel.Job[String, String, Int32] = Job("count-words", word => {
-  text => text.split(" ").iter().filter(part => part == word).count()
-})
+let count_words : @parallel.Job[String, String, Int32] = Job(
+  name="count-words",
+  word => text => text.split(" ").iter().filter(part => part == word).count(),
+)
 ```
 
 `serve` has to be the first thing in `main`, with all jobs of the program. In a
@@ -19,21 +20,21 @@ worker, it does the work and exits; otherwise it returns at once.
 ///|
 async fn main {
   @parallel.serve([count_words])
-  let counts = count_words.map("the", texts)
+  let counts = count_words.map(texts, setup="the")
   ...
 }
 ```
 
 `map` returns an array with an `Ok` for each item, or an `Err` with the
-`Failure`, in the order of the items. `each` calls a function with each of them
-instead, as soon as those before it are done.
+`ItemFailure`, in the order of the items. `each` calls a function with each of
+them instead, as soon as those before it are done.
 
 ```moonbit check
 ///|
 async test "count words" {
   let texts = ["the cat and the dog", "a cat"]
   // With one worker, everything happens in this process.
-  let counts = count_words.map("the", texts, workers=1)
+  let counts = count_words.map(texts, setup="the", workers=1)
   debug_inspect(counts, content="[Ok(2), Ok(0)]")
 }
 ```

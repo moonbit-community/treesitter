@@ -348,7 +348,6 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
   }
   let files = files.to_array()
   check_files.each(
-    { rules: set, pattern, json: state.json, options, },
     files,
     (index, result) => {
       let path = files[index].0
@@ -358,6 +357,7 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
       }
       flush()
     },
+    setup={ rules: set, pattern, json: state.json, options, },
     // Two paths can lead to the same file, which cannot be fixed twice at a
     // time.
     workers?=if options.fix && !options.dry_run { Some(1) } else { jobs },

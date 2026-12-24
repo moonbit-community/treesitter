@@ -10,7 +10,7 @@ impl Show for Odd with fn output(self, logger) {
 }
 
 ///|
-let halves : @parallel.Job[Int32, Int32, Int32] = Job("halves", less => {
+let halves : @parallel.Job[Int32, Int32, Int32] = Job(name="halves", less => {
   item => {
     if item % 2 != 0 {
       raise Odd(item)
@@ -22,7 +22,7 @@ let halves : @parallel.Job[Int32, Int32, Int32] = Job("halves", less => {
 ///|
 async test "one process, in order" {
   debug_inspect(
-    halves.map(1, [2, 4, 5, 6], workers=1),
+    halves.map([2, 4, 5, 6], setup=1, workers=1),
     content=(
       #|[Ok(0), Ok(1), Err(Raised("5 is odd")), Ok(2)]
     ),
@@ -32,7 +32,7 @@ async test "one process, in order" {
 ///|
 async test "each output as soon as it is there" {
   let log = []
-  let job : @parallel.Job[String, String, Int32] = Job("log", setup => {
+  let job : @parallel.Job[String, String, Int32] = Job(name="log", setup => {
     log.push("start \{setup}")
     item => {
       log.push("run \{item}")
@@ -40,9 +40,9 @@ async test "each output as soon as it is there" {
     }
   })
   job.each(
-    "s",
     ["a", "bc"],
     (index, output) => log.push("\{index}: \{output.unwrap()}"),
+    setup="s",
     workers=1,
   )
   debug_inspect(
@@ -55,27 +55,30 @@ async test "each output as soon as it is there" {
 
 ///|
 async test "nothing to do" {
-  let job : @parallel.Job[Unit, Int32, Int32] = Job("nothing", _ => {
+  let job : @parallel.Job[Unit, Int32, Int32] = Job(name="nothing", _ => {
     fail("started")
   })
-  assert_eq(job.map((), [], workers=1).length(), 0)
+  assert_eq(job.map([], setup=(), workers=1).length(), 0)
 }
 
 ///|
 async test "an error in start or on_output ends everything" {
-  let job : @parallel.Job[Unit, Int32, Int32] = Job("start", _ => raise Odd(1))
+  let job : @parallel.Job[Unit, Int32, Int32] = Job(name="start", _ => {
+    raise Odd(1)
+  })
   assert_true(
-    (Ok(job.map((), [1, 2], workers=1)) catch { e => Err(e) }) is Err(Odd(1)),
+    (Ok(job.map([1, 2], setup=(), workers=1)) catch { e => Err(e) })
+    is Err(Odd(1)),
   )
   let mut seen = 0
   let result = Ok(
     halves.each(
-      0,
       [2, 4],
       (_, _) => {
         seen += 1
         raise Odd(3)
       },
+      setup=0,
       workers=1,
     ),
   ) catch {
@@ -87,7 +90,7 @@ async test "an error in start or on_output ends everything" {
 
 ///|
 async test "a job that is not served" {
-  let message = try halves.map(0, [2]) catch {
+  let message = try halves.map([2], setup=0) catch {
     error => "\{error}"
   } noraise {
     _ => "no error"
@@ -101,13 +104,13 @@ async test "a job that is not served" {
 ///|
 test "failures as text" {
   inspect(
-    @parallel.Failure::Exited(3),
+    @parallel.ItemFailure::Exited(3),
     content="its process exited with status 3",
   )
   inspect(
-    @parallel.Failure::Killed(9),
+    @parallel.ItemFailure::Killed(9),
     content="its process was ended by signal 9",
   )
-  inspect(@parallel.Failure::NoAnswer, content="its process gave no answer")
-  inspect(@parallel.Failure::Raised("a"), content="a")
+  inspect(@parallel.ItemFailure::NoAnswer, content="its process gave no answer")
+  inspect(@parallel.ItemFailure::Raised("a"), content="a")
 }

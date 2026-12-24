@@ -35,14 +35,14 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
   self : Job[Setup, Item, Output],
   setup : Setup,
   items : ArrayView[Item],
-  on_output : async (Int32, Result[Output, Failure]) -> Unit,
+  on_output : async (Int32, Result[Output, ItemFailure]) -> Unit,
   workers : Int32,
 ) -> Int32 {
   let first = encode({
     "job": Json::string(self.name),
     "setup": ToJson::to_json(setup),
   })
-  let outputs : Array[Result[Output, Failure]?] = Array::make(
+  let outputs : Array[Result[Output, ItemFailure]?] = Array::make(
     items.length(),
     None,
   )
@@ -174,7 +174,7 @@ async fn Worker::receive(self : Worker) -> Json? {
 async fn[Output : @json.FromJson] Worker::run(
   self : Worker,
   item : Json,
-) -> Result[Output, Failure]? {
+) -> Result[Output, ItemFailure]? {
   let answer = try {
     self.process.stdin.write(encode(item))
     self.receive()
@@ -218,7 +218,7 @@ async fn Worker::end(self : Worker) -> Int32? {
 
 ///|
 /// Why the worker did not answer. It ends.
-async fn Worker::failure(self : Worker) -> Failure {
+async fn Worker::failure(self : Worker) -> ItemFailure {
   match self.end() {
     // It ended only because it was asked to, or not even then.
     None | Some(0) => NoAnswer

@@ -16,7 +16,7 @@ struct Job[Setup, Item, Output] {
 /// `start` must not use what the program has computed before: a worker is a
 /// new process, and knows only the `Setup`.
 pub fn[Setup, Item, Output] Job::Job(
-  name : String,
+  name~ : String,
   start : async (Setup) -> async (Item) -> Output,
 ) -> Job[Setup, Item, Output] {
   { name, start, }
@@ -25,7 +25,7 @@ pub fn[Setup, Item, Output] Job::Job(
 ///|
 /// Why there is no output for an item. The other items are not concerned.
 #derive(Eq, @debug.Debug)
-pub(all) enum Failure {
+pub(all) enum ItemFailure {
   /// The job raised an error, which shows as this text.
   Raised(String)
   /// The process ended with this status.
@@ -37,7 +37,7 @@ pub(all) enum Failure {
 }
 
 ///|
-pub impl Show for Failure with fn output(self, logger) {
+pub impl Show for ItemFailure with fn output(self, logger) {
   logger.write_string(
     match self {
       Raised(message) => message
@@ -66,16 +66,16 @@ pub impl Show for NotServed with fn output(self, logger) {
 /// The outputs for the items, in their order. See `each`.
 pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::map(
   self : Job[Setup, Item, Output],
-  setup : Setup,
   items : ArrayView[Item],
+  setup~ : Setup,
   workers? : Int32,
   items_per_worker? : Int32,
-) -> Array[Result[Output, Failure]] {
+) -> Array[Result[Output, ItemFailure]] {
   let outputs = []
   self.each(
-    setup,
     items,
     (_, output) => outputs.push(output),
+    setup~,
     workers?,
     items_per_worker?,
   )
@@ -91,13 +91,13 @@ pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::map(
 /// starting one takes some milliseconds. With one, or when no process can be
 /// started, this process does the work.
 ///
-/// An item that raises an error, or ends its process, has a `Failure` as its
-/// output. An error in `start` or in `on_output` ends everything.
+/// An item that raises an error, or ends its process, has an `ItemFailure` as
+/// its output. An error in `start` or in `on_output` ends everything.
 pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each(
   self : Job[Setup, Item, Output],
-  setup : Setup,
   items : ArrayView[Item],
-  on_output : async (Int32, Result[Output, Failure]) -> Unit,
+  on_output : async (Int32, Result[Output, ItemFailure]) -> Unit,
+  setup~ : Setup,
   workers? : Int32,
   items_per_worker~ : Int32 = 1,
 ) -> Unit {
@@ -120,7 +120,7 @@ pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each(
           if @async.is_being_cancelled() {
             raise error
           } else {
-            Err(Failure::Raised("\{error}"))
+            Err(ItemFailure::Raised("\{error}"))
           }
       } noraise {
         output => Ok(output)
