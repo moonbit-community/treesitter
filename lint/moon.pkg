@@ -2,6 +2,7 @@ import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/regex",
   "moonbitlang/core/bigint",
+  "moonbitlang/core/cmp",
   "moonbitlang/core/encoding/utf8",
 }
 
