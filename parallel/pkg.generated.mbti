@@ -1,0 +1,40 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/parallel"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub async fn serve(Array[&Served]) -> Unit
+
+// Errors
+pub suberror NotServed {
+  NotServed(String)
+}
+pub impl Show for NotServed
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Failure {
+  Raised(String)
+  Exited(Int32)
+  Killed(Int32)
+  NoAnswer
+}
+pub impl Show for Failure
+
+type Job[Setup, Item, Output]
+pub fn[Setup, Item, Output] Job::Job(String, async (Setup) -> (async (Item) -> Output)) -> Self[Setup, Item, Output]
+pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::each(Self[Setup, Item, Output], Setup, ArrayView[Item], async (Int32, Result[Output, Failure]) -> Unit, workers? : Int32, items_per_worker? : Int32) -> Unit
+pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::map(Self[Setup, Item, Output], Setup, ArrayView[Item], workers? : Int32, items_per_worker? : Int32) -> Array[Result[Output, Failure]]
+pub impl[Setup : @json.FromJson, Item : @json.FromJson, Output : @json.ToJson] Served for Job[Setup, Item, Output]
+
+// Type aliases
+
+// Traits
+pub trait Served {
+  fn name(Self) -> String
+  async fn start(Self, @json.Json) -> (async (@json.Json) -> @json.Json)
+}

@@ -22,7 +22,7 @@ moon build --target native --release lint/cmd/treesitter-lint
 
 The [sgrep](../sgrep) package is the same program, for `moonx` and
 `moon run --release --target wasm sgrep -- scan ...`. On WebAssembly it takes
-about 2.6 times as long as natively.
+about 2.6 times as long as one process does natively.
 
 ```sh
 treesitter-lint scan --config rules/ src/          # rule files, or directories of them
@@ -49,6 +49,12 @@ are skipped and listed, as are files given by name in a language without rules.
 
 `--autofix` applies fixes that do not overlap; run it again for nested ones.
 Code next to a syntax error is never rewritten.
+
+Several files are checked at a time, each in a process of its own: as many as
+there are processors, or fewer when there are few files. `--jobs` (`-j`) sets
+the number; `--jobs 1` uses one process only. The results and their order are
+always the same. There is one process with `--autofix`, unless `--dryrun` is
+given.
 
 The JSON has the layout of Semgrep's: `results` (with `check_id`, `path`,
 `start`, `end` and `extra`), `errors` and `paths`, plus `skipped_rules`, the

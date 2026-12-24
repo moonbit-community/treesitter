@@ -29,6 +29,7 @@ case ${1:-all} in
     # The web page of the linter has no other target.
     moon test --target js --deny-warn lint/demo
     moon test --target js --deny-warn lint/demo/highlight
+    sh tools/parallel_check.sh wasm
     sh tools/lint/check.sh wasm
     echo "check passed (wasm)"
     exit
@@ -79,6 +80,7 @@ done
   "$ts" parse sample.quoted
 )
 
+sh tools/parallel_check.sh native
 sh tools/lint/check.sh native
 
 echo "check passed (native)"

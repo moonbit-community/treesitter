@@ -88,6 +88,11 @@ fn command() -> @argparse.Command {
             about="Abandon a rule on a file after this many steps",
             default_values=[@lint.default_max_steps.to_string()],
           ),
+          OptionArg(
+            "jobs",
+            short='j',
+            about="Check this many files at a time (by default as many as there are processors, and fewer when there is little to do)",
+          ),
         ],
         positionals=[paths("The files and directories to check")],
       ),
@@ -114,6 +119,7 @@ fn paths(about : String) -> @argparse.PositionArg {
 ///|
 /// Run the command line `args` (with the program name) and exit.
 pub async fn run(args : Array[String]) -> Unit {
+  @parallel.serve([check_files])
   let code = run_command(args)
   flush()
   @env.exit(code)

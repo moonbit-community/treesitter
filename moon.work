@@ -1,5 +1,6 @@
 members = [
   ".",
+  "./parallel",
   "./lint",
   "./lint/demo/highlight",
   "./sgrep",

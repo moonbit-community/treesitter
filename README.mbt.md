@@ -103,7 +103,8 @@ verilog 1.0.3 and `tree-sitter-zig` 0.101.2 is zig 1.1.2. The MoonBit grammar
 a commit of [moonbitlang/tree-sitter-moonbit](https://github.com/moonbitlang/tree-sitter-moonbit).
 
 The repository root is a workspace ([moon.work](moon.work)) of the core module,
-the linter and the grammar modules, so `moon check` and `moon test` cover them all.
+the linter, the [library](parallel) that it uses to check files in several
+processes, and the grammar modules, so `moon check` and `moon test` cover them all.
 `sh tools/check.sh wasm` type-checks every backend and runs the tests on WebAssembly,
 without compiling any C; `sh tools/check.sh` adds the other backends and the CLI.
 For one package, `moon test --target wasm PACKAGE` takes a second or two.

@@ -1,7 +1,8 @@
 name: Publish the linter to Mooncakes
-# Publishes moonbit-community/treesitter-lint, then moonbit-community/sgrep,
-# which depends on it. Run after the core and grammar modules (OCaml, MoonBit)
-# they depend on have been published. A version that is on the registry already is skipped.
+# Publishes moonbit-community/parallel, moonbit-community/treesitter-lint, which
+# depends on it, and moonbit-community/sgrep, which depends on that. Run after the
+# core and grammar modules (OCaml, MoonBit) they depend on have been published. A
+# version that is on the registry already is skipped.
 on:
   workflow_dispatch:
 permissions:
@@ -22,7 +23,9 @@ jobs:
       - run: moon version --all
       - run: moon update
       - name: Validate release
-        run: sh tools/lint/check.sh
+        run: |
+          sh tools/parallel_check.sh
+          sh tools/lint/check.sh
       - name: Publish
         env:
           MOONCAKES_CREDENTIALS: ${{ secrets.MOONCAKES_MOONBIT_COMMUNITY_TOKEN || secrets.MOONCAKES_TOKEN }}
@@ -35,7 +38,7 @@ jobs:
           trap 'rm -f "$HOME/.moon/credentials.json"' EXIT
           printf '%s' "$MOONCAKES_CREDENTIALS" > "$HOME/.moon/credentials.json"
           # Outside the workspace, so that every dependency comes from the registry.
-          for m in lint sgrep; do
+          for m in parallel lint sgrep; do
             name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$m/moon.mod")
             version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$m/moon.mod")
             if grep -q -F "\"version\":\"$version\"" "$HOME/.moon/registry/index/user/$name.index" 2>/dev/null; then

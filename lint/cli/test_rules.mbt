@@ -36,7 +36,7 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
   fn failed(problem : Problem) {
     errors += 1
     let at = match problem.position {
-      Some(position) => ":\{position.line}"
+      Some((line, _)) => ":\{line}"
       None => ""
     }
     let rule = match problem.rule_id {
@@ -56,7 +56,8 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
   let mut failures = 0
   let mut untested = 0
   for path, _ in files {
-    let file = read_rules(path, failed)
+    guard read_rule_text(path, failed) is Some(text) else { continue }
+    let file = parse_rules(path, text, failed)
     let rules = file.rules
     let targets = test_targets(path)
     // For each rule: whether a test file mentions it, and what is wrong.
@@ -83,7 +84,7 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
           failed({
             ..file_problem(target, "no rule in \{path} has the annotated id"),
             rule_id: Some(annotation.rule_id),
-            position: Some({ line: annotation.line, column: 1, }),
+            position: Some((annotation.line, 1)),
           })
         }
       }

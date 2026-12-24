@@ -11,23 +11,30 @@ case $1 in
   native)
     moon build --target native --release lint/cmd/treesitter-lint
     lint=$PWD/_build/native/release/build/moonbit-community/treesitter-lint/cmd/treesitter-lint/treesitter-lint.exe
-    run() { "$lint" "$@"; }
+    linter() { "$lint" "$@"; }
+    # What is started as a worker, with which arguments.
+    program=$lint
+    worker=--parallel-worker
     ;;
   wasm)
     moon build --target wasm --release sgrep
     lint=$PWD/_build/wasm/release/build/moonbit-community/sgrep/sgrep.wasm
-    run() { moonrun "$lint" -- "$@"; }
+    program=$(command -v moonrun)
+    linter() { "$program" "$lint" -- "$@"; }
+    worker="$lint -- --parallel-worker"
     ;;
   *)
     echo "usage: check.sh [native|wasm]" >&2
     exit 2
     ;;
 esac
+run() { linter "$@"; }
 rules=$PWD/lint/tests/ocaml
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' lint/moon.mod)
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-lint.XXXXXX")
-trap 'rm -rf "$work"' EXIT HUP INT TERM
+writer=
+trap 'rm -rf "$work"; [ -z "$writer" ] || kill "$writer"' EXIT HUP INT TERM
 
 # Run the linter and compare its exit status: expect STATUS ARGUMENTS...
 expect() {
@@ -347,6 +354,155 @@ contains err 'missing/report.txt: error: No such file or directory'
 
 run --version > out
 contains out " $version"
+
+# Several files at a time: the results are the same, in the same order.
+mkdir jobs
+i=0
+while [ $i -lt 40 ]; do
+  printf 'let a = [%s] @ b\n' $i > jobs/$i.ml
+  i=$((i + 1))
+done
+printf 'let = = [1] @ b\n' > jobs/7.ml
+printf 'let a = 1 (* %080d *)\n' 0 > jobs/8.ml
+cat > numbers.yaml <<'EOF'
+rules:
+  - id: numbers
+    message: numbers of $X
+    severity: INFO
+    languages: [ocaml]
+    pattern: "[$X] @ $L"
+    fix: "$X :: $L"
+    metadata: {a: 1.50, b: 12345678901234567890, c: [1e3, "\u00e9"]}
+EOF
+# same STATUS ARGUMENTS...
+same() {
+  expected=$1
+  shift
+  expect "$expected" scan --jobs 1 "$@"
+  cp out out.1
+  cp err err.1
+  for jobs in 2 5 100; do
+    expect "$expected" scan --jobs $jobs "$@"
+    cmp out.1 out
+    cmp err.1 err
+  done
+  expect "$expected" scan "$@"
+  cmp out.1 out
+  cmp err.1 err
+}
+same 1 -c rules.yaml -c numbers.yaml --max-target-bytes 60 jobs jobs/8.ml other/a.txt
+contains err 'jobs/7.ml:1:5: warning: syntax error'
+contains err 'skipped jobs/8.ml: larger than 60 bytes'
+contains err 'skipped other/a.txt: unknown language'
+same 1 -c rules.yaml -c numbers.yaml --max-target-bytes 60 --json jobs jobs/8.ml other/a.txt
+contains out '"b": 12345678901234567890'
+same 2 -c numbers.yaml --max-steps 3 jobs
+same 2 -c rules.yaml --strict jobs
+same 1 -l ocaml -e '[$X] @ $L' jobs
+same 1 -c numbers.yaml --autofix --dryrun jobs
+expect 2 scan -c rules.yaml --jobs 0 jobs
+expect 2 scan -c rules.yaml --jobs x jobs
+# The rules can come from a pipe, which can be read only once.
+mkfifo rules.fifo
+cat numbers.yaml > rules.fifo &
+writer=$!
+expect 1 scan --jobs 3 -c rules.fifo jobs
+wait $writer
+writer=
+contains err '38 findings from 1 rule in 40 files'
+# Run the linter so that its workers are another program: as PROGRAM ARGUMENTS...
+mkdir bin
+as() {
+  name=$1
+  shift
+  if [ "$program" = "$lint" ]; then
+    # It is started again by its own name.
+    bash -c 'exec -a "$0" "$@"' "$name" "$lint" "$@"
+  else
+    # `moonrun` is started, from the PATH.
+    ln -s -f "$name" bin/moonrun
+    PATH=$work/bin:/usr/bin:/bin "$program" "$lint" -- "$@"
+  fi
+}
+cat > counted <<EOF
+#!/bin/sh
+echo "\$*" >> "$work/started"
+exec "$program" "\$@"
+EOF
+chmod +x counted
+run() { as "$work/counted" "$@"; }
+expect 1 scan --jobs 3 -c numbers.yaml jobs
+cmp - started <<EOF
+$worker
+$worker
+$worker
+EOF
+# When that is another program, or one that is not there, it does all by itself.
+run() { as "$work/not-there" "$@"; }
+same 1 -c numbers.yaml jobs
+printf '#!/bin/sh\necho hello\n' > another
+chmod +x another
+run() { as "$work/another" "$@"; }
+same 1 -c numbers.yaml jobs
+# What a worker says first, and when it is ready (parallel/message.mbt).
+printf '\036"moonbit-community/parallel 1"\n' > greeting
+# One that ends in the middle costs the file it was at, and is replaced.
+cat > failing <<EOF
+#!/bin/sh
+cat "$work/greeting"
+read -r rules
+cat "$work/greeting"
+read -r file
+: > "$work/failed"
+exit 3
+EOF
+chmod +x failing
+run() { as "$work/failing" "$@"; }
+expect 2 scan --jobs 2 -c numbers.yaml jobs/1.ml jobs/2.ml jobs/3.ml
+contains err 'jobs/1.ml: error: its process exited with status 3'
+contains err 'jobs/3.ml: error: its process exited with status 3'
+contains err '0 findings from 1 rule in 0 files'
+# The others go on, and the order stays: only the first one fails here.
+cat > once <<EOF
+#!/bin/sh
+# Not with mkdir: that of uutils succeeds for two at the same time.
+if (set -C; : > "$work/once.lock") 2> /dev/null; then exec "$work/failing"; fi
+# Leave a file for it.
+while [ ! -e "$work/failed" ]; do sleep 0.1; done
+exec "$program" "\$@"
+EOF
+chmod +x once
+rm failed
+run() { as "$work/once" "$@"; }
+expect 2 scan --jobs 2 -c numbers.yaml jobs/?.ml
+contains err 'exited with status 3'
+contains err ' in 9 files'
+grep -o '^jobs/[0-9]*' out | sort -u > found
+grep -o '^jobs/[0-9]*' out | uniq | cmp - found
+# One that ends before it has read the rules is not used.
+printf '#!/bin/sh\ncat "%s"\n' "$work/greeting" > early
+chmod +x early
+run() { as "$work/early" "$@"; }
+same 1 -c numbers.yaml jobs
+# One that goes on without an answer is ended.
+cat > silent <<EOF
+#!/bin/sh
+cat "$work/greeting"
+read -r rules
+cat "$work/greeting"
+read -r file
+exec sleep 60 > /dev/null
+EOF
+chmod +x silent
+run() { as "$work/silent" "$@"; }
+expect 2 scan --jobs 2 -c numbers.yaml jobs/1.ml jobs/2.ml
+contains err 'jobs/2.ml: error: its process gave no answer'
+run() { linter "$@"; }
+# Fixing goes on in one process, as here where both paths are one file.
+printf 'let a = [1] @ ([2] @ b)\n' > jobs/0.ml
+ln -s 0.ml jobs/00.ml
+expect 1 scan --jobs 8 -c numbers.yaml --autofix jobs
+printf 'let a = 1 :: (2 :: b)\n' | cmp - jobs/0.ml
 
 # Fixes: nested ones take two runs.
 cp src/a.ml before.ml
