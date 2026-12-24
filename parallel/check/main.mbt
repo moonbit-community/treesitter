@@ -91,18 +91,21 @@ async fn main {
     }
   })
   let expected = Array::makei(200, n => Ok("\{n * 3}"))
-  for workers in [1, 2, 7, 1000] {
+  for workers in [1, 2, 7, 20] {
     guard job.map(setup, items, workers~) == expected else {
       abort("\{workers} workers")
     }
   }
   guard job.map(setup, items) == expected else { abort("default") }
+  guard job.map(setup, items[:9], workers=1000) == expected[:9].to_owned() else {
+    abort("more workers than items")
+  }
   guard job.map(setup, []) == [] else { abort("nothing") }
 
-  // At the same time: ten times 200 ms.
+  // At the same time: one after the other, they would take 6 s.
   let start = @async.now()
-  ignore(job.map(setup, Array::make(10, Slow(1)), workers=10))
-  guard @async.now() - start < 1_500L else { abort("not at the same time") }
+  ignore(job.map(setup, Array::make(30, Slow(1)), workers=10))
+  guard @async.now() - start < 4_000L else { abort("not at the same time") }
 
   // One that fails costs its own output only.
   let outputs = job.map(

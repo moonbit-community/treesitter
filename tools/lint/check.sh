@@ -465,7 +465,8 @@ contains err '0 findings from 1 rule in 0 files'
 # The others go on, and the order stays: only the first one fails here.
 cat > once <<EOF
 #!/bin/sh
-if mkdir "$work/once.lock" 2> /dev/null; then exec "$work/failing"; fi
+# Not with mkdir: that of uutils succeeds for two at the same time.
+if (set -C; : > "$work/once.lock") 2> /dev/null; then exec "$work/failing"; fi
 # Leave a file for it.
 while [ ! -e "$work/failed" ]; do sleep 0.1; done
 exec "$program" "\$@"
