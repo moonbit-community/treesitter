@@ -4,14 +4,14 @@
 
 Moonbit grammar for tree-sitter.
 
-This module packages [moonbitlang/tree-sitter-moonbit](https://github.com/moonbitlang/tree-sitter-moonbit) 98afc8a for
+This module packages [moonbitlang/tree-sitter-moonbit](https://github.com/moonbitlang/tree-sitter-moonbit) 6cf40c4 for
 [moonbit-community/treesitter](https://github.com/moonbit-community/treesitter), the pure MoonBit
 port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0. External scanners come from `@scanners.scanner_for` in
 `moonbit-community/treesitter/scanners`, the MoonBit ports of the C scanners.
 
-The grammar has no releases: this is its commit 98afc8a, under the version
+The grammar has no releases: this is its commit 6cf40c4, under the version
 that its `tree-sitter.json` gives.
 
 ## API

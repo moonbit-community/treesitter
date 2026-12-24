@@ -93,6 +93,10 @@ pub let node_types : String =
   #|        "named": true
   #|      },
   #|      {
+  #|        "type": "labelled_block_expression",
+  #|        "named": true
+  #|      },
+  #|      {
   #|        "type": "lexmatch_expression",
   #|        "named": true
   #|      },
@@ -126,6 +130,10 @@ pub let node_types : String =
   #|      },
   #|      {
   #|        "type": "qualified_identifier",
+  #|        "named": true
+  #|      },
+  #|      {
+  #|        "type": "quantifier_expression",
   #|        "named": true
   #|      },
   #|      {
@@ -188,6 +196,10 @@ pub let node_types : String =
   #|      },
   #|      {
   #|        "type": "atomic_pattern",
+  #|        "named": true
+  #|      },
+  #|      {
+  #|        "type": "bitstring_pattern",
   #|        "named": true
   #|      },
   #|      {
@@ -340,6 +352,10 @@ pub let node_types : String =
   #|      },
   #|      {
   #|        "type": "enum_definition",
+  #|        "named": true
+  #|      },
+  #|      {
+  #|        "type": "enumview_definition",
   #|        "named": true
   #|      },
   #|      {
@@ -1052,10 +1068,6 @@ pub let node_types : String =
   #|          "named": true
   #|        },
   #|        {
-  #|          "type": "bitstring_pattern",
-  #|          "named": true
-  #|        },
-  #|        {
   #|          "type": "bytes_literal",
   #|          "named": true
   #|        },
@@ -1337,6 +1349,21 @@ pub let node_types : String =
   #|    }
   #|  },
   #|  {
+  #|    "type": "attribute_array",
+  #|    "named": true,
+  #|    "fields": {},
+  #|    "children": {
+  #|      "multiple": true,
+  #|      "required": false,
+  #|      "types": [
+  #|        {
+  #|          "type": "attribute_expression",
+  #|          "named": true
+  #|        }
+  #|      ]
+  #|    }
+  #|  },
+  #|  {
   #|    "type": "attribute_expression",
   #|    "named": true,
   #|    "fields": {},
@@ -1344,6 +1371,10 @@ pub let node_types : String =
   #|      "multiple": true,
   #|      "required": true,
   #|      "types": [
+  #|        {
+  #|          "type": "attribute_array",
+  #|          "named": true
+  #|        },
   #|        {
   #|          "type": "attribute_properties",
   #|          "named": true
@@ -1639,11 +1670,19 @@ pub let node_types : String =
   #|    "named": true,
   #|    "fields": {},
   #|    "children": {
-  #|      "multiple": false,
+  #|      "multiple": true,
   #|      "required": true,
   #|      "types": [
   #|        {
   #|          "type": "_pattern",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "bitstring_constructor",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "label",
   #|          "named": true
   #|        }
   #|      ]
@@ -2469,6 +2508,10 @@ pub let node_types : String =
   #|      "required": true,
   #|      "types": [
   #|        {
+  #|          "type": "attributes",
+  #|          "named": true
+  #|        },
+  #|        {
   #|          "type": "enum_constructor_payload",
   #|          "named": true
   #|        },
@@ -2520,6 +2563,66 @@ pub let node_types : String =
   #|        },
   #|        {
   #|          "type": "identifier",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "type_parameters",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "visibility",
+  #|          "named": true
+  #|        }
+  #|      ]
+  #|    }
+  #|  },
+  #|  {
+  #|    "type": "enumview_definition",
+  #|    "named": true,
+  #|    "fields": {
+  #|      "name": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "lowercase_identifier",
+  #|            "named": true
+  #|          }
+  #|        ]
+  #|      },
+  #|      "type": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "_type",
+  #|            "named": true
+  #|          }
+  #|        ]
+  #|      }
+  #|    },
+  #|    "children": {
+  #|      "multiple": true,
+  #|      "required": true,
+  #|      "types": [
+  #|        {
+  #|          "type": "attributes",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "block_expression",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "enum_constructor",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "identifier",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "parameters",
   #|          "named": true
   #|        },
   #|        {
@@ -3487,6 +3590,10 @@ pub let node_types : String =
   #|          "named": true
   #|        },
   #|        {
+  #|          "type": "error_annotation",
+  #|          "named": true
+  #|        },
+  #|        {
   #|          "type": "external_source",
   #|          "named": true
   #|        },
@@ -3643,6 +3750,10 @@ pub let node_types : String =
   #|        },
   #|        {
   #|          "type": "binary_expression",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "bitstring_pattern",
   #|          "named": true
   #|        },
   #|        {
@@ -3860,6 +3971,25 @@ pub let node_types : String =
   #|        },
   #|        {
   #|          "type": "lowercase_identifier",
+  #|          "named": true
+  #|        }
+  #|      ]
+  #|    }
+  #|  },
+  #|  {
+  #|    "type": "labelled_block_expression",
+  #|    "named": true,
+  #|    "fields": {},
+  #|    "children": {
+  #|      "multiple": true,
+  #|      "required": true,
+  #|      "types": [
+  #|        {
+  #|          "type": "block_expression",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "loop_label",
   #|          "named": true
   #|        }
   #|      ]
@@ -4104,6 +4234,10 @@ pub let node_types : String =
   #|        },
   #|        {
   #|          "type": "lexmatch_test_expression",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "lowercase_identifier",
   #|          "named": true
   #|        },
   #|        {
@@ -4604,22 +4738,10 @@ pub let node_types : String =
   #|    "fields": {},
   #|    "children": {
   #|      "multiple": false,
-  #|      "required": false,
+  #|      "required": true,
   #|      "types": [
   #|        {
-  #|          "type": "constructor_pattern",
-  #|          "named": true
-  #|        },
-  #|        {
-  #|          "type": "lowercase_identifier",
-  #|          "named": true
-  #|        },
-  #|        {
-  #|          "type": "struct_pattern",
-  #|          "named": true
-  #|        },
-  #|        {
-  #|          "type": "tuple_pattern",
+  #|          "type": "_pattern",
   #|          "named": true
   #|        }
   #|      ]
@@ -5966,6 +6088,168 @@ pub let node_types : String =
   #|    }
   #|  },
   #|  {
+  #|    "type": "quantifier_expression",
+  #|    "named": true,
+  #|    "fields": {
+  #|      "body": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "_",
+  #|            "named": false
+  #|          },
+  #|          {
+  #|            "type": "access_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "anonymous_lambda_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "anonymous_matrix_lambda_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "append_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "apply_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "array_access_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "array_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "as_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "atomic_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "binary_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "block_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "constraint_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "constructor_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "dot_apply_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "dot_dot_apply_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "is_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "lexmatch_test_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "map_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "method_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "parenthesized_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "qualified_identifier",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "quantifier_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "range_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "regex_match_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "struct_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "tuple_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "unary_expression",
+  #|            "named": true
+  #|          },
+  #|          {
+  #|            "type": "unit_expression",
+  #|            "named": true
+  #|          }
+  #|        ]
+  #|      },
+  #|      "name": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "lowercase_identifier",
+  #|            "named": true
+  #|          }
+  #|        ]
+  #|      },
+  #|      "quantifier": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "∀",
+  #|            "named": false
+  #|          },
+  #|          {
+  #|            "type": "∃",
+  #|            "named": false
+  #|          }
+  #|        ]
+  #|      },
+  #|      "type": {
+  #|        "multiple": false,
+  #|        "required": true,
+  #|        "types": [
+  #|          {
+  #|            "type": "_type",
+  #|            "named": true
+  #|          }
+  #|        ]
+  #|      }
+  #|    }
+  #|  },
+  #|  {
   #|    "type": "raise_expression",
   #|    "named": true,
   #|    "fields": {},
@@ -6117,6 +6401,10 @@ pub let node_types : String =
   #|        },
   #|        {
   #|          "type": "atomic_pattern",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "bitstring_pattern",
   #|          "named": true
   #|        },
   #|        {
@@ -6634,6 +6922,10 @@ pub let node_types : String =
   #|          "named": true
   #|        },
   #|        {
+  #|          "type": "attributes",
+  #|          "named": true
+  #|        },
+  #|        {
   #|          "type": "lowercase_identifier",
   #|          "named": true
   #|        },
@@ -6692,7 +6984,7 @@ pub let node_types : String =
   #|    "fields": {},
   #|    "children": {
   #|      "multiple": true,
-  #|      "required": true,
+  #|      "required": false,
   #|      "types": [
   #|        {
   #|          "type": "struct_field_pattern",
@@ -6877,6 +7169,10 @@ pub let node_types : String =
   #|      "types": [
   #|        {
   #|          "type": "attributes",
+  #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "error_annotation",
   #|          "named": true
   #|        },
   #|        {
@@ -7703,6 +7999,10 @@ pub let node_types : String =
   #|        {
   #|          "type": "lowercase_identifier",
   #|          "named": true
+  #|        },
+  #|        {
+  #|          "type": "uppercase_identifier",
+  #|          "named": true
   #|        }
   #|      ]
   #|    }
@@ -8202,6 +8502,10 @@ pub let node_types : String =
   #|    "named": false
   #|  },
   #|  {
+  #|    "type": "bitstring_constructor",
+  #|    "named": true
+  #|  },
+  #|  {
   #|    "type": "block_comment",
   #|    "named": true,
   #|    "extra": true
@@ -8257,6 +8561,10 @@ pub let node_types : String =
   #|  },
   #|  {
   #|    "type": "enum",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "enumview",
   #|    "named": false
   #|  },
   #|  {
@@ -8392,10 +8700,6 @@ pub let node_types : String =
   #|    "named": false
   #|  },
   #|  {
-  #|    "type": "not",
-  #|    "named": false
-  #|  },
-  #|  {
   #|    "type": "open",
   #|    "named": false
   #|  },
@@ -8476,6 +8780,14 @@ pub let node_types : String =
   #|    "named": false
   #|  },
   #|  {
+  #|    "type": "try!",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "try?",
+  #|    "named": false
+  #|  },
+  #|  {
   #|    "type": "type",
   #|    "named": false
   #|  },
@@ -8496,7 +8808,7 @@ pub let node_types : String =
   #|    "named": false
   #|  },
   #|  {
-  #|    "type": "v128le",
+  #|    "type": "var",
   #|    "named": false
   #|  },
   #|  {
@@ -8537,6 +8849,22 @@ pub let node_types : String =
   #|  },
   #|  {
   #|    "type": "~",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "~~",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "→",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "∀",
+  #|    "named": false
+  #|  },
+  #|  {
+  #|    "type": "∃",
   #|    "named": false
   #|  }
   #|]

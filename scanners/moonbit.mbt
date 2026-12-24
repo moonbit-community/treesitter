@@ -1,4 +1,4 @@
-// Port of tree-sitter-moonbit src/scanner.c (commit 98afc8a)
+// Port of tree-sitter-moonbit src/scanner.c (commit 6cf40c4)
 // tree-sitter-moonbit is distributed under the Apache License 2.0 (see NOTICE).
 
 ///|
@@ -258,9 +258,7 @@ fn moonbit_scan_float_literal(lexer : @runtime.Lexer) -> Bool {
     if lexer.lookahead == '+' || lexer.lookahead == '-' {
       lexer.advance(false)
     }
-    while iswdigit(lexer.lookahead) {
-      lexer.advance(false)
-    }
+    moonbit_advance_digits(lexer)
   }
   true
 }
@@ -274,9 +272,17 @@ priv enum MoonbitAsi {
 }
 
 ///|
+/// `is_identifier_continue`: whether `c` continues a name, so that `for1` is
+/// not the keyword `for`. Names may contain CJK characters and emoji, which
+/// `iswalnum` does not all cover.
+fn moonbit_is_identifier_continue(c : Int32) -> Bool {
+  iswalnum(c) || c == '_' || (c > 0xa0 && !iswspace(c))
+}
+
+///|
 /// `test_symbol_end`.
 fn moonbit_at_symbol_end(lexer : @runtime.Lexer) -> Bool {
-  !(iswalpha(lexer.lookahead) || lexer.lookahead == '_')
+  !moonbit_is_identifier_continue(lexer.lookahead)
 }
 
 ///|
@@ -360,16 +366,13 @@ fn MoonbitScanner::can_insert_semi(
       Insert
     }
     '!' => {
+      // `!` starts a statement, also in `!(a || b)`. The removed error call
+      // syntax `f!(args)` has to be on one line.
       lexer.advance(false)
-      while iswblank(lexer.lookahead) {
-        lexer.advance(false)
-      }
-      // Preserve legacy f\n!(args) / f\n!!(args), while allowing a new
-      // statement such as !predicate() after an expression on the previous
-      // line.
-      match lexer.lookahead {
-        '(' | '!' | '=' => Remove
-        _ => Insert
+      if lexer.lookahead == '=' {
+        Remove
+      } else {
+        Insert
       }
     }
     ':' | ',' | ')' | ']' | ';' | '=' | '?' => Remove
@@ -389,8 +392,27 @@ fn MoonbitScanner::can_insert_semi(
     'e' => moonbit_asi_symbol(lexer, "else")
     'c' => moonbit_asi_symbol(lexer, "catch")
     'd' => moonbit_asi_symbol(lexer, "derive")
-    'w' => moonbit_asi_symbol(lexer, "with")
-    'n' => moonbit_asi_symbol(lexer, "nobreak")
+    'w' => {
+      lexer.advance(false)
+      match lexer.lookahead {
+        'h' => moonbit_asi_symbol(lexer, "here")
+        'i' => moonbit_asi_symbol(lexer, "ith")
+        _ => Insert
+      }
+    }
+    'n' => {
+      lexer.advance(false)
+      if lexer.lookahead != 'o' {
+        return Insert
+      }
+      lexer.advance(false)
+      match lexer.lookahead {
+        'b' => moonbit_asi_symbol(lexer, "break")
+        'c' => moonbit_asi_symbol(lexer, "cancel")
+        'r' => moonbit_asi_symbol(lexer, "raise")
+        _ => Insert
+      }
+    }
     _ => Insert
   }
 }
@@ -486,8 +508,18 @@ fn MoonbitScanner::scan(
     if moonbit_skip_spaces(lexer, valid_symbols) {
       at_line_start = true
     }
+    // An integer is left to the internal lexer. End the token here, before the
+    // digits, to be able to reset the state first.
+    lexer.mark_end()
     if iswdigit(lexer.lookahead) {
       if !moonbit_scan_float_literal(lexer) {
+        // Without the reset, the newline after `; 1` would not end the
+        // statement.
+        if valid_symbols[MOONBIT_SCANNER_RESET] && self.remove_semi {
+          self.reset()
+          lexer.result_symbol = MOONBIT_SCANNER_RESET
+          return true
+        }
         return false
       }
       lexer.mark_end()
@@ -496,10 +528,18 @@ fn MoonbitScanner::scan(
     }
   }
   if valid_symbols[MOONBIT_MULTILINE_STRING_SEPARATOR] ||
-    valid_symbols[MOONBIT_MULTILINE_INTERPOLATION_SEPARATOR] {
+    valid_symbols[MOONBIT_MULTILINE_INTERPOLATION_SEPARATOR] ||
+    valid_symbols[MOONBIT_FOR_KEYWORD] {
+    // Looking for `#|`, `$|` and `for` can go past the `#` of an attribute or
+    // the `f` of a name. End the token here, so that a SCANNER_RESET does not
+    // contain them.
     if moonbit_skip_spaces(lexer, valid_symbols) {
       at_line_start = true
     }
+    lexer.mark_end()
+  }
+  if valid_symbols[MOONBIT_MULTILINE_STRING_SEPARATOR] ||
+    valid_symbols[MOONBIT_MULTILINE_INTERPOLATION_SEPARATOR] {
     let separator = if valid_symbols[MOONBIT_MULTILINE_STRING_SEPARATOR] &&
       lexer.lookahead == '#' {
       Some(MOONBIT_MULTILINE_STRING_SEPARATOR)
@@ -516,14 +556,12 @@ fn MoonbitScanner::scan(
         lexer.result_symbol = symbol
         lexer.mark_end()
         self.multiline_string = true
+        self.remove_semi = false
         return true
       }
     }
   }
   if valid_symbols[MOONBIT_FOR_KEYWORD] {
-    if moonbit_skip_spaces(lexer, valid_symbols) {
-      at_line_start = true
-    }
     if moonbit_test_symbol(lexer, "for") {
       lexer.result_symbol = MOONBIT_FOR_KEYWORD
       lexer.mark_end()
@@ -584,7 +622,6 @@ fn MoonbitScanner::scan(
   }
   if valid_symbols[MOONBIT_SCANNER_RESET] && self.remove_semi {
     lexer.result_symbol = MOONBIT_SCANNER_RESET
-    lexer.mark_end()
     self.reset()
     return true
   }

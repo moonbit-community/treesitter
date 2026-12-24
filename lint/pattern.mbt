@@ -688,6 +688,13 @@ fn parse_reading(
     language.foreign_kinds.iter().any(kind => tree.by_outer_kind.contains(kind)) {
     return None
   }
+  for kind in language.fixed_names {
+    for index in tree.by_outer_kind.get_or_default(kind, []) {
+      if tree.nodes[index].text.unwrap_or("").contains(placeholder_prefix) {
+        return None
+      }
+    }
+  }
   if tree.nodes.length() > max_pattern_nodes {
     raise PatternError(
       message="the pattern is too large (more than \{max_pattern_nodes} nodes)",

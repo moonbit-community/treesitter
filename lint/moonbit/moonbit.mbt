@@ -58,7 +58,7 @@ pub let moonbit : @lint.Language = {
     ],
     "anonymous_matrix_lambda_expression": ["async"],
     "impl_definition": [
-      "attributes", "visibility", "type_parameters", "fn", "->", "return_type",
+      "attributes", "visibility", "type_parameters", "fn", "->", "return_type", "error_annotation",
     ],
     "impl_declaration": ["attributes", "visibility", "type_parameters"],
     "test_definition": ["attributes", "async", "string_literal", "parameters"],
@@ -68,7 +68,9 @@ pub let moonbit : @lint.Language = {
     "tuple_struct_definition": [
       "attributes", "visibility", "type_parameters", "derive_directive",
     ],
-    "struct_field_declaration": ["visibility", "mutability"],
+    "struct_field_declaration": ["attributes", "visibility", "mutability"],
+    "enum_constructor": ["attributes"],
+    "enumview_definition": ["attributes", "visibility", "type_parameters"],
     "enum_definition": [
       "attributes", "visibility", "type_parameters", "derive_directive",
     ],
@@ -78,7 +80,7 @@ pub let moonbit : @lint.Language = {
     ],
     "type_alias_definition": ["attributes", "visibility"],
     "trait_definition": ["attributes", "visibility"],
-    "trait_method_declaration": ["attributes", "async"],
+    "trait_method_declaration": ["attributes", "async", "error_annotation"],
     "using_declaration": ["attributes", "visibility"],
     "if_expression": ["else_clause"],
     "guard_expression": ["guard_else_expression"],
@@ -130,6 +132,8 @@ pub let moonbit : @lint.Language = {
   dotted_modules: false,
   // Of `moon.pkg` files. `f(x: 1)` is not a call in a program.
   foreign_kinds: ["package_statement"],
+  // In a pattern, `$C($X)` is a constructor and not `u16le(x)`.
+  fixed_names: ["bitstring_constructor"],
   contexts: [
     // Statements and expressions. At the top level, `f()` would be read as a
     // part of a `moon.pkg` file.
@@ -341,7 +345,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
             Names
           }
         "struct" => next = Fields
-        "enum" | "extenum" | "suberror" => next = Constructors
+        "enum" | "enumview" | "extenum" | "suberror" => next = Constructors
         "trait" => next = Methods
         "if" | "else" | "while" | "for" | "nobreak" | "test" | "impl" =>
           next = Names

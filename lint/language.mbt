@@ -137,6 +137,9 @@ pub(all) struct Language {
   /// Node kinds that the grammar has for another kind of file. A pattern with
   /// one of them is not valid.
   foreign_kinds : Array[String]
+  /// Kinds of names that a metavariable does not stand for, so that it is read
+  /// as something else that can be in its place.
+  fixed_names : Array[String]
   /// What to parse patterns in: the first context in which one is valid counts.
   contexts : Array[PatternContext]
 }

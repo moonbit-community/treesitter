@@ -56,13 +56,15 @@ pub let highlights_query : String =
   #|(let_mut_expression (lowercase_identifier) @variable)
   #|(for_in_expression "for" (lowercase_identifier) @variable "in")
   #|(for_binder (lowercase_identifier) @variable)
+  #|(quantifier_expression name: (lowercase_identifier) @variable)
   #|(package_statement_identifier) @variable
   #|(package_assignment_statement
   #|  name: (package_statement_identifier) @variable)
   #|
   #|; Constructors
   #|
-  #|(enum_constructor) @constructor
+  #|(enum_constructor (uppercase_identifier) @constructor)
+  #|(bitstring_constructor) @constructor
   #|(constructor_expression (uppercase_identifier) @constructor)
   #|(constructor_expression (dot_uppercase_identifier) @constructor)
   #|
@@ -85,6 +87,7 @@ pub let highlights_query : String =
   #|
   #|(enum_definition (identifier) @type.definition)
   #|(extenum_definition (identifier) @type.definition)
+  #|(enumview_definition (identifier) @type.definition)
   #|(struct_definition (identifier) @type.definition)
   #|(tuple_struct_definition (identifier) @type.definition)
   #|(type_definition (identifier) @type.definition)
@@ -178,6 +181,7 @@ pub let highlights_query : String =
   #|
   #|(function_definition (function_identifier (lowercase_identifier) @function))
   #|(struct_constructor_declaration (lowercase_identifier) @function)
+  #|(enumview_definition name: (lowercase_identifier) @function)
   #|(function_alias_targets (lowercase_identifier) @function)
   #|(function_alias_targets (dot_lowercase_identifier) @function)
   #|(function_alias_targets (dot_lowercase_identifier) @function)
@@ -210,7 +214,7 @@ pub let highlights_query : String =
   #|  "<<" ">>" "|" "&" "^"
   #|  "=" "+=" "-=" "*=" "/=" "%="
   #|  "<" ">" ">=" "<=" "==" "!=" "=~"
-  #|  "&&" "||"
+  #|  "&&" "||" "→"
   #|  "|>" "<|" "<+" "<?"
   #|  "=>" "->"
   #|  "!" "!!" "?"
@@ -221,7 +225,7 @@ pub let highlights_query : String =
   #|[ (mutability) "mut" ] @keyword.modifier
   #|
   #|[
-  #|  "struct" "enum" "extenum" "type" "trait" "typealias" "traitalias" "suberror"
+  #|  "struct" "enum" "extenum" "enumview" "type" "trait" "typealias" "traitalias" "suberror"
   #|] @keyword.type
   #|
   #|[
@@ -229,9 +233,9 @@ pub let highlights_query : String =
   #|] @keyword.modifier
   #|
   #|[
-  #|  "guard" "guard!" "let" "letrec" "and" "const"
+  #|  "guard" "guard!" "let" "var" "letrec" "and" "const"
   #|  "with" "as" "is" "lexmatch" "lexmatch?" "lexscan" "using" "where" "first" "longest" "nobreak"
-  #|  "defer" "errdefer"
+  #|  "defer" "errdefer" "proof_assert" "proof_let" "∀" "∃"
   #|] @keyword
   #|
   #|"derive" @keyword
@@ -253,7 +257,7 @@ pub let highlights_query : String =
   #|
   #|"async" @keyword.coroutine
   #|
-  #|[ "try" "raise" "catch" ] @keyword.exception
+  #|[ "try" "try!" "try?" "raise" "catch" ] @keyword.exception
   #|
   #|[ "noraise" "nocancel" ] @keyword.exception
   #|

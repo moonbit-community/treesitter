@@ -134,6 +134,7 @@ pub(all) struct Language {
   capitalized_after : Array[String]
   dotted_modules : Bool
   foreign_kinds : Array[String]
+  fixed_names : Array[String]
   contexts : Array[PatternContext]
 }
 pub fn Language::grammar_for_path(Self, String) -> @treesitter.Language?
