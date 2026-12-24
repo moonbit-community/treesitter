@@ -78,6 +78,14 @@ let forgotten : @parallel.Job[Unit, Int32, Int32] = Job("forgotten", _ => {
 })
 
 ///|
+/// How many files, pipes among them, this process has open.
+async fn open_files() -> Int32 {
+  let count = "if [ -d /proc/$PPID/fd ]; then ls /proc/$PPID/fd; else lsof -p $PPID; fi | wc -l"
+  let result = @process.run("sh", ["-c", count], stdout=Collect)
+  @string.parse_int(result.stdout_text().trim())
+}
+
+///|
 async fn main {
   @parallel.serve([job, job_inside])
   let setup = { factor: 3, broken: false, }
@@ -163,6 +171,22 @@ async fn main {
     e => Err(e)
   }
   guard result is Err(_) && seen == 3 else { abort("on_output: \{seen}") }
+
+  // Jobs that end early leave no pipes open: these have 160 of them.
+  let before = open_files()
+  for _ in 0..<10 {
+    job.each(setup, items, (_, _) => fail("enough"), workers=4) catch {
+      _ => ()
+    }
+    @async.with_timeout_opt(100, () => {
+      job.map(setup, Array::make(100, Slow(1)), workers=4)
+    })
+    |> ignore
+  }
+  let after = open_files()
+  guard after < before + 20 else {
+    abort("open files: \{before} before, \{after} after")
+  }
 
   // A job that `serve` does not know.
   guard (Ok(forgotten.map((), [1, 2])) catch { e => Err(e) })
