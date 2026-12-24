@@ -23,9 +23,13 @@ let has_workers = true
 let has_workers = false
 
 ///|
-/// How long to wait for what a worker says first, in milliseconds. Another
-/// program would say nothing.
+/// How long to wait until a worker is ready, in milliseconds. Another program
+/// would say nothing.
 let start_timeout = 10_000
+
+///|
+/// How long to wait for the end of a worker that failed, in milliseconds.
+let end_timeout = 2_000
 
 ///|
 /// What a worker has to know before the first file.
@@ -161,14 +165,20 @@ async fn Worker::start(group : @async.TaskGroup, work : Work) -> Worker? {
     [worker_argument],
     stdin=FeedFromParent,
     stdout=Collect,
+    // A worker has nothing to clean up.
+    cancel_handler=@process.hard_cancel(),
   ) catch {
     _ => return None
   }
   let worker = { process, }
-  let greeted = @async.with_timeout_opt(start_timeout, () => worker.receive()) catch {
+  let ready = @async.with_timeout_opt(start_timeout, () => {
+    worker.receive() == Some(greeting()) &&
+    worker.send(work.to_message()) &&
+    worker.receive() == Some(greeting())
+  }) catch {
     _ => None
   }
-  if greeted == Some(Some(greeting())) && worker.send(work.to_message()) {
+  if ready is Some(true) {
     Some(worker)
   } else {
     worker.close()
@@ -178,7 +188,7 @@ async fn Worker::start(group : @async.TaskGroup, work : Work) -> Worker? {
 }
 
 ///|
-/// What a worker says first.
+/// What a worker says first, and again when it has read the rules.
 fn greeting() -> Json {
   json("treesitter-lint \{version}")
 }
@@ -229,11 +239,19 @@ async fn Worker::check(
 /// The result for a file that ended the worker, which is closed.
 async fn Worker::failure(self : Worker, path : String, json : Bool) -> Json {
   self.close()
-  let status = self.process.wait() catch { _ => 0 }
-  let end = if status < 0 {
-    "was ended by signal \{-status}"
-  } else {
-    "exited with status \{status}"
+  let status = @async.with_timeout_opt(end_timeout, () => self.process.wait()) catch {
+    _ => None
+  }
+  let end = match status {
+    // It goes on, or it ended only because it was closed.
+    None | Some(0) => {
+      self.process.cancel()
+      "gave no answer"
+    }
+    // Windows has large negative numbers for crashes.
+    Some(status) if status < 0 && status > -128 =>
+      "was ended by signal \{-status}"
+    Some(status) => "exited with status \{status}"
   }
   let problem = file_problem(path, "the process that checked the file \{end}")
   let result = Scan::new(json)
@@ -279,6 +297,7 @@ async fn answer_requests() -> Unit {
         set.add(entry.0, entry.1, _ => (), [])
       }
   }
+  answer(greeting())
   while input.read_until(b"\n") is Some(line) {
     let request : Map[String, Json] = @json.from_json(decode(line))
     let path : String = field(request, "path")

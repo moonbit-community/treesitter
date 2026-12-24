@@ -27,7 +27,8 @@ rules=$PWD/lint/tests/ocaml
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' lint/moon.mod)
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-lint.XXXXXX")
-trap 'rm -rf "$work"' EXIT HUP INT TERM
+writer=
+trap 'rm -rf "$work"; [ -z "$writer" ] || kill "$writer"' EXIT HUP INT TERM
 
 # Run the linter and compare its exit status: expect STATUS ARGUMENTS...
 expect() {
@@ -399,15 +400,31 @@ if [ "$1" = native ]; then
   # The rules can come from a pipe, which can be read only once.
   mkfifo rules.fifo
   cat numbers.yaml > rules.fifo &
+  writer=$!
   expect 1 scan --jobs 3 -c rules.fifo jobs
+  wait $writer
+  writer=
   contains err '38 findings from 1 rule in 40 files'
-  # The program is started again by its own name. When that is another program,
-  # or one that is not there, it does all by itself.
+  # The program is started again by its own name.
   as() {
     name=$1
     shift
     bash -c 'exec -a "$0" "$@"' "$name" "$lint" "$@"
   }
+  cat > counted <<EOF
+#!/bin/sh
+echo "\$*" >> "$work/started"
+exec "$lint" "\$@"
+EOF
+  chmod +x counted
+  run() { as "$work/counted" "$@"; }
+  expect 1 scan --jobs 3 -c numbers.yaml jobs
+  cmp - started <<'EOF'
+--worker
+--worker
+--worker
+EOF
+  # When it is another program, or one that is not there, it does all by itself.
   run() { as "$work/not-there" "$@"; }
   same 1 -c numbers.yaml jobs
   printf '#!/bin/sh\necho hello\n' > another
@@ -419,6 +436,7 @@ if [ "$1" = native ]; then
 #!/bin/sh
 echo '"treesitter-lint $version"'
 read -r rules
+echo '"treesitter-lint $version"'
 read -r file
 exit 3
 EOF
@@ -428,6 +446,37 @@ EOF
   contains err 'jobs/1.ml: error: the process that checked the file exited with status 3'
   contains err 'jobs/3.ml: error: the process that checked the file exited with status 3'
   contains err '0 findings from 1 rule in 0 files'
+  # The others go on, and the order stays: only the first one fails here.
+  cat > once <<EOF
+#!/bin/sh
+if mkdir "$work/once.lock" 2> /dev/null; then exec "$work/failing"; fi
+exec "$lint" "\$@"
+EOF
+  chmod +x once
+  run() { as "$work/once" "$@"; }
+  expect 2 scan --jobs 2 -c numbers.yaml jobs/?.ml
+  contains err 'exited with status 3'
+  contains err ' in 9 files'
+  grep -o '^jobs/[0-9]*' out | sort -u > found
+  grep -o '^jobs/[0-9]*' out | uniq | cmp - found
+  # One that ends before it has read the rules is not used.
+  printf '#!/bin/sh\necho %s\n' "'\"treesitter-lint $version\"'" > early
+  chmod +x early
+  run() { as "$work/early" "$@"; }
+  same 1 -c numbers.yaml jobs
+  # One that goes on without an answer is ended.
+  cat > silent <<EOF
+#!/bin/sh
+echo '"treesitter-lint $version"'
+read -r rules
+echo '"treesitter-lint $version"'
+read -r file
+exec sleep 60 > /dev/null
+EOF
+  chmod +x silent
+  run() { as "$work/silent" "$@"; }
+  expect 2 scan --jobs 2 -c numbers.yaml jobs/1.ml jobs/2.ml
+  contains err 'jobs/2.ml: error: the process that checked the file gave no answer'
   run() { "$lint" "$@"; }
 fi
 # Fixing goes on in one process, as here where both paths are one file.
