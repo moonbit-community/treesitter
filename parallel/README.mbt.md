@@ -1,0 +1,61 @@
+# parallel
+
+Run a function on many values, on all processors. MoonBit has no threads, so the
+program starts itself again as worker processes, which get the values and send
+back what the function makes of them.
+
+```moonbit check
+///|
+/// The outer function runs once in each process, the inner one for each item.
+let count_words : @parallel.Job[String, String, Int32] = Job("count-words", word => {
+  text => text.split(" ").iter().filter(part => part == word).count()
+})
+```
+
+`serve` has to be the first thing in `main`, with all jobs of the program. In a
+worker, it does the work and exits; otherwise it returns at once.
+
+```moonbit nocheck
+///|
+async fn main {
+  @parallel.serve([count_words])
+  let counts = count_words.map("the", texts)
+  ...
+}
+```
+
+`map` returns an array with an `Ok` for each item, or an `Err` with the
+`Failure`, in the order of the items. `each` calls a function with each of them
+instead, as soon as those before it are done.
+
+```moonbit check
+///|
+async test "count words" {
+  let texts = ["the cat and the dog", "a cat"]
+  // With one worker, everything happens in this process.
+  let counts = count_words.map("the", texts, workers=1)
+  debug_inspect(counts, content="[Ok(2), Ok(0)]")
+}
+```
+
+## What to know
+
+- The setup, the items and the outputs travel as JSON, so their types need
+  `ToJson` and `FromJson`: `#derive(ToJson, @json.FromJson)`.
+- A worker is a new process. It knows the setup and the item, not what the
+  program has computed or changed before.
+- An item goes to the next worker that is free. One that takes long delays only
+  its own worker.
+- When an item raises an error, its output is `Err(Raised(text))`. When it ends
+  its process, that is an `Err` too, and a new worker takes over.
+- There is one worker for each processor, or as many as `workers` says. Starting
+  one takes some milliseconds; `items_per_worker` keeps a few quick items in one
+  process.
+- When no worker can be started, the program does the work itself. So it does on
+  WebAssembly, and in a job that runs another job.
+- A worker reads its items from standard input: a job must not read it. What it
+  prints appears on the standard output of the program, in no particular order.
+- Using a job that `serve` does not know raises `NotServed`.
+
+The checks run on Linux and macOS (`sh tools/parallel_check.sh`), but not on
+Windows.

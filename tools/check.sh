@@ -79,6 +79,7 @@ done
   "$ts" parse sample.quoted
 )
 
+sh tools/parallel_check.sh
 sh tools/lint/check.sh native
 
 echo "check passed (native)"

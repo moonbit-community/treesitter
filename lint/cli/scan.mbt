@@ -2,13 +2,15 @@
 
 ///|
 /// A problem that is not a finding.
+#derive(ToJson, @json.FromJson)
 priv struct Problem {
   level : String
   kind : String
   message : String
   path : String
   rule_id : String?
-  position : @lint.Position?
+  /// The line and the column.
+  position : (Int32, Int32)?
 }
 
 ///|
@@ -50,7 +52,7 @@ fn Scan::problem(self : Scan, problem : Problem) -> Unit {
 ///|
 fn problem_text(problem : Problem) -> String {
   let place = match problem.position {
-    Some(position) => "\{problem.path}:\{position.line}:\{position.column}"
+    Some((line, column)) => "\{problem.path}:\{line}:\{column}"
     None => problem.path
   }
   let rule = match problem.rule_id {
@@ -67,8 +69,8 @@ fn Scan::has_errors(self : Scan) -> Bool {
 }
 
 ///|
-/// The rules to run, and what they come from: processes that help with the
-/// files compile them again.
+/// The rules to run, and what they come from: the processes that help with the
+/// files load them again.
 priv struct RuleSet {
   rules : Array[@lint.Rule]
   /// The path and the text of each rule file.
@@ -173,10 +175,7 @@ fn parse_rules(
       message: error.message,
       path,
       rule_id: error.rule_id,
-      position: Some({
-        line: error.location.line,
-        column: error.location.column,
-      }),
+      position: Some((error.location.line, error.location.column)),
     })
   }
   file
@@ -348,22 +347,23 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
     dry_run: has_flag(matches, "dryrun"),
   }
   let files = files.to_array()
-  let jobs = number_of_jobs(jobs, files.length(), options)
-  let next = if jobs > 1 {
-    state.files_in_workers(files, jobs, {
-      json: state.json,
-      texts: set.texts,
-      pattern,
-      options,
-    })
-  } else {
-    0
-  }
-  // What is left for this process: everything, unless there were workers.
-  for i in next..<files.length() {
-    state.file(files[i].0, files[i].1, rules, options)
-    flush()
-  }
+  check_files.each(
+    { rules: set, pattern, json: state.json, options, },
+    files,
+    (index, result) => {
+      let path = files[index].0
+      match result {
+        Ok(result) => state.add(path, result)
+        Err(failure) => state.problem(file_problem(path, "\{failure}"))
+      }
+      flush()
+    },
+    // Two paths can lead to the same file, which cannot be fixed twice at a
+    // time.
+    workers?=if options.fix && !options.dry_run { Some(1) } else { jobs },
+    // Starting a process takes as long as checking a few files.
+    items_per_worker=16,
+  )
   if state.json {
     state.print_json()
   } else {
@@ -399,112 +399,6 @@ fn file_problem(path : String, message : String) -> Problem {
     path,
     rule_id: None,
     position: None,
-  }
-}
-
-///|
-priv struct ScanOptions {
-  max_bytes : Int32
-  max_steps : Int32
-  show_ignored : Bool
-  fix : Bool
-  dry_run : Bool
-}
-
-///|
-/// Check one file with the rules for it. `relatives` are its paths from the
-/// roots of the project.
-async fn Scan::file(
-  self : Scan,
-  path : String,
-  relatives : Array[String],
-  rules : Array[@lint.Rule],
-  options : ScanOptions,
-) -> Unit {
-  guard language_of(path) is Some(language) else {
-    self.skipped.push((path, "unknown language"))
-    return
-  }
-  // Only a file given by name can be one of these.
-  if !has_rules(rules, language) {
-    self.skipped.push((path, "no rule for `\{language.name}`"))
-    return
-  }
-  let rules = rules.filter(rule => {
-    rule.language.name == language.name &&
-    relatives.iter().any(relative => rule.paths.accepts(relative))
-  })
-  if rules.is_empty() {
-    return
-  }
-  if options.max_bytes > 0 &&
-    (@fs.file_size(path) catch { _ => 0L }) > options.max_bytes.to_int64() {
-    self.skipped.push((path, "larger than \{options.max_bytes} bytes"))
-    return
-  }
-  let bytes = read_file(path) catch {
-    e => {
-      self.problem(file_problem(path, error_message(e)))
-      return
-    }
-  }
-  guard parse_file(language, path, bytes) is Some(tree) else {
-    self.problem(file_problem(path, "the file cannot be parsed"))
-    return
-  }
-  self.scanned.push(path)
-  let report = @lint.check_file(tree, rules, max_steps=options.max_steps)
-  if report.syntax_errors.get(0) is Some((start, _)) {
-    let others = report.syntax_errors.length() - 1
-    let more = if others > 0 { " (and \{others} more)" } else { "" }
-    self.problem({
-      level: "warning",
-      kind: "Syntax error",
-      message: "syntax error\{more}; the code around it was not checked",
-      path,
-      rule_id: None,
-      position: Some(tree.source.position(start)),
-    })
-  }
-  for rule in report.abandoned {
-    self.problem({
-      level: "error",
-      kind: "Too many steps",
-      message: "the rule took more than \{options.max_steps} steps on this file and was abandoned; its findings are missing",
-      path,
-      rule_id: Some(rule.id),
-      position: None,
-    })
-  }
-  for finding in report.findings {
-    if finding.ignored && !options.show_ignored {
-      continue
-    }
-    self.count += 1
-    if self.json {
-      self.findings.push(finding_json(path, tree.source, finding))
-    } else {
-      print_out(finding_text(path, tree.source, finding))
-    }
-  }
-  if options.fix {
-    let findings = if options.show_ignored {
-      report.findings.map(finding => { ..finding, ignored: false, })
-    } else {
-      report.findings
-    }
-    let (fixed, count) = @lint.apply_fixes(tree.source, findings)
-    if count > 0 {
-      if !options.dry_run {
-        @fs.write_binary(path, fixed) catch {
-          e => {
-            self.problem(file_problem(path, error_message(e)))
-            return
-          }
-        }
-      }
-      self.fixed += count
-    }
   }
 }
 

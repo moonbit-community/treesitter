@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   changes:
-    # The linter has no part in the other backends and the oracle, which take
+    # The linter and its library have no part in the other backends and the oracle, which take
     # most of the time: a pull request about it, or about documentation, needs
     # only the `wasm` job. On main everything runs.
     runs-on: ubuntu-latest
@@ -31,7 +31,7 @@ jobs:
             # Without renames, the old path of a moved file counts too.
             files=$(git diff --no-renames --name-only HEAD^1 HEAD)
             echo "$files"
-            if ! echo "$files" | grep -vE '^(lint/|sgrep/|tools/lint/|[^/]*\.md$)' > /dev/null; then
+            if ! echo "$files" | grep -vE '^(lint/|parallel/|sgrep/|tools/lint/|tools/parallel_check\.sh$|[^/]*\.md$)' > /dev/null; then
               core=false
             fi
           fi

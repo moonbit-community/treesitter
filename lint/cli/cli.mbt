@@ -119,6 +119,7 @@ fn paths(about : String) -> @argparse.PositionArg {
 ///|
 /// Run the command line `args` (with the program name) and exit.
 pub async fn run(args : Array[String]) -> Unit {
+  @parallel.serve([check_files])
   let code = run_command(args)
   flush()
   @env.exit(code)
@@ -126,9 +127,6 @@ pub async fn run(args : Array[String]) -> Unit {
 
 ///|
 async fn run_command(args : Array[String]) -> Int32 {
-  if args is [_, argument] && argument == worker_argument {
-    return serve()
-  }
   let command = command()
   // The first argument is the name of the program.
   guard args is [_, .. argv] && argv is [_, ..] else {

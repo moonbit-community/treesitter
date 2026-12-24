@@ -135,11 +135,8 @@ fn Scan::to_json_report(self : Scan) -> Json {
     if problem.rule_id is Some(id) {
       object["rule_id"] = json(id)
     }
-    if problem.position is Some(position) {
-      object["start"] = {
-        "line": json(position.line),
-        "col": json(position.column),
-      }
+    if problem.position is Some((line, column)) {
+      object["start"] = { "line": json(line), "col": json(column) }
     }
     Json::object(object)
   })

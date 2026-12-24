@@ -420,9 +420,9 @@ EOF
   run() { as "$work/counted" "$@"; }
   expect 1 scan --jobs 3 -c numbers.yaml jobs
   cmp - started <<'EOF'
---worker
---worker
---worker
+--parallel-worker
+--parallel-worker
+--parallel-worker
 EOF
   # When it is another program, or one that is not there, it does all by itself.
   run() { as "$work/not-there" "$@"; }
@@ -431,12 +431,14 @@ EOF
   chmod +x another
   run() { as "$work/another" "$@"; }
   same 1 -c numbers.yaml jobs
+  # What a worker says first, and when it is ready (parallel/message.mbt).
+  printf '\036"moonbit-community/parallel 1"\n' > greeting
   # One that ends in the middle costs the file it was at, and is replaced.
   cat > failing <<EOF
 #!/bin/sh
-echo '"treesitter-lint $version"'
+cat "$work/greeting"
 read -r rules
-echo '"treesitter-lint $version"'
+cat "$work/greeting"
 read -r file
 : > "$work/failed"
 exit 3
@@ -444,8 +446,8 @@ EOF
   chmod +x failing
   run() { as "$work/failing" "$@"; }
   expect 2 scan --jobs 2 -c numbers.yaml jobs/1.ml jobs/2.ml jobs/3.ml
-  contains err 'jobs/1.ml: error: the process that checked the file exited with status 3'
-  contains err 'jobs/3.ml: error: the process that checked the file exited with status 3'
+  contains err 'jobs/1.ml: error: its process exited with status 3'
+  contains err 'jobs/3.ml: error: its process exited with status 3'
   contains err '0 findings from 1 rule in 0 files'
   # The others go on, and the order stays: only the first one fails here.
   cat > once <<EOF
@@ -464,23 +466,23 @@ EOF
   grep -o '^jobs/[0-9]*' out | sort -u > found
   grep -o '^jobs/[0-9]*' out | uniq | cmp - found
   # One that ends before it has read the rules is not used.
-  printf '#!/bin/sh\necho %s\n' "'\"treesitter-lint $version\"'" > early
+  printf '#!/bin/sh\ncat "%s"\n' "$work/greeting" > early
   chmod +x early
   run() { as "$work/early" "$@"; }
   same 1 -c numbers.yaml jobs
   # One that goes on without an answer is ended.
   cat > silent <<EOF
 #!/bin/sh
-echo '"treesitter-lint $version"'
+cat "$work/greeting"
 read -r rules
-echo '"treesitter-lint $version"'
+cat "$work/greeting"
 read -r file
 exec sleep 60 > /dev/null
 EOF
   chmod +x silent
   run() { as "$work/silent" "$@"; }
   expect 2 scan --jobs 2 -c numbers.yaml jobs/1.ml jobs/2.ml
-  contains err 'jobs/2.ml: error: the process that checked the file gave no answer'
+  contains err 'jobs/2.ml: error: its process gave no answer'
   run() { "$lint" "$@"; }
 fi
 # Fixing goes on in one process, as here where both paths are one file.

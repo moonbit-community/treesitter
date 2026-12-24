@@ -36,7 +36,7 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
   fn failed(problem : Problem) {
     errors += 1
     let at = match problem.position {
-      Some(position) => ":\{position.line}"
+      Some((line, _)) => ":\{line}"
       None => ""
     }
     let rule = match problem.rule_id {
@@ -84,7 +84,7 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
           failed({
             ..file_problem(target, "no rule in \{path} has the annotated id"),
             rule_id: Some(annotation.rule_id),
-            position: Some({ line: annotation.line, column: 1, }),
+            position: Some((annotation.line, 1)),
           })
         }
       }
