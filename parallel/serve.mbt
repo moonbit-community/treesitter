@@ -1,13 +1,15 @@
 // The side of the worker.
 
 ///|
-/// The names of the jobs that were given to `serve`.
-let served : @set.Set[String] = Set([])
+/// Whether `serve` was called.
+let serving : Ref[Bool] = Ref(false)
 
 ///|
 /// A job of any type, for `serve`.
-pub trait Served {
+trait Served {
   fn name(Self) -> String
+  /// From now on, workers know it.
+  fn mark(Self) -> Unit
   /// Start with the setup. The function answers an item.
   async fn start(Self, Json) -> async (Json) -> Json
 }
@@ -19,6 +21,15 @@ pub impl[Setup : @json.FromJson, Item : @json.FromJson, Output : ToJson] Served 
   Output,
 ] with fn name(self) {
   self.name
+}
+
+///|
+pub impl[Setup : @json.FromJson, Item : @json.FromJson, Output : ToJson] Served for Job[
+  Setup,
+  Item,
+  Output,
+] with fn mark(self) {
+  self.served = true
 }
 
 ///|
@@ -41,12 +52,25 @@ fn is_worker() -> Bool {
 }
 
 ///|
-/// Call this at the start of `main`, before anything else, with all jobs of the
-/// program. A worker is this program, started again: there, `serve` does the
-/// work and exits. Otherwise it returns at once.
+/// Call this once, at the start of `main` and before anything else, with all
+/// jobs of the program. A worker is this program, started again: there, `serve`
+/// does the work and exits. Otherwise it returns at once.
+///
+/// It raises an error when two jobs have the same name, or when it is called
+/// again: a worker would not come that far.
 pub async fn serve(jobs : Array[&Served]) -> Unit {
+  let names = Set([])
   for job in jobs {
-    served.insert(job.name())
+    if !names.insert_and_check(job.name()) {
+      raise Failure("two jobs have the name `\{job.name()}`")
+    }
+  }
+  if serving.val {
+    raise Failure("`@parallel.serve` is called again: give it all jobs at once")
+  }
+  serving.val = true
+  for job in jobs {
+    job.mark()
   }
   if is_worker() {
     let status = answer(jobs) catch {

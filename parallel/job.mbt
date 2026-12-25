@@ -6,12 +6,14 @@
 struct Job[Setup, Item, Output] {
   name : String
   start : async (Setup) -> async (Item) -> Output
+  /// Whether `serve` knows it. Another job can have the same name by mistake.
+  mut served : Bool
 }
 
 ///|
-/// A job. `start` is called once in each process, and what it returns once for
-/// each item. The program must have only one job of this name, and has to give
-/// it to `serve`.
+/// A job. `start` is called once in each process that does some of the work,
+/// and what it returns once for each item. The program must have only one job of
+/// this name, and has to give it to `serve`.
 ///
 /// `start` must not use what the program has computed before: a worker is a
 /// new process, and knows only the `Setup`.
@@ -19,14 +21,18 @@ pub fn[Setup, Item, Output] Job::Job(
   name~ : String,
   start : async (Setup) -> async (Item) -> Output,
 ) -> Job[Setup, Item, Output] {
-  { name, start, }
+  { name, start, served: false, }
 }
 
 ///|
 /// Why there is no output for an item. The other items are not concerned.
+///
+/// Only a worker can end without ending the program: see `each`.
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum ItemFailure {
-  /// The job raised an error, which shows as this text.
+  /// The job raised an error, which shows as this text, or the item or the
+  /// output could not be read from JSON.
   Raised(String)
   /// The process ended with this status.
   Exited(Int32)
@@ -49,27 +55,13 @@ pub impl Show for ItemFailure with fn output(self, logger) {
 }
 
 ///|
-/// The program uses a job that it did not give to `serve`.
-pub suberror NotServed {
-  NotServed(String)
-}
-
-///|
-pub impl Show for NotServed with fn output(self, logger) {
-  let NotServed(name) = self
-  logger.write_string(
-    "the job `\{name}` is not served: call `@parallel.serve` with it at the start of `main`",
-  )
-}
-
-///|
 /// The outputs for the items, in their order. See `each`.
 pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::map(
   self : Job[Setup, Item, Output],
   items : ArrayView[Item],
   setup~ : Setup,
   workers? : Int32,
-  items_per_worker? : Int32,
+  min_items_per_worker? : Int32,
 ) -> Array[Result[Output, ItemFailure]] {
   let outputs = []
   self.each(
@@ -77,37 +69,48 @@ pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::map(
     (_, output) => outputs.push(output),
     setup~,
     workers?,
-    items_per_worker?,
+    min_items_per_worker?,
   )
   outputs
 }
 
 ///|
 /// Run the job on the items, and call `on_output` with the index and the output
-/// of each, in the order of the items and as soon as those before it are done.
+/// of each: in the order of the items and as soon as those before it are done
+/// or, when not `ordered`, as soon as it is done itself. The next call waits for
+/// the end of the one before.
 ///
-/// `workers` is the number of processes. Without it, there is one for each
-/// processor, but at least `items_per_worker` items (1 by default) for each:
-/// starting one takes some milliseconds. With one, or when no process can be
-/// started, this process does the work.
+/// `workers` is the number of processes, but there are no more than items.
+/// Without it, there is one for each processor, but at least
+/// `min_items_per_worker` items (1 by default) for each: starting one takes some
+/// milliseconds. With one, or when no process can be started, this process does
+/// the work.
 ///
-/// An item that raises an error, or ends its process, has an `ItemFailure` as
-/// its output. An error in `start` or in `on_output` ends everything.
+/// An item that raises an error has an `ItemFailure` as its output, and so has
+/// one that ends its worker. No item is tried again. When this process does the
+/// work, an item that ends it ends the program.
+///
+/// An error in `on_output` ends everything, and so does one in `start` in this
+/// process. When `start` fails in a worker, the others and this process do the
+/// work.
 pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each(
   self : Job[Setup, Item, Output],
   items : ArrayView[Item],
   on_output : async (Int32, Result[Output, ItemFailure]) -> Unit,
   setup~ : Setup,
   workers? : Int32,
-  items_per_worker~ : Int32 = 1,
+  min_items_per_worker~ : Int32 = 1,
+  ordered~ : Bool = true,
 ) -> Unit {
   // Also when there is only one processor: a mistake shows everywhere.
-  if workers != Some(1) && !served.contains(self.name) {
-    raise NotServed(self.name)
+  if workers != Some(1) && !self.served {
+    raise Failure(
+      "the job `\{self.name}` is not served: call `@parallel.serve` with it at the start of `main`",
+    )
   }
-  let workers = number_of_workers(workers, items.length(), items_per_worker)
+  let workers = number_of_workers(workers, items.length(), min_items_per_worker)
   let done = if workers > 1 {
-    self.each_in_workers(setup, items, on_output, workers)
+    self.each_in_workers(setup, items, on_output, workers, ordered)
   } else {
     0
   }
@@ -134,7 +137,7 @@ pub async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each(
 async fn number_of_workers(
   wanted : Int32?,
   items : Int32,
-  items_per_worker : Int32,
+  min_items_per_worker : Int32,
 ) -> Int32 {
   // The processors are busy with the other workers already.
   if is_worker() {
@@ -143,7 +146,7 @@ async fn number_of_workers(
   match wanted {
     Some(n) => @cmp.minimum(n, items)
     None => {
-      let most = items / @cmp.maximum(items_per_worker, 1)
+      let most = items / @cmp.maximum(min_items_per_worker, 1)
       if most > 1 {
         @cmp.minimum(most, processors())
       } else {

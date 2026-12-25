@@ -37,11 +37,13 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
   items : ArrayView[Item],
   on_output : async (Int32, Result[Output, ItemFailure]) -> Unit,
   workers : Int32,
+  ordered : Bool,
 ) -> Int32 {
   let first = encode({
     "job": Json::string(self.name),
     "setup": ToJson::to_json(setup),
   })
+  // Those that wait for one before them.
   let outputs : Array[Result[Output, ItemFailure]?] = Array::make(
     items.length(),
     None,
@@ -50,10 +52,17 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
   let mut reported = 0
   let reporting = @async.Mutex()
 
-  // Report the outputs up to the first one that is not there.
-  async fn report() {
+  // Report this output or, in order, all up to the first one that is not there.
+  async fn report(index : Int32, output : Result[Output, ItemFailure]) {
     reporting.acquire()
     defer reporting.release()
+    if !ordered {
+      if !@async.is_being_cancelled() {
+        on_output(index, output)
+      }
+      return
+    }
+    outputs[index] = Some(output)
     while !@async.is_being_cancelled() &&
           reported < items.length() &&
           outputs[reported] is Some(output) {
@@ -74,17 +83,15 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
           while !failed && started < items.length() {
             let index = started
             started += 1
-            outputs[index] = Some(
-              match worker.run(ToJson::to_json(items[index])) {
-                Some(output) => output
-                None => {
-                  // Another worker goes on.
-                  failed = true
-                  Err(worker.failure())
-                }
-              },
-            )
-            report()
+            let output = match worker.run(ToJson::to_json(items[index])) {
+              Some(output) => output
+              None => {
+                // Another worker goes on.
+                failed = true
+                Err(worker.failure())
+              }
+            }
+            report(index, output)
           }
           if !failed {
             worker.end() |> ignore
@@ -93,7 +100,8 @@ async fn[Setup : ToJson, Item : ToJson, Output : @json.FromJson] Job::each_in_wo
       })
     }
   })
-  reported
+  // Each one that a worker took is reported.
+  started
 }
 
 ///|

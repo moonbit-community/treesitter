@@ -10,12 +10,9 @@ import {
 pub async fn serve(Array[&Served]) -> Unit
 
 // Errors
-pub suberror NotServed {
-  NotServed(String)
-}
-pub impl Show for NotServed
 
 // Types and methods
+#non_exhaustive
 #derive(Eq, @debug.Debug)
 pub(all) enum ItemFailure {
   Raised(String)
@@ -27,14 +24,11 @@ pub impl Show for ItemFailure
 
 type Job[Setup, Item, Output]
 pub fn[Setup, Item, Output] Job::Job(name~ : String, async (Setup) -> (async (Item) -> Output)) -> Self[Setup, Item, Output]
-pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::each(Self[Setup, Item, Output], ArrayView[Item], async (Int32, Result[Output, ItemFailure]) -> Unit, setup~ : Setup, workers? : Int32, items_per_worker? : Int32) -> Unit
-pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::map(Self[Setup, Item, Output], ArrayView[Item], setup~ : Setup, workers? : Int32, items_per_worker? : Int32) -> Array[Result[Output, ItemFailure]]
+pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::each(Self[Setup, Item, Output], ArrayView[Item], async (Int32, Result[Output, ItemFailure]) -> Unit, setup~ : Setup, workers? : Int32, min_items_per_worker? : Int32, ordered? : Bool) -> Unit
+pub async fn[Setup : @json.ToJson, Item : @json.ToJson, Output : @json.FromJson] Job::map(Self[Setup, Item, Output], ArrayView[Item], setup~ : Setup, workers? : Int32, min_items_per_worker? : Int32) -> Array[Result[Output, ItemFailure]]
 pub impl[Setup : @json.FromJson, Item : @json.FromJson, Output : @json.ToJson] Served for Job[Setup, Item, Output]
 
 // Type aliases
 
 // Traits
-pub trait Served {
-  fn name(Self) -> String
-  async fn start(Self, @json.Json) -> (async (@json.Json) -> @json.Json)
-}
+trait Served

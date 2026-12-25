@@ -73,7 +73,8 @@ let job_inside : @parallel.Job[Unit, Int32, Bool] = Job(name="inside", _ => {
 })
 
 ///|
-let forgotten : @parallel.Job[Unit, Int32, Int32] = Job(name="forgotten", _ => {
+/// Not given to `serve`, but another job of the same name is.
+let forgotten : @parallel.Job[Unit, Int32, Int32] = Job(name="inside", _ => {
   item => item
 })
 
@@ -109,6 +110,23 @@ async fn main {
     abort("more workers than items")
   }
   guard job.map([], setup~) == [] else { abort("nothing") }
+
+  // As soon as they are done: the slow ones let others pass.
+  let order = []
+  job.each(
+    items,
+    (index, output) => {
+      guard output == expected[index] else { abort("ordered=false: \{index}") }
+      order.push(index)
+    },
+    setup~,
+    workers=4,
+    ordered=false,
+  )
+  let all = Array::makei(200, n => n)
+  guard order != all else { abort("ordered=false: in order") }
+  order.sort()
+  guard order == all else { abort("ordered=false: not each one once") }
 
   // At the same time: one after the other, they would take 6 s.
   let start = @async.now()
@@ -188,10 +206,16 @@ async fn main {
     abort("open files: \{before} before, \{after} after")
   }
 
-  // A job that `serve` does not know.
+  // A job that `serve` does not know, and calling it again.
   guard (Ok(forgotten.map([1, 2], setup=())) catch { e => Err(e) })
-    is Err(@parallel.NotServed(_)) else {
+    is Err(Failure(message)) &&
+    message.contains("`inside` is not served") else {
     abort("forgotten")
+  }
+  guard (Ok(@parallel.serve([forgotten])) catch { e => Err(e) })
+    is Err(Failure(message)) &&
+    message.contains("again") else {
+    abort("serve again")
   }
 
   // What a job prints appears once. The script that runs this looks for it.

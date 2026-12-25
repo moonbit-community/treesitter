@@ -362,7 +362,7 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
     // time.
     workers?=if options.fix && !options.dry_run { Some(1) } else { jobs },
     // Starting a process takes as long as checking a few files.
-    items_per_worker=16,
+    min_items_per_worker=16,
   )
   if state.json {
     state.print_json()

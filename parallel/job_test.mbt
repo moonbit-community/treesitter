@@ -91,6 +91,7 @@ async test "an error in start or on_output ends everything" {
 ///|
 async test "a job that is not served" {
   let message = try halves.map([2], setup=0) catch {
+    Failure(message) => message
     error => "\{error}"
   } noraise {
     _ => "no error"
@@ -99,6 +100,20 @@ async test "a job that is not served" {
     message,
     content="the job `halves` is not served: call `@parallel.serve` with it at the start of `main`",
   )
+}
+
+///|
+async test "two jobs of the same name" {
+  let other : @parallel.Job[Unit, String, String] = Job(name="halves", _ => {
+    item => item
+  })
+  let message = try @parallel.serve([halves, other]) catch {
+    Failure(message) => message
+    error => "\{error}"
+  } noraise {
+    _ => "no error"
+  }
+  inspect(message, content="two jobs have the name `halves`")
 }
 
 ///|
