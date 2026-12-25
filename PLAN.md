@@ -19,7 +19,7 @@ generated tables.
 | `scanners` | fixture and test grammar `scanner.c` files | identical trees and logs in every mode, except upstream undefined behaviour in `uses_current_column` |
 | `highlight`, `tags`, `query_testing` | `crates/highlight`, `crates/tags`, CLI query testing | event streams, HTML, tags and assertions identical to the Rust crates |
 | `regex` | the `regex` crate subset tags and loader use | matching, `find_iter` and errors identical |
-| `cli`, `loader`, `config`, `clap`, `clap_complete`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config`, clap | 1,148 command lines identical to the upstream CLI |
+| `cli`, `loader`, `config`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config` | 1,148 command lines identical to the upstream CLI |
 
 CI runs all tests, the ported suites included, on WebAssembly
 (`tools/check.sh wasm`) and, unless a pull request is only about the linter or

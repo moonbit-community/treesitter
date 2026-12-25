@@ -47,8 +47,6 @@ Ported Rust crates, each dual-licensed MIT OR Apache-2.0 upstream and used
 here under the MIT license:
 - regex-syntax 0.8.11 (regex_syntax), and the matching semantics of
   regex/regex-automata (regex); Copyright (c) 2014 The Rust Project Developers
-- clap_builder 4.6.7, clap_complete 4.6.11, clap_complete_nushell 4.6.2
-  (clap, clap_complete); Copyright (c) Individual contributors
 - bstr 1.13.1's grapheme segmentation DFA (query_testing/grapheme_dfa.mbt);
   Copyright (c) 2018-2019 Andrew Gallant
 - glob 0.3.4 (cli/glob) and heck 0.5.0 (cli/init); Copyright (c) 2014-2015

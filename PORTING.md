@@ -45,9 +45,9 @@ Packages:
   0.3.4),
   `loader`, `config`, `cmd/treesitter`: port of
   `crates/cli`, `crates/loader` and `crates/config`. The command line is
-  parsed by `clap` (the subset of clap_builder 4.6.7 the CLI uses, with
+  parsed by `moonbit-community/clap` (the subset of clap_builder 4.6.7 the CLI uses, with
   identical help, usage and error texts) and shell completions come from
-  `clap_complete` (clap_complete 4.6.11 + clap_complete_nushell 4.6.2).
+  `moonbit-community/clap/complete` (clap_complete 4.6.11 + clap_complete_nushell 4.6.2).
   Differential oracle: `bash tools/oracle/diff_cli.sh [sections]` runs both
   CLIs on copies of the fixture and test grammars and compares stdout,
   stderr, exit codes and written files (report in `_build/cli_diff`).

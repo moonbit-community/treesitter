@@ -1,5 +1,5 @@
 import {
-  "moonbit-community/treesitter/clap",
+  "moonbit-community/clap",
   "moonbitlang/core/env",
 }
 

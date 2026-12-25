@@ -1,5 +1,0 @@
-import {
-  "moonbit-community/treesitter/clap",
-}
-
-warnings = "-reserved_keyword"

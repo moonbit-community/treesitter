@@ -17,9 +17,9 @@ source.
 ## Install
 
 ```sh
-moon add moonbit-community/treesitter@0.1.2
+moon add moonbit-community/treesitter@0.1.3
 moon add moonbit-community/tree-sitter-json@0.24.8   # or any module in grammars/
-moon install moonbit-community/treesitter/cmd/treesitter@0.1.2   # the CLI (native)
+moon install moonbit-community/treesitter/cmd/treesitter@0.1.3   # the CLI (native)
 ```
 
 ## Library
@@ -70,7 +70,7 @@ test "generate a grammar, parse and query" {
 | `highlight`, `tags` | `crates/highlight`, `crates/tags` |
 | `scanners` | the C external scanners of the upstream fixture and test grammars and of the grammars in `grammars/` |
 | `query_testing`, `cli_test` | the CLI's assertion and corpus testing |
-| `cli`, `loader`, `config`, `clap`, `clap_complete`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config`, and the clap subset they use |
+| `cli`, `loader`, `config`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config` (CLI parsing via `moonbit-community/clap`) |
 | `grammar` | a MoonBit DSL producing `grammar.json` (no upstream equivalent; stands in for `grammar.js`) |
 
 The runtime, query, generator, highlight and tags packages build for native,
