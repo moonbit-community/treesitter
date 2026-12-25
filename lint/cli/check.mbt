@@ -51,7 +51,7 @@ impl @json.FromJson for Work with fn from_json(value, path) {
 /// The version is in the name because the program could be replaced by another
 /// version while it runs.
 let check_files : @parallel.Job[Work, (String, Array[String]), FileResult] = Job(
-  "treesitter-lint \{version}",
+  name="treesitter-lint \{version}",
   work => file => work.check(file.0, file.1),
 )
 
