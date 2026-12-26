@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>treesitter-lint playground</title>
-<meta name="description" content="Search OCaml and MoonBit code by its syntax with Semgrep patterns and rules, in the browser.">
+<meta name="description" content="Search code in 28 languages by its syntax with Semgrep patterns and rules, in the browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123c4a'/%3E%3Cpath d='M3 8h10' stroke='%23ffc83d' stroke-width='5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,14 +12,17 @@
 <header>
   <div>
     <h1>Search <span class="language">OCaml</span> by its syntax</h1>
-    <p>Write code with holes in it, and see what matches. <code>treesitter-lint</code> runs Semgrep patterns and rules on a Tree-sitter port written in MoonBit. Your code stays in this page.</p>
+    <p>Write code with holes in it, and see what matches across 28 languages. <code>treesitter-lint</code> runs Semgrep patterns and rules on a Tree-sitter port written in MoonBit. Your code stays in this page.</p>
   </div>
   <div class="side">
-    <fieldset id="languages">
-      <legend>Language</legend>
-      <label><input type="radio" name="language" value="ocaml" checked><span>OCaml</span></label>
-      <label><input type="radio" name="language" value="moonbit"><span>MoonBit</span></label>
-    </fieldset>
+    <nav class="nav-switch" aria-label="Demo views">
+      <a href="index.html" aria-current="page">Linter</a>
+      <a href="cst.html">CST Explorer</a>
+    </nav>
+    <div id="languages" class="lang-controls">
+      <div id="quick-languages" role="group" aria-label="Featured languages"></div>
+      <label class="lang-select">All languages <select id="language-select" aria-label="Choose language"></select></label>
+    </div>
     <a href="https://github.com/moonbit-community/treesitter">Source on GitHub</a>
   </div>
 </header>

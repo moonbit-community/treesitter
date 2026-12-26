@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree-sitter CST Explorer (MoonBit)</title>
+<meta name="description" content="Inspect the generic Concrete Syntax Tree (CST) and run S-expression queries across 35 languages, powered by a pure MoonBit port of Tree-sitter in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23123c4a'/%3E%3Cpath d='M3 8h10' stroke='%23ffc83d' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="cst.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Tree-sitter CST Explorer</h1>
+    <p>Every language parses into the same generic untyped Concrete Syntax Tree (<code>Tree</code> / <code>Subtree</code> / <code>Node</code>). Pick any of the 35 lazy-loaded grammars, inspect its CST, and run live S-expression queries — all in pure MoonBit in your browser.</p>
+  </div>
+  <div class="side">
+    <nav class="nav-switch" aria-label="Demo views">
+      <a href="index.html">Linter</a>
+      <a href="cst.html" aria-current="page">CST Explorer</a>
+    </nav>
+    <label class="lang-picker">
+      <span>Grammar</span>
+      <select id="lang" aria-label="Grammar"></select>
+    </label>
+    <a href="https://github.com/moonbit-community/treesitter">Source on GitHub</a>
+  </div>
+</header>
+
+<main>
+  <section class="source-pane" aria-label="Source code">
+    <div class="bar">
+      <div class="bar-left">
+        <h2 id="lang-title">MoonBit</h2>
+        <span id="grammar-meta" class="meta-pill">Loading…</span>
+      </div>
+      <div class="bar-actions">
+        <button id="reset-code" type="button" class="btn-subtle">Reset sample</button>
+      </div>
+    </div>
+    <div class="editor">
+      <pre id="gutter" class="code" aria-hidden="true"></pre>
+      <div class="layers">
+        <pre id="marks" class="code" aria-hidden="true"></pre>
+        <textarea id="code" class="code" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Source code"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="query-pane" aria-label="S-expression query">
+    <div class="bar">
+      <div class="bar-left">
+        <h2>Query (S-expression)</h2>
+        <label class="toggle"><input type="checkbox" id="show-query-marks" checked><span>Highlight captures</span></label>
+      </div>
+      <div class="bar-actions">
+        <button id="load-sample-query" type="button" class="btn-subtle">Sample</button>
+        <button id="load-highlights-query" type="button" class="btn-subtle">highlights.scm</button>
+        <button id="clear-query" type="button" class="btn-subtle">Clear</button>
+      </div>
+    </div>
+    <textarea id="query" class="code query-input" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="(identifier) @id — write a Tree-sitter S-expression query"></textarea>
+    <div id="query-error" class="error-banner" role="alert" hidden></div>
+    <div id="capture-legend" class="capture-legend" hidden></div>
+  </section>
+
+  <section class="cst-pane" aria-label="Concrete Syntax Tree">
+    <div class="bar">
+      <div role="tablist" aria-label="CST view">
+        <button role="tab" id="tab-tree" aria-controls="panel-tree" aria-selected="true">CST Tree</button>
+        <button role="tab" id="tab-sexp" aria-controls="panel-sexp" aria-selected="false" tabindex="-1">S-Expr</button>
+        <button role="tab" id="tab-captures" aria-controls="panel-captures" aria-selected="false" tabindex="-1">Captures <span id="captures-badge" class="badge">0</span></button>
+      </div>
+      <div class="bar-actions" id="tree-controls">
+        <label class="toggle"><input type="checkbox" id="show-anon"><span>Anonymous tokens</span></label>
+        <label class="toggle"><input type="checkbox" id="follow-cursor" checked><span>Follow cursor</span></label>
+        <button id="expand-all" type="button" class="btn-subtle">Expand</button>
+        <button id="collapse-all" type="button" class="btn-subtle">Collapse</button>
+      </div>
+    </div>
+
+    <div id="node-inspector" class="inspector" aria-live="polite">
+      <span class="inspector-placeholder">Click or hover a CST node, or place the cursor in the code to inspect its generic fields.</span>
+    </div>
+
+    <div id="panel-tree" role="tabpanel" aria-labelledby="tab-tree" class="panel-body">
+      <div id="tree-container" class="tree-container" role="tree" aria-label="Concrete syntax tree"></div>
+    </div>
+
+    <div id="panel-sexp" role="tabpanel" aria-labelledby="tab-sexp" class="panel-body" hidden>
+      <pre id="sexp-output" class="code sexp-output"></pre>
+    </div>
+
+    <div id="panel-captures" role="tabpanel" aria-labelledby="tab-captures" class="panel-body" hidden>
+      <ol id="captures-list" class="captures-list"></ol>
+    </div>
+
+    <footer class="status-bar">
+      <span id="status-summary" role="status">Loading Tree-sitter engine…</span>
+      <span id="status-timing"></span>
+    </footer>
+  </section>
+</main>
+
+<script type="module" src="cst.js"></script>
+</body>
+</html>
