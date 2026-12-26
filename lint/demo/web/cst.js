@@ -15,10 +15,10 @@ let manifestById = new Map();
 let currentLang = 'moonbit';
 let activeTab = 'tree';
 let latestRequestId = 0;
-let currentData = null; // { meta, highlightsQuery, result, time, loadTime, cached }
+let currentData = null; // { lang, meta, highlightsQuery, result, time, loadTime, cached }
+let marksStale = false;
 let selectedNode = -1;
 let hoveredNode = -1;
-let activeCapture = -1;
 let collapsed = new Set();
 let rowElements = new Map(); // nodeIndex -> DOM row
 let debounceTimer = 0;
@@ -55,7 +55,7 @@ function formatBytes(n) {
 
 function shorten(text, max = 48) {
   const single = text.replace(/\r?\n/g, '↵').replace(/\t/g, '⇥');
-  return single.length > max ? single.slice(0, max - 1) + '…' : single;
+  return single.length > max ? single.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, '') + '…' : single;
 }
 
 // Worker management (one in-flight parse at a time; stale results dropped).
@@ -118,8 +118,9 @@ function triggerParse() {
   else sendRequest(req);
 }
 
-function scheduleParse() {
+function scheduleParse({ codeChanged = false } = {}) {
   clearTimeout(debounceTimer);
+  if (codeChanged) marksStale = true;
   drawCode();
   debounceTimer = setTimeout(triggerParse, 120);
 }
@@ -166,7 +167,7 @@ function drawCode() {
   const lines = text.split('\n').length;
   $('gutter').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n') + '\n\n';
   const ranges = [...codeTokens(text)];
-  const result = currentData?.result;
+  const result = !marksStale && currentData?.lang === currentLang ? currentData.result : null;
   if (result && !result.error) {
     if (result.syntaxErrors) {
       for (const e of result.syntaxErrors) {
@@ -291,14 +292,7 @@ function renderTree() {
     if (n.herr && !n.err) row.classList.add('has-error');
 
     const twist = el('span', 'cst-twist', expandable ? (isCollapsed ? '▸' : '▾') : '·');
-    if (expandable) {
-      twist.addEventListener('click', event => {
-        event.stopPropagation();
-        if (collapsed.has(i)) collapsed.delete(i);
-        else collapsed.add(i);
-        renderTree();
-      });
-    }
+    if (expandable) twist.dataset.expandable = '1';
     row.append(twist);
 
     if (n.f) {
@@ -359,6 +353,13 @@ treeContainer.addEventListener('click', event => {
   const row = event.target.closest('.cst-row');
   if (!row) return;
   const idx = Number(row.dataset.index);
+  const twist = event.target.closest('.cst-twist');
+  if (twist && twist.dataset.expandable) {
+    if (collapsed.has(idx)) collapsed.delete(idx);
+    else collapsed.add(idx);
+    renderTree();
+    return;
+  }
   selectNode(idx, { scrollCode: true, scrollTree: false });
 });
 
@@ -442,7 +443,16 @@ function renderQueryOutput(result) {
     return;
   }
 
-  badge.textContent = query.totalCaptures.toLocaleString('en');
+  const limitNotes = [];
+  if (query.truncated) limitNotes.push(`showing first ${query.captures.length.toLocaleString('en')} of ${query.totalCaptures.toLocaleString('en')}`);
+  if (query.didExceedMatchLimit) limitNotes.push('match limit reached');
+  badge.textContent = query.truncated
+    ? `${query.captures.length.toLocaleString('en')}/${query.totalCaptures.toLocaleString('en')}`
+    : query.totalCaptures.toLocaleString('en');
+  if (!result.queryError && limitNotes.length > 0) {
+    errEl.hidden = false;
+    errEl.textContent = `Query note: ${limitNotes.join('; ')}.`;
+  }
   const counts = new Map();
   for (const c of query.captures) {
     counts.set(c.captureIndex, (counts.get(c.captureIndex) || 0) + 1);
@@ -495,7 +505,6 @@ function renderQueryOutput(result) {
 function selectCapture(idx) {
   const captures = currentData?.result?.query?.captures;
   if (!captures || idx < 0 || idx >= captures.length) return;
-  activeCapture = idx;
   const cap = captures[idx];
   document.querySelectorAll('#captures-list button').forEach((b, i) => b.classList.toggle('active', i === idx));
   // Also highlight matching CST node if present.
@@ -509,13 +518,31 @@ function selectCapture(idx) {
   scrollCodeToRow(cap.sr);
 }
 
+function clearPanels(message) {
+  rowElements.clear();
+  treeContainer.replaceChildren(el('div', 'empty-state', message));
+  sexpOutput.textContent = '';
+  capturesList.replaceChildren();
+  $('captures-badge').textContent = '0';
+  $('capture-legend').hidden = true;
+  $('capture-legend').replaceChildren();
+  $('query-error').hidden = true;
+  $('query-error').textContent = '';
+  $('load-highlights-query').disabled = true;
+  renderInspector(-1);
+}
+
 // Apply completed worker response.
 function applyResult(data) {
-  if (data.error) {
-    currentData = { lang: data.lang, result: { error: data.error } };
-    $('status-summary').textContent = data.error;
+  marksStale = false;
+  const err = data.error || data.result?.error;
+  if (err) {
+    currentData = { lang: data.lang, result: { error: err } };
+    selectedNode = -1;
+    hoveredNode = -1;
+    $('status-summary').textContent = err;
     $('status-timing').textContent = '';
-    renderTree();
+    clearPanels(err);
     drawCode();
     return;
   }
@@ -526,7 +553,6 @@ function applyResult(data) {
     collapsed.clear();
     selectedNode = -1;
     hoveredNode = -1;
-    activeCapture = -1;
   } else if (selectedNode >= data.result.nodes.length) {
     selectedNode = -1;
   }
@@ -594,18 +620,39 @@ function selectLanguage(id, { pushHash = true } = {}) {
   codeEl.value = draft.code;
   queryEl.value = draft.query;
   codeEl.scrollTop = codeEl.scrollLeft = 0;
+  currentData = null;
+  marksStale = false;
   collapsed.clear();
   selectedNode = -1;
   hoveredNode = -1;
-  activeCapture = -1;
+  clearPanels(`Loading ${entry.label} grammar…`);
+  $('status-timing').textContent = '';
   if (pushHash) history.replaceState(null, '', `#${id}`);
   drawCode();
   triggerParse();
 }
 
 // Wire controls
-for (const name of ['tree', 'sexp', 'captures']) {
-  $(`tab-${name}`).addEventListener('click', () => showTab(name));
+const tabOrder = ['tree', 'sexp', 'captures'];
+for (const name of tabOrder) {
+  const tab = $(`tab-${name}`);
+  tab.addEventListener('click', () => showTab(name));
+  tab.addEventListener('keydown', event => {
+    const idx = tabOrder.indexOf(name);
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      showTab(tabOrder[(idx + 1) % tabOrder.length], true);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      showTab(tabOrder[(idx + tabOrder.length - 1) % tabOrder.length], true);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      showTab(tabOrder[0], true);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      showTab(tabOrder[tabOrder.length - 1], true);
+    }
+  });
 }
 
 $('show-anon').addEventListener('change', () => renderTree());
@@ -653,11 +700,11 @@ $('clear-query').addEventListener('click', () => {
 });
 
 langSelect.addEventListener('change', event => selectLanguage(event.target.value));
-codeEl.addEventListener('input', scheduleParse);
+codeEl.addEventListener('input', () => scheduleParse({ codeChanged: true }));
 codeEl.addEventListener('scroll', syncScroll);
 codeEl.addEventListener('click', handleCursorMove);
 codeEl.addEventListener('keyup', handleCursorMove);
-queryEl.addEventListener('input', scheduleParse);
+queryEl.addEventListener('input', () => scheduleParse());
 
 addEventListener('hashchange', () => {
   const hash = location.hash.slice(1);
