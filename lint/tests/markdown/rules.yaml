@@ -1,0 +1,30 @@
+rules:
+  - id: md-missing-code-language
+    message: Specify a language identifier on fenced code blocks
+    severity: INFO
+    languages: [markdown]
+    pattern: |
+      ```
+      $CODE
+      ```
+  - id: md-curl-pipe-sh
+    message: Avoid documenting curl | sh installation commands
+    severity: WARNING
+    languages: [markdown]
+    patterns:
+      - pattern: |
+          ```$LANG
+          $CODE
+          ```
+      - metavariable-regex:
+          metavariable: $CODE
+          regex: '.*curl.*\|\s*(ba)?sh'
+  - id: md-http-link-reference
+    message: Prefer HTTPS over plaintext HTTP in reference links
+    severity: WARNING
+    languages: [markdown]
+    patterns:
+      - pattern: "[docs]: $URL"
+      - metavariable-regex:
+          metavariable: $URL
+          regex: '^http://'

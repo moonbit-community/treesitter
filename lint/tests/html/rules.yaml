@@ -1,0 +1,20 @@
+rules:
+  - id: html-plaintext-http-link
+    message: Prefer HTTPS over plaintext HTTP in links
+    severity: WARNING
+    languages: [html]
+    pattern: '<a href="=~/^http:\/\//">...</a>'
+  - id: html-target-blank-noopener
+    message: Add rel="noopener noreferrer" to links opening a new tab
+    severity: WARNING
+    languages: [html]
+    patterns:
+      - pattern: '<a target="_blank">...</a>'
+      - pattern-not: '<a rel="=~/noopener/">...</a>'
+  - id: html-script-missing-sri
+    message: External scripts should declare a subresource integrity attribute
+    severity: WARNING
+    languages: [html]
+    patterns:
+      - pattern: '<script src="=~/^https?:\/\//">...</script>'
+      - pattern-not: '<script integrity="...">...</script>'

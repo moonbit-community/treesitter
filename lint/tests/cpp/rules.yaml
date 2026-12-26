@@ -1,0 +1,42 @@
+rules:
+  - id: dangerous-system-call
+    message: Avoid `std::system` / `system` which invokes a shell and risks command injection
+    severity: ERROR
+    languages: [cpp]
+    pattern-either:
+      - pattern: std::system(...)
+      - pattern: system(...)
+  - id: raw-new-without-smart-ptr
+    message: Prefer `std::make_unique` or `std::make_shared` over raw `new`
+    severity: WARNING
+    languages: [cpp]
+    pattern: new $T(...)
+  - id: size-equals-zero
+    message: Use `.empty()` instead of comparing `.size()` with `0`
+    severity: INFO
+    languages: [cpp]
+    pattern-either:
+      - pattern: $X.size() == 0
+      - pattern: 0 == $X.size()
+    fix: $X.empty()
+  - id: self-comparison
+    message: Comparing `$X` with itself is always constant
+    severity: WARNING
+    languages: [cpp]
+    pattern-either:
+      - pattern: $X == $X
+      - pattern: $X != $X
+  - id: empty-catch-block
+    message: Empty catch block silently swallows exceptions
+    severity: WARNING
+    languages: [cpp]
+    pattern-either:
+      - pattern: "catch ($T $E) {}"
+      - pattern: "catch ($T& $E) {}"
+  - id: unsafe-sprintf
+    message: "`sprintf` is prone to buffer overflow; prefer `snprintf` or `std::format`"
+    severity: ERROR
+    languages: [cpp]
+    pattern-either:
+      - pattern: sprintf(...)
+      - pattern: std::sprintf(...)

@@ -1,0 +1,36 @@
+rules:
+  - id: catch-unreachable
+    message: "`catch unreachable` triggers undefined behavior in ReleaseFast/ReleaseSmall if an error occurs"
+    severity: ERROR
+    languages: [zig]
+    pattern: $E catch unreachable
+  - id: unsafe-ptr-cast
+    message: "`@ptrCast` / `@alignCast` requires manual pointer and alignment safety review"
+    severity: WARNING
+    languages: [zig]
+    pattern-either:
+      - pattern: "@ptrCast(...)"
+      - pattern: "@alignCast(...)"
+  - id: self-comparison
+    message: Comparing `$X` with itself is always constant
+    severity: WARNING
+    languages: [zig]
+    pattern-either:
+      - pattern: $X == $X
+      - pattern: $X != $X
+  - id: debug-print-leftover
+    message: Remove leftover `std.debug.print` call from production code
+    severity: INFO
+    languages: [zig]
+    pattern: std.debug.print(...)
+  - id: redundant-bool-if
+    message: Simplify `if ($C) true else false` to `$C`
+    severity: INFO
+    languages: [zig]
+    pattern: if ($C) true else false
+    fix: $C
+  - id: orelse-unreachable
+    message: "`orelse unreachable` panics or causes UB if the optional is null"
+    severity: WARNING
+    languages: [zig]
+    pattern: $E orelse unreachable

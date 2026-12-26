@@ -1,0 +1,25 @@
+/* ruleid: css-http-import */
+@import "http://cdn.example.com/reset.css";
+/* ok: css-http-import */
+@import "https://cdn.example.com/reset.css";
+
+.banner {
+  /* ruleid: css-http-url */
+  background-image: url("http://cdn.example.com/bg.png");
+  /* ok: css-http-url */
+  list-style-image: url("https://cdn.example.com/dot.png");
+}
+
+.legacy {
+  /* ruleid: css-legacy-expression */
+  width: expression(document.body.clientWidth);
+  /* ok: css-legacy-expression */
+  max-width: calc(100% - 2rem);
+}
+
+.alert {
+  /* ruleid: css-important-override */
+  color: red !important;
+  /* ok: css-important-override */
+  background: white;
+}

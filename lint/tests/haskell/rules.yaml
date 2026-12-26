@@ -1,0 +1,30 @@
+rules:
+  - id: length-equals-zero
+    message: Use `null` instead of comparing `length` with 0
+    severity: INFO
+    languages: [haskell]
+    pattern-either:
+      - pattern: length $X == 0
+      - pattern: 0 == length $X
+    fix: null $X
+  - id: redundant-boolean-if
+    message: Conditional returning `True` and `False` can be simplified
+    severity: INFO
+    languages: [haskell]
+    pattern: if $C then True else False
+    fix: $C
+  - id: unsafe-perform-io
+    message: Avoid `unsafePerformIO` as it breaks referential transparency
+    severity: ERROR
+    languages: [haskell]
+    pattern: unsafePerformIO $X
+  - id: partial-head
+    message: "`head` is partial and throws on empty lists; pattern match instead"
+    severity: WARNING
+    languages: [haskell]
+    pattern: head $X
+  - id: self-equality
+    message: Comparing an expression with itself is redundant
+    severity: WARNING
+    languages: [haskell]
+    pattern: $X == $X

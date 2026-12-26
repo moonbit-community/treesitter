@@ -1,0 +1,30 @@
+rules:
+  - id: length-equals-zero
+    message: Use `isempty` instead of comparing `length` with 0
+    severity: INFO
+    languages: [julia]
+    pattern-either:
+      - pattern: length($X) == 0
+      - pattern: 0 == length($X)
+    fix: isempty($X)
+  - id: dynamic-eval
+    message: Avoid calling `eval` at runtime
+    severity: ERROR
+    languages: [julia]
+    pattern: eval($X)
+  - id: redundant-ternary-bool
+    message: Redundant ternary returning boolean literals
+    severity: INFO
+    languages: [julia]
+    pattern: "$C ? true : false"
+    fix: $C
+  - id: self-equality
+    message: Comparing a value with itself is redundant
+    severity: WARNING
+    languages: [julia]
+    pattern: $X == $X
+  - id: insecure-http-url
+    message: Use HTTPS instead of plain HTTP URLs
+    severity: WARNING
+    languages: [julia]
+    pattern: download("=~/^http:\/\//", ...)

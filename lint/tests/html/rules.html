@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <!-- ruleid: html-plaintext-http-link -->
+  <a href="http://example.com/docs">Docs</a>
+  <!-- ok: html-plaintext-http-link -->
+  <a href="https://example.com/docs">Docs</a>
+
+  <!-- ruleid: html-target-blank-noopener -->
+  <a href="https://example.com" target="_blank">External</a>
+  <!-- ok: html-target-blank-noopener -->
+  <a href="https://example.com" target="_blank" rel="noopener noreferrer">Safe</a>
+
+  <!-- ruleid: html-script-missing-sri -->
+  <script src="https://cdn.example.com/app.js"></script>
+  <!-- ok: html-script-missing-sri -->
+  <script src="https://cdn.example.com/app.js" integrity="sha384-abc"></script>
+  <!-- ok: html-script-missing-sri -->
+  <script src="/static/app.js"></script>
+</body>
+</html>

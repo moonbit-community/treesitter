@@ -1,0 +1,21 @@
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter/scanners",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbit-community/tree-sitter-moonbit" @tree_sitter_moonbit,
+  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/grammar",
+  "moonbitlang/core/json",
+} for "test"
+
+supported_targets = "+js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

@@ -1,0 +1,33 @@
+rules:
+  - id: dynamic-os-execute
+    message: Avoid passing dynamic commands to `os.execute`
+    severity: ERROR
+    languages: [lua]
+    patterns:
+      - pattern: os.execute($CMD)
+      - pattern-not: os.execute("...")
+  - id: dynamic-io-popen
+    message: Avoid passing dynamic commands to `io.popen`
+    severity: ERROR
+    languages: [lua]
+    patterns:
+      - pattern: io.popen($CMD, ...)
+      - pattern-not: io.popen("...", ...)
+  - id: deprecated-loadstring
+    message: Use `load` instead of removed `loadstring`
+    severity: WARNING
+    languages: [lua]
+    pattern: loadstring($SRC)
+    fix: load($SRC)
+  - id: duplicate-comparison
+    message: Comparing `$X` with itself is likely a bug
+    severity: WARNING
+    languages: [lua]
+    pattern-either:
+      - pattern: $X == $X
+      - pattern: $X ~= $X
+  - id: debug-setfenv
+    message: Avoid mutating environments with `debug.setfenv`
+    severity: WARNING
+    languages: [lua]
+    pattern: debug.setfenv(...)

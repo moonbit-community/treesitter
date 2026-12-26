@@ -1,0 +1,10 @@
+import {
+  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/tree-sitter-embedded-template" @tree_sitter_embedded_template,
+}
+
+import {
+  "moonbit-community/treesitter-lint/rules",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+} for "test"

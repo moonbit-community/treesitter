@@ -1,0 +1,36 @@
+rules:
+  - id: dynamic-eval
+    message: Avoid calling `eval` with dynamic input
+    severity: ERROR
+    languages: [php]
+    patterns:
+      - pattern: eval($X)
+      - pattern-not: eval("...")
+  - id: unsafe-unserialize
+    message: Calling `unserialize` on untrusted data risks remote code execution
+    severity: ERROR
+    languages: [php]
+    patterns:
+      - pattern: unserialize($DATA, ...)
+      - pattern-not: unserialize("...", ...)
+  - id: curl-no-ssl-verify
+    message: Disabling `CURLOPT_SSL_VERIFYPEER` weakens TLS security
+    severity: ERROR
+    languages: [php]
+    pattern-either:
+      - pattern: curl_setopt(..., CURLOPT_SSL_VERIFYPEER, false)
+      - pattern: curl_setopt(..., CURLOPT_SSL_VERIFYPEER, 0)
+  - id: weak-hash-md5
+    message: Replace MD5 with SHA-256
+    severity: WARNING
+    languages: [php]
+    pattern: md5($X)
+    fix: hash('sha256', $X)
+  - id: echoed-superglobal
+    message: Echoing request superglobals directly risks XSS
+    severity: ERROR
+    languages: [php]
+    pattern-either:
+      - pattern: echo $_GET[$K]
+      - pattern: echo $_POST[$K]
+      - pattern: echo $_REQUEST[$K]

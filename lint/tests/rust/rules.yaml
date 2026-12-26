@@ -1,0 +1,40 @@
+rules:
+  - id: unsafe-block-audit
+    message: "`unsafe` block requires manual memory safety review"
+    severity: INFO
+    languages: [rust]
+    pattern: "unsafe { ... }"
+  - id: panic-unwrap
+    message: Prefer error propagation (`?`) or `expect` over `.unwrap()`
+    severity: WARNING
+    languages: [rust]
+    pattern: $X.unwrap()
+  - id: tls-accept-invalid-certs
+    message: Accepting invalid TLS certificates disables transport security
+    severity: ERROR
+    languages: [rust]
+    pattern-either:
+      - pattern: $X.danger_accept_invalid_certs(true)
+      - pattern: $X.danger_accept_invalid_hostnames(true)
+  - id: redundant-bool-if
+    message: Simplify conditional returning boolean literals to `$C`
+    severity: INFO
+    languages: [rust]
+    pattern: "if $C { true } else { false }"
+    fix: $C
+  - id: len-equals-zero
+    message: Use `.is_empty()` instead of comparing `.len()` with `0`
+    severity: INFO
+    languages: [rust]
+    pattern-either:
+      - pattern: $X.len() == 0
+      - pattern: 0 == $X.len()
+    fix: $X.is_empty()
+  - id: weak-transmute
+    message: "`mem::transmute` bypasses the type system; verify invariants or use safe casts"
+    severity: ERROR
+    languages: [rust]
+    pattern-either:
+      - pattern: std::mem::transmute(...)
+      - pattern: core::mem::transmute(...)
+      - pattern: mem::transmute(...)

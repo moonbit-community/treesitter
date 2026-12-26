@@ -1,0 +1,38 @@
+rules:
+  - id: insecure-binary-formatter
+    message: "`BinaryFormatter` is unsafe for untrusted data and deprecated; use System.Text.Json"
+    severity: ERROR
+    languages: [csharp]
+    pattern-either:
+      - pattern: new BinaryFormatter(...)
+      - pattern: new System.Runtime.Serialization.Formatters.Binary.BinaryFormatter(...)
+  - id: cipher-mode-ecb
+    message: ECB mode reveals plaintext patterns; use an authenticated mode such as AesGcm
+    severity: ERROR
+    languages: [csharp]
+    pattern: $X.Mode = CipherMode.ECB
+  - id: weak-hash-md5
+    message: MD5 and SHA1 are weak hash algorithms; prefer SHA256
+    severity: WARNING
+    languages: [csharp]
+    pattern-either:
+      - pattern: MD5.Create(...)
+      - pattern: SHA1.Create(...)
+  - id: self-comparison
+    message: Comparing `$X` with itself is always constant
+    severity: WARNING
+    languages: [csharp]
+    pattern-either:
+      - pattern: $X == $X
+      - pattern: $X != $X
+  - id: count-equals-zero
+    message: Prefer `.Any()` or `.Count == 0` over `.Count() == 0`
+    severity: INFO
+    languages: [csharp]
+    pattern: $X.Count() == 0
+    fix: "!$X.Any()"
+  - id: empty-catch-block
+    message: Empty catch block silently swallows exceptions
+    severity: WARNING
+    languages: [csharp]
+    pattern: "catch ($T $E) {}"

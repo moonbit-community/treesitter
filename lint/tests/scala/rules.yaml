@@ -1,0 +1,33 @@
+rules:
+  - id: index-of-greater-than-zero
+    message: Comparing `indexOf` with `> 0` misses index 0; use `>= 0` or `contains`
+    severity: WARNING
+    languages: [scala]
+    pattern: $X.indexOf($Y) > 0
+    fix: $X.indexOf($Y) >= 0
+  - id: redundant-boolean-if
+    message: Redundant conditional returning boolean literals
+    severity: INFO
+    languages: [scala]
+    pattern: if ($C) true else false
+    fix: $C
+  - id: predictable-random-import
+    message: Avoid `scala.util.Random` for security-sensitive values; use `java.security.SecureRandom`
+    severity: WARNING
+    languages: [scala]
+    pattern: import scala.util.Random
+  - id: dynamic-shell-command
+    message: Avoid passing dynamic input to a shell process
+    severity: ERROR
+    languages: [scala]
+    patterns:
+      - pattern: Seq($SH, "-c", $CMD, ...)
+      - pattern-not: Seq($SH, "-c", "...", ...)
+      - metavariable-regex:
+          metavariable: $SH
+          regex: "^\"(sh|bash|zsh)\"$"
+  - id: self-equality
+    message: Comparing an expression with itself is always true
+    severity: WARNING
+    languages: [scala]
+    pattern: $X == $X

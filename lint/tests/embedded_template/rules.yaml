@@ -1,0 +1,23 @@
+rules:
+  - id: erb-unescaped-output
+    message: Avoid unescaped template output to prevent XSS
+    severity: ERROR
+    languages: [embedded_template]
+    pattern-either:
+      - pattern: "<%- $EXPR %>"
+      - pattern: "<%== $EXPR %>"
+    fix: "<%= $EXPR %>"
+  - id: erb-raw-or-html-safe
+    message: Avoid raw() and .html_safe on dynamic template values
+    severity: ERROR
+    languages: [embedded_template]
+    patterns:
+      - pattern: "<%= $EXPR %>"
+      - metavariable-regex:
+          metavariable: $EXPR
+          regex: '.*\b(raw|html_safe)\b'
+  - id: erb-plaintext-http-output
+    message: Prefer HTTPS over plaintext HTTP URLs
+    severity: WARNING
+    languages: [embedded_template]
+    pattern: '<%= "=~/^http:\/\//" %>'

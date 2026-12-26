@@ -1,0 +1,34 @@
+rules:
+  - id: unsafe-yaml-load
+    message: Prefer `YAML.safe_load` over `YAML.load` to avoid arbitrary object instantiation
+    severity: ERROR
+    languages: [ruby]
+    patterns:
+      - pattern: YAML.load($...ARGS)
+      - pattern-not: YAML.load("...", ...)
+    fix: YAML.safe_load($...ARGS)
+  - id: unsafe-marshal-load
+    message: Deserializing untrusted data with `Marshal.load` can execute arbitrary code
+    severity: ERROR
+    languages: [ruby]
+    patterns:
+      - pattern: Marshal.load($DATA)
+      - pattern-not: Marshal.load("...")
+  - id: dynamic-eval
+    message: Avoid passing dynamic input to `eval`
+    severity: ERROR
+    languages: [ruby]
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+  - id: ssl-verify-none
+    message: Disabling SSL certificate verification exposes connections to MITM attacks
+    severity: ERROR
+    languages: [ruby]
+    pattern: $CLIENT.verify_mode = OpenSSL::SSL::VERIFY_NONE
+  - id: redundant-length-zero
+    message: Use `empty?` instead of comparing `length` to zero
+    severity: INFO
+    languages: [ruby]
+    pattern: $X.length == 0
+    fix: $X.empty?

@@ -1,0 +1,40 @@
+rules:
+  - id: tls-skip-verify
+    message: Disabling TLS certificate verification leaves connections open to MITM attacks
+    severity: ERROR
+    languages: [go]
+    pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+  - id: weak-hash-md5
+    message: MD5 is cryptographically broken; prefer crypto/sha256
+    severity: WARNING
+    languages: [go]
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+  - id: self-comparison
+    message: Comparing `$X` with itself is always constant
+    severity: WARNING
+    languages: [go]
+    patterns:
+      - pattern-either:
+          - pattern: $X == $X
+          - pattern: $X != $X
+      - pattern-not: 1 == 1
+  - id: sprint-redundant
+    message: Simplify `fmt.Sprintf("%s", $X)` to `$X`
+    severity: INFO
+    languages: [go]
+    pattern: fmt.Sprintf("%s", $X)
+    fix: $X
+  - id: exec-shell-command
+    message: Invoking a shell via `exec.Command` can lead to command injection
+    severity: ERROR
+    languages: [go]
+    pattern-either:
+      - pattern: exec.Command("sh", "-c", ...)
+      - pattern: exec.Command("bash", "-c", ...)
+  - id: empty-error-branch
+    message: Error check has an empty body and silently discards `err`
+    severity: WARNING
+    languages: [go]
+    pattern: "if $ERR != nil {}"

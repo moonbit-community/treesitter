@@ -1,0 +1,17 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter-lint/embedded_template"
+
+import {
+  "moonbit-community/treesitter-lint",
+}
+
+// Values
+pub let embedded_template : @treesitter-lint.Language
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

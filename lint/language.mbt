@@ -152,13 +152,24 @@ pub fn Language::is_named(self : Language, name : String) -> Bool {
 }
 
 ///|
-/// The grammar for a file, chosen by its extension.
+/// The grammar for a file, chosen by its extension or exact filename (when the
+/// entry starts with an uppercase letter, such as `Makefile`).
 pub fn Language::grammar_for_path(
   self : Language,
   path : String,
 ) -> @treesitter.Language? {
   for entry in self.grammars {
-    if path.has_suffix(".\{entry.0}") {
+    let ext = entry.0
+    if path.has_suffix(".\{ext}") ||
+      (
+        !ext.is_empty() &&
+        ext[0] is ('A'..<='Z') &&
+        (
+          path == ext ||
+          path.has_suffix("/\{ext}") ||
+          path.has_suffix("\\\{ext}")
+        )
+      ) {
       return Some((entry.1)())
     }
   }

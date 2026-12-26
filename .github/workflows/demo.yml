@@ -39,7 +39,9 @@ jobs:
       - name: Test the page
         run: |
           moon test --target js --deny-warn lint/demo
+          moon test --target js --deny-warn lint/demo/cst
           moon test --target js --deny-warn lint/demo/highlight
+          moon check --target wasm --deny-warn --target-dir _build/export-grammars tools/lint/export_grammars.mbtx
       - name: Build the page
         run: sh tools/lint/demo.sh "$RUNNER_TEMP/demo"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

@@ -2,9 +2,11 @@
 
 A linter that finds code by its syntax, with rules in the format of
 [Semgrep](https://semgrep.dev). It runs on the MoonBit port of
-[Tree-sitter](https://github.com/moonbit-community/treesitter). It knows OCaml
-(`.ml` and `.mli`) and MoonBit (`.mbt`, `.mbti` and `.mbtx`). The examples here
-are in OCaml; [MoonBit](#moonbit) has a section of its own.
+[Tree-sitter](https://github.com/moonbit-community/treesitter) and supports 28
+languages: OCaml, MoonBit, Python, JavaScript, TypeScript, Ruby, PHP, Lua, Go,
+Rust, C, C++, Java, C#, Zig, Scala, Haskell, Julia, Bash, Verilog, HTML, CSS,
+JSON, YAML, TOML, Make, Markdown, and ERB/EJS (`embedded_template`). The
+examples below are in OCaml; [MoonBit](#moonbit) has a section of its own.
 
 It is syntactic only: there is no type checking, no typed metavariables, no
 name resolution, no taint tracking and no constant propagation.
@@ -313,11 +315,12 @@ test {
 }
 ```
 
-The packages are `treesitter-lint` (the engine, which knows no language),
-`treesitter-lint/ocaml`, `treesitter-lint/moonbit`, `treesitter-lint/rules` (the
-YAML files) and `treesitter-lint/cli`. Only the last one is limited to some targets: native and
-`wasm`. A language is a value of `@lint.Language`: its grammars, and which nodes
-are calls, sequences, strings and so on.
+The packages are `treesitter-lint` (the engine, which knows no language), one
+package per language (`treesitter-lint/ocaml`, `treesitter-lint/moonbit`,
+`treesitter-lint/python`, `treesitter-lint/rust`, ...), `treesitter-lint/rules`
+(the YAML files) and `treesitter-lint/cli`. Only the last one is limited to some
+targets: native and `wasm`. A language is a value of `@lint.Language`: its
+grammars, and which nodes are calls, sequences, strings and so on.
 
 ## License
 

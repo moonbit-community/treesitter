@@ -23,11 +23,12 @@ case ${1:-all} in
     ;;
   wasm)
     moon fmt --check
-    moon fmt --check examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx
+    moon fmt --check examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx tools/lint/export_grammars.mbtx
     moon check --target all --deny-warn --warn-list +unnecessary_annotation
     moon test --target wasm --deny-warn
     # The web page of the linter has no other target.
     moon test --target js --deny-warn lint/demo
+    moon test --target js --deny-warn lint/demo/cst
     moon test --target js --deny-warn lint/demo/highlight
     sh tools/parallel_check.sh wasm
     sh tools/lint/check.sh wasm
