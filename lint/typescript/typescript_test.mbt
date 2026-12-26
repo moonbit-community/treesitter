@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @typescript.typescript,
     formula: Pattern(@lint.Pattern::compile(@typescript.typescript, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

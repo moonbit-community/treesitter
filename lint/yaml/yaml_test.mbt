@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @yaml.yaml,
     formula: Pattern(@lint.Pattern::compile(@yaml.yaml, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
@@ -146,11 +147,13 @@ test "kubernetes and ci security rules" {
       ],
       negative=[],
       negative_regexes=[],
+      comparisons=[],
       metavariable_patterns=[],
       focus=[],
       conditions=[],
     ),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

@@ -5,10 +5,14 @@ import {
 }
 
 import {
+  "moonbit-community/treesitter-lint/go",
+  "moonbit-community/treesitter-lint/java",
   "moonbit-community/treesitter-lint/javascript",
   "moonbit-community/treesitter-lint/json" @lint_json,
   "moonbit-community/treesitter-lint/moonbit",
   "moonbit-community/treesitter-lint/ocaml",
+  "moonbit-community/treesitter-lint/python",
+  "moonbit-community/treesitter-lint/ruby",
   "moonbit-community/treesitter-lint/rust",
   "moonbit-community/treesitter-lint/typescript",
   "moonbit-community/treesitter-lint/yaml" @lint_yaml,

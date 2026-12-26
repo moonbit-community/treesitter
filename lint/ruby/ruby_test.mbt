@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @ruby.ruby,
     formula: Pattern(@lint.Pattern::compile(@ruby.ruby, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

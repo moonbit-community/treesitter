@@ -39,6 +39,21 @@ pub struct SyntaxTree {
   priv nodes : Array[SyntaxNode]
   priv by_outer_kind : Map[String, Array[Int32]]
   priv texts : Map[String, Unit]
+  /// Maps an identifier/reference node index to the canonical literal node
+  /// index of its propagated constant value (within the same file).
+  priv constants : Map[Int32, Int32]
+  /// Preorder-sorted indices of keys in `constants`.
+  priv const_ref_indices : Array[Int32]
+  /// Maps an identifier/reference node index to its resolved qualified import
+  /// path segments (e.g. `sp` -> `["subprocess"]`).
+  priv alias_refs : Map[Int32, Array[String]]
+  /// Preorder-sorted indices of keys in `alias_refs`.
+  priv alias_ref_indices : Array[Int32]
+  /// Maps an identifier/reference node index to a shared persistent list of
+  /// open module prefixes in scope.
+  priv open_refs : Map[Int32, OpenEnv]
+  /// Preorder-sorted indices of keys in `open_refs`.
+  priv open_ref_indices : Array[Int32]
   /// The byte ranges that could not be parsed.
   errors : Array[(Int32, Int32)]
 }
@@ -140,6 +155,25 @@ pub fn SyntaxTree::parse(
   grammar : @treesitter.Language,
   bytes : Bytes,
 ) -> SyntaxTree? {
+  SyntaxTree::parse_with_options(language, grammar, bytes, analyze=true)
+}
+
+///|
+fn SyntaxTree::parse_pattern(
+  language : Language,
+  grammar : @treesitter.Language,
+  bytes : Bytes,
+) -> SyntaxTree? {
+  SyntaxTree::parse_with_options(language, grammar, bytes, analyze=false)
+}
+
+///|
+fn SyntaxTree::parse_with_options(
+  language : Language,
+  grammar : @treesitter.Language,
+  bytes : Bytes,
+  analyze~ : Bool,
+) -> SyntaxTree? {
   let parser = @treesitter.Parser()
   parser.set_language(grammar) catch {
     _ => return None
@@ -147,7 +181,14 @@ pub fn SyntaxTree::parse(
   let source = Source(bytes)
   fn parse(text : Bytes) -> SyntaxTree? {
     guard parser.parse(text) is Some(tree) else { return None }
-    Some(SyntaxTree::normalize(language, raw_nodes(language, tree), source))
+    Some(
+      SyntaxTree::normalize(
+        language,
+        raw_nodes(language, tree),
+        source,
+        analyze~,
+      ),
+    )
   }
 
   guard parse(bytes) is Some(tree) else { return None }
@@ -229,6 +270,7 @@ fn SyntaxTree::normalize(
   language : Language,
   raw : Array[RawNode],
   source : Source,
+  analyze~ : Bool,
 ) -> SyntaxTree {
   let bytes = source.bytes
   let nodes : Array[SyntaxNode] = []
@@ -471,7 +513,30 @@ fn SyntaxTree::normalize(
       node.last = nodes[child].last
     }
   }
-  { source, nodes, by_outer_kind, texts, errors, }
+  let (constants, alias_refs, open_refs) = if analyze {
+    analyze_semantics(language, source, nodes, texts)
+  } else {
+    (Map([]), Map([]), Map([]))
+  }
+  let const_ref_indices = constants.keys().collect()
+  const_ref_indices.sort()
+  let alias_ref_indices = alias_refs.keys().collect()
+  alias_ref_indices.sort()
+  let open_ref_indices = open_refs.keys().collect()
+  open_ref_indices.sort()
+  {
+    source,
+    nodes,
+    by_outer_kind,
+    texts,
+    constants,
+    const_ref_indices,
+    alias_refs,
+    alias_ref_indices,
+    open_refs,
+    open_ref_indices,
+    errors,
+  }
 }
 
 ///|

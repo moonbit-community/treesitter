@@ -73,6 +73,277 @@ pub fn PatternRegex::new(source : String) -> Result[PatternRegex, String] {
 }
 
 ///|
+priv enum FixSegment {
+  Literal(String)
+  Group(Int32)
+}
+
+///|
+/// A regex-based autofix (`fix-regex`).
+pub struct FixRegex {
+  regex : String
+  replacement : String
+  /// Maximum number of matches to replace (`0` means replace all).
+  count : Int32
+  priv compiled : @regex.Regex
+  priv segments : Array[FixSegment]
+  priv uses_captures : Bool
+}
+
+///|
+fn parse_fix_replacement(
+  replacement : String,
+  capture_count : Int32,
+) -> Result[(Array[FixSegment], Bool), String] {
+  let segments : Array[FixSegment] = []
+  let lit = StringBuilder()
+  let mut uses_captures = false
+  let len = replacement.length()
+  let mut i = 0
+  fn flush() {
+    let s = lit.to_string()
+    if !s.is_empty() {
+      segments.push(Literal(s))
+      lit.reset()
+    }
+  }
+
+  while i < len {
+    let c = replacement[i]
+    if c == '\\' {
+      if i + 1 >= len {
+        return Err("trailing backslash in `fix-regex` replacement")
+      }
+      let next = replacement[i + 1]
+      match next {
+        '\\' => {
+          lit.write_char('\\')
+          i += 2
+        }
+        'n' => {
+          lit.write_char('\n')
+          i += 2
+        }
+        'r' => {
+          lit.write_char('\r')
+          i += 2
+        }
+        't' => {
+          lit.write_char('\t')
+          i += 2
+        }
+        'g' if i + 2 < len && replacement[i + 2] == '<' => {
+          let mut j = i + 3
+          while j < len && replacement[j] != '>' {
+            j += 1
+          }
+          if j >= len {
+            return Err(
+              "unclosed `\\g<...>` reference in `fix-regex` replacement",
+            )
+          }
+          let inner = replacement.clamped_view(start=i + 3, end=j).to_owned()
+          if inner.is_empty() || !inner.iter().all(ch => ch is ('0'..<='9')) {
+            return Err(
+              "unsupported group reference `\\g<\{inner}>` in `fix-regex` replacement: only numbered groups are supported",
+            )
+          }
+          let group = @string.parse_int(inner) catch {
+            _ =>
+              return Err(
+                "invalid capture group `\\g<\{inner}>` in `fix-regex` replacement",
+              )
+          }
+          if group < 0 || group > capture_count {
+            return Err(
+              "invalid capture group `\\g<\{group}>` in `fix-regex` replacement (pattern has \{capture_count} capturing groups)",
+            )
+          }
+          flush()
+          segments.push(Group(group))
+          if group > 0 {
+            uses_captures = true
+          }
+          i = j + 1
+        }
+        '0'..<='9' => {
+          let mut j = i + 1
+          while j < len && replacement[j] is ('0'..<='9') {
+            j += 1
+          }
+          let digits = replacement.clamped_view(start=i + 1, end=j).to_owned()
+          if digits.length() > 1 && digits[0] == '0' {
+            return Err(
+              "invalid capture group `\\\{digits}` in `fix-regex` replacement (use `\\g<N>` for unambiguous group references)",
+            )
+          }
+          let group = @string.parse_int(digits) catch {
+            _ =>
+              return Err(
+                "invalid capture group `\\\{digits}` in `fix-regex` replacement",
+              )
+          }
+          if group < 0 || group > capture_count {
+            return Err(
+              "invalid capture group `\\\{digits}` in `fix-regex` replacement (pattern has \{capture_count} capturing groups)",
+            )
+          }
+          flush()
+          segments.push(Group(group))
+          if group > 0 {
+            uses_captures = true
+          }
+          i = j
+        }
+        _ => {
+          lit.write_char('\\')
+          lit.write_char(Int32::unsafe_to_char(next.to_int()))
+          i += 2
+        }
+      }
+      continue
+    }
+    lit.write_char(Int32::unsafe_to_char(c.to_int()))
+    i += 1
+  }
+  flush()
+  Ok((segments, uses_captures))
+}
+
+///|
+/// Compile a `fix-regex` specification.
+pub fn FixRegex::new(
+  regex : String,
+  replacement : String,
+  count~ : Int32 = 0,
+) -> Result[FixRegex, String] {
+  if count < 0 {
+    return Err("`count` in `fix-regex` cannot be negative")
+  }
+  let compiled = compile_utf8_regex(regex, multiline=true) catch {
+    InvalidRegex(message) => return Err(message)
+  }
+  match parse_fix_replacement(replacement, compiled.capture_count()) {
+    Ok((segments, uses_captures)) =>
+      Ok({ regex, replacement, count, compiled, segments, uses_captures, })
+    Err(msg) => Err(msg)
+  }
+}
+
+///|
+fn FixRegex::apply(
+  self : FixRegex,
+  slice : BytesView,
+  budget : Budget,
+) -> String? raise BudgetExceeded {
+  let out = StringBuilder()
+  let len = slice.length()
+  let max_output = 2_000_000
+  let mut out_bytes = 0
+  fn reserve(n : Int32) -> Unit raise BudgetExceeded {
+    if n <= 0 {
+      return
+    }
+    budget.charge(1 + n / 4)
+    out_bytes += n
+    if out_bytes > max_output {
+      raise BudgetExceeded
+    }
+  }
+
+  let mut pos = 0
+  let mut last_copied = 0
+  let mut replaced = 0
+  while pos <= len && (self.count == 0 || replaced < self.count) {
+    budget.step()
+    let remaining : Ref[Int32] = { val: budget.steps, }
+    let (m_start, m_end, groups) : (Int32, Int32, Array[(Int32, Int32)?]?) = if self.uses_captures {
+      match self.compiled.captures_at_bounded(slice, pos, remaining) {
+        Ok(Some(gs)) => {
+          budget.steps = remaining.val
+          match gs.get(0) {
+            Some(Some((s, e))) => (s, e, Some(gs))
+            _ => break
+          }
+        }
+        Ok(None) => {
+          budget.steps = remaining.val
+          break
+        }
+        Err(_) => {
+          budget.steps = -1
+          raise BudgetExceeded
+        }
+      }
+    } else {
+      match self.compiled.find_at_bounded(slice, pos, remaining) {
+        Ok(Some((s, e))) => {
+          budget.steps = remaining.val
+          (s, e, None)
+        }
+        Ok(None) => {
+          budget.steps = remaining.val
+          break
+        }
+        Err(_) => {
+          budget.steps = -1
+          raise BudgetExceeded
+        }
+      }
+    }
+    if m_start > last_copied {
+      reserve(m_start - last_copied)
+      out.write_string(@utf8.decode_lossy(slice[last_copied:m_start]))
+    }
+    budget.charge(1 + self.segments.length())
+    for seg in self.segments {
+      match seg {
+        Literal(s) => {
+          reserve(s.length())
+          out.write_string(s)
+        }
+        Group(0) => {
+          reserve(m_end - m_start)
+          out.write_string(@utf8.decode_lossy(slice[m_start:m_end]))
+        }
+        Group(g) =>
+          if groups is Some(gs) && gs.get(g) is Some(Some((gs_start, gs_end))) {
+            reserve(gs_end - gs_start)
+            out.write_string(@utf8.decode_lossy(slice[gs_start:gs_end]))
+          }
+      }
+    }
+    replaced += 1
+    last_copied = m_end
+    if m_end > m_start {
+      pos = m_end
+    } else if m_end >= len {
+      break
+    } else {
+      let b = slice[m_end].to_int()
+      let step = if b >= 0xF0 {
+        4
+      } else if b >= 0xE0 {
+        3
+      } else if b >= 0xC0 {
+        2
+      } else {
+        1
+      }
+      pos = if m_end + step <= len { m_end + step } else { len }
+    }
+  }
+  if replaced == 0 {
+    return None
+  }
+  if last_copied < len {
+    reserve(len - last_copied)
+    out.write_string(@utf8.decode_lossy(slice[last_copied:len]))
+  }
+  Some(out.to_string())
+}
+
+///|
 /// The condition of `metavariable-pattern`: matches `formula` against the code
 /// bound to `metavariable`, optionally re-parsed in `language`.
 pub(all) struct MetavariablePattern {
@@ -99,6 +370,7 @@ pub(all) enum Formula {
     negative~ : Array[Formula],
     negative_regexes~ : Array[PatternRegex],
     conditions~ : Array[MetavariableRegex],
+    comparisons~ : Array[MetavariableComparison],
     metavariable_patterns~ : Array[MetavariablePattern],
     focus~ : Array[Array[String]],
   )
@@ -114,6 +386,8 @@ pub(all) struct Rule {
   formula : Formula
   /// The replacement for the matched code.
   fix : String?
+  /// Regex-based replacement for the matched code.
+  fix_regex : FixRegex?
   metadata : Json
   /// The files the rule is for. `check_file` knows no path, so it is up to its
   /// caller to leave out the rules for other files.
@@ -151,6 +425,10 @@ priv struct Range {
   /// Embedded syntax-error spans (in the current tree's byte coordinates)
   /// carried only by ranges produced from reparsed trees that had errors.
   errors : Array[(Int32, Int32)]
+  /// True when `focus-metavariable` narrowed the range to a propagated
+  /// constant reference or synthetic alias span, making direct text replacement
+  /// unsafe (e.g. `f(S)` rewritten to `f(new)` for `pattern: f("$X")`).
+  fix_unsafe : Bool
 }
 
 ///|
@@ -183,6 +461,7 @@ fn Rule::used_metavariables(self : Rule) -> Map[String, Unit] {
         negative~,
         negative_regexes=_,
         conditions~,
+        comparisons~,
         metavariable_patterns~,
         focus~,
       ) => {
@@ -191,6 +470,9 @@ fn Rule::used_metavariables(self : Rule) -> Map[String, Unit] {
         for condition in conditions {
           // Once in the pattern, and once here.
           count(condition.metavariable)
+        }
+        for comp in comparisons {
+          comp.metavariables.each(count)
         }
         for mp in metavariable_patterns {
           count(mp.metavariable)
@@ -279,7 +561,12 @@ fn Evaluation::intersect(
         } else {
           [..x.errors, ..y.errors]
         }
-        result.push({ ..smaller, bindings, errors, })
+        result.push({
+          ..smaller,
+          bindings,
+          errors,
+          fix_unsafe: x.fix_unsafe || y.fix_unsafe,
+        })
       }
     }
   }
@@ -293,13 +580,21 @@ fn Evaluation::distinct(
   self : Evaluation,
   ranges : Array[Range],
 ) -> Array[Range] {
-  let seen : Map[(Int32, Int32, Bool, Array[(String, Int32, Int32)]), Unit] = Map([],
-  )
+  let seen : Map[
+    (Int32, Int32, Bool, Array[(String, Int32, Int32, Int32)]),
+    Unit,
+  ] = Map([])
   ranges.filter(range => {
     let bindings = []
     for name, binding in range.bindings {
       if self.used.contains(name) {
-        bindings.push((name, binding.start, binding.end))
+        let tag = match binding.bound {
+          Node(_) | Nodes(_) => 0
+          Content(_, _) => 1
+          AliasIdent(_, _) => 2
+          Embedded(synthetic~, ..) => if synthetic { 4 } else { 3 }
+        }
+        bindings.push((name, binding.start, binding.end, tag))
       }
     }
     bindings.sort()
@@ -323,6 +618,7 @@ fn Formula::is_regex_only(self : Formula) -> Bool {
       negative~,
       negative_regexes=_,
       conditions=_,
+      comparisons=_,
       metavariable_patterns~,
       focus=_,
     ) =>
@@ -362,6 +658,7 @@ fn Evaluation::regex_matches(
       bindings: Map([]),
       inside: false,
       errors: [],
+      fix_unsafe: false,
     })
     if end > start {
       pos = end
@@ -413,7 +710,7 @@ fn Evaluation::binding_content_range(
   binding : Binding,
 ) -> (Int32, Int32) {
   match binding.bound {
-    Node(idx) =>
+    Node(idx) | Content(_, idx) =>
       match self.tree.nodes[idx].content {
         Some((start, end)) => (start, end)
         None => (binding.start, binding.end)
@@ -437,16 +734,27 @@ fn Evaluation::apply_focus(
         if binding.bound is Embedded(offsets~, ..) && offsets.is_parent() {
           continue
         }
+        let propagated_content = match binding.bound {
+          Content(_, idx) =>
+            self.tree.nodes[idx].content != Some((binding.start, binding.end))
+          AliasIdent(_, _) => true
+          Embedded(synthetic~, ..) => synthetic
+          _ => false
+        }
         let focused = {
           ..range,
           start: binding.start,
           end: binding.end,
           inside: false,
+          fix_unsafe: range.fix_unsafe || propagated_content,
         }
         if focused.is_in(range) {
           next.push(focused)
         } else if range.is_in(focused) {
-          next.push(range)
+          next.push({
+            ..range,
+            fix_unsafe: range.fix_unsafe || propagated_content,
+          })
         }
       }
     }
@@ -484,6 +792,7 @@ fn Evaluation::eval_regex_bytes(
             bindings: Map([]),
             inside: false,
             errors: [],
+            fix_unsafe: false,
           },
         ]
       } else {
@@ -782,6 +1091,17 @@ fn Evaluation::apply_metavariable_pattern(
           }
           !self.eval_regex_bytes(mp.formula, target_bytes).is_empty()
         }
+        Content(text, idx) =>
+          match self.tree.nodes[idx].content {
+            Some((base, end)) =>
+              !self
+              .formula_in_scope(mp.formula, base, end, None, None)
+              .is_empty()
+            None =>
+              !self.eval_regex_bytes(mp.formula, @utf8.encode(text)).is_empty()
+          }
+        AliasIdent(text, _) =>
+          !self.eval_regex_bytes(mp.formula, @utf8.encode(text)).is_empty()
         _ => {
           let (base, end) = self.binding_content_range(binding)
           !self.formula_in_scope(mp.formula, base, end, None, None).is_empty()
@@ -807,7 +1127,7 @@ fn Evaluation::apply_metavariable_pattern(
       OffsetMap,
       Bool,
     ) = match binding.bound {
-      Embedded(bytes~, text_base~, offsets~, content~) =>
+      Embedded(bytes~, text_base~, offsets~, content~, ..) =>
         match content {
           Some((decoded, content_base, escaped)) =>
             (decoded, content_base, offsets, escaped)
@@ -822,14 +1142,38 @@ fn Evaluation::apply_metavariable_pattern(
         )
         (self.tree.source.bytes[b:e], b, Identity, escaped)
       }
-      Content(_, idx) => {
-        let (b, e) = self.binding_content_range(binding)
-        let escaped = string_node_interprets_escapes(
-          self.language,
-          self.tree,
-          idx,
-        )
-        (self.tree.source.bytes[b:e], b, Identity, escaped)
+      Content(text, idx) =>
+        match self.tree.nodes[idx].content {
+          Some((b, e)) => {
+            let escaped = string_node_interprets_escapes(
+              self.language,
+              self.tree,
+              idx,
+            )
+            (self.tree.source.bytes[b:e], b, Identity, escaped)
+          }
+          None => {
+            let resolved = @utf8.encode(text)
+            let map = Array::makei(resolved.length() + 1, i => {
+              if i == 0 {
+                binding.start
+              } else {
+                binding.end
+              }
+            })
+            (resolved[:], 0, Step(map, Identity), false)
+          }
+        }
+      AliasIdent(text, _) => {
+        let resolved = @utf8.encode(text)
+        let map = Array::makei(resolved.length() + 1, i => {
+          if i == 0 {
+            binding.start
+          } else {
+            binding.end
+          }
+        })
+        (resolved[:], 0, Step(map, Identity), false)
       }
       Nodes(_) => {
         let (b, e) = self.binding_content_range(binding)
@@ -914,10 +1258,30 @@ fn Evaluation::apply_metavariable_pattern(
     // byte offsets instead of being re-indexed through `sub_to_parent`.
     let outer_seed : Map[String, Binding] = Map([])
     for name, outer_binding in range.bindings {
-      let (seed_bytes, seed_base, seed_offsets, seed_content) = match
-        outer_binding.bound {
-        Embedded(bytes~, text_base~, offsets~, content~) =>
-          (bytes, text_base, Parent(offsets), content)
+      let (
+        seed_bytes,
+        seed_base,
+        seed_offsets,
+        seed_content,
+        seed_synthetic,
+        seed_const,
+      ) = match outer_binding.bound {
+        Embedded(
+          bytes~,
+          text_base~,
+          offsets~,
+          content~,
+          synthetic~,
+          propagated_const~,
+        ) =>
+          (
+            bytes,
+            text_base,
+            Parent(offsets),
+            content,
+            synthetic,
+            propagated_const,
+          )
         Node(idx) => {
           let bytes = self.tree.source.bytes[outer_binding.start:outer_binding.end]
           let c = match self.tree.nodes[idx].content {
@@ -931,27 +1295,77 @@ fn Evaluation::apply_metavariable_pattern(
             }
             None => None
           }
-          (bytes, outer_binding.start, Parent(Identity), c)
+          let prop_const = match self.tree.constants.get(idx) {
+            Some(val_idx) => {
+              let vn = self.tree.nodes[val_idx]
+              let vraw = self.tree.source.bytes[vn.start:vn.end]
+              let vc = match vn.content {
+                Some((cs, ce)) =>
+                  Some(
+                    (
+                      self.tree.source.bytes[cs:ce],
+                      string_node_interprets_escapes(
+                        self.language,
+                        self.tree,
+                        val_idx,
+                      ),
+                    ),
+                  )
+                None => None
+              }
+              Some((vraw, vc))
+            }
+            None => None
+          }
+          (bytes, outer_binding.start, Parent(Identity), c, false, prop_const)
         }
-        Content(_, idx) => {
-          let bytes = self.tree.source.bytes[outer_binding.start:outer_binding.end]
-          let escaped = string_node_interprets_escapes(
-            self.language,
-            self.tree,
-            idx,
-          )
+        Content(text, idx) =>
+          match self.tree.nodes[idx].content {
+            Some((cs, ce)) => {
+              let bytes = self.tree.source.bytes[cs:ce]
+              let escaped = string_node_interprets_escapes(
+                self.language,
+                self.tree,
+                idx,
+              )
+              let is_prop = cs != outer_binding.start || ce != outer_binding.end
+              (
+                bytes,
+                cs,
+                Parent(Identity),
+                Some((bytes, cs, escaped)),
+                is_prop,
+                None,
+              )
+            }
+            None => {
+              let bytes = @utf8.encode(text)[:]
+              (
+                bytes,
+                outer_binding.start,
+                Parent(Identity),
+                Some((bytes, outer_binding.start, false)),
+                true,
+                None,
+              )
+            }
+          }
+        AliasIdent(text, _) =>
           (
-            bytes,
+            @utf8.encode(text)[:],
             outer_binding.start,
             Parent(Identity),
-            Some((bytes, outer_binding.start, escaped)),
+            None,
+            true,
+            None,
           )
-        }
         Nodes(_) =>
           (
             self.tree.source.bytes[outer_binding.start:outer_binding.end],
             outer_binding.start,
             Parent(Identity),
+            None,
+            false,
             None,
           )
       }
@@ -961,6 +1375,8 @@ fn Evaluation::apply_metavariable_pattern(
           text_base=seed_base,
           offsets=seed_offsets,
           content=seed_content,
+          synthetic=seed_synthetic,
+          propagated_const=seed_const,
         ),
         start: outer_binding.start,
         end: outer_binding.end,
@@ -988,11 +1404,15 @@ fn Evaluation::apply_metavariable_pattern(
         if !bindings.contains(name) {
           self.budget.step()
           match sub_binding.bound {
-            Embedded(bytes~, text_base~, offsets~, content~) =>
+            Embedded(
+              bytes~,
+              text_base~,
+              offsets~,
+              content~,
+              synthetic~,
+              propagated_const~,
+            ) =>
               if offsets.is_parent() {
-                // Already in `self.tree` (or higher parent) coordinates:
-                // unwrap one `Parent` layer without re-indexing through
-                // `sub_to_parent`.
                 bindings[name] = {
                   ..sub_binding,
                   bound: Embedded(
@@ -1000,6 +1420,8 @@ fn Evaluation::apply_metavariable_pattern(
                     text_base~,
                     offsets=offsets.wrap_parent(sub_to_parent),
                     content~,
+                    synthetic~,
+                    propagated_const~,
                   ),
                 }
               } else {
@@ -1014,6 +1436,8 @@ fn Evaluation::apply_metavariable_pattern(
                     text_base~,
                     offsets=lifted_offsets,
                     content~,
+                    synthetic~,
+                    propagated_const~,
                   ),
                   start: sub_to_parent[sub_binding.start],
                   end: sub_to_parent[sub_binding.end],
@@ -1032,12 +1456,34 @@ fn Evaluation::apply_metavariable_pattern(
                 }
                 None => None
               }
+              let prop_const = match sub_tree.constants.get(idx) {
+                Some(val_idx) => {
+                  let vn = sub_tree.nodes[val_idx]
+                  let vraw = sub_tree.source.bytes[vn.start:vn.end]
+                  let vc = match vn.content {
+                    Some((cs, ce)) =>
+                      Some(
+                        (
+                          sub_tree.source.bytes[cs:ce],
+                          string_node_interprets_escapes(
+                            target_lang, sub_tree, val_idx,
+                          ),
+                        ),
+                      )
+                    None => None
+                  }
+                  Some((vraw, vc))
+                }
+                None => None
+              }
               bindings[name] = {
                 bound: Embedded(
                   bytes~,
                   text_base=sub_binding.start,
                   offsets=sub_map,
                   content=c,
+                  synthetic=false,
+                  propagated_const=prop_const,
                 ),
                 start: sub_to_parent[sub_binding.start],
                 end: sub_to_parent[sub_binding.end],
@@ -1045,20 +1491,60 @@ fn Evaluation::apply_metavariable_pattern(
                 outer_end: sub_to_parent[sub_binding.outer_end],
               }
             }
-            Content(_, idx) => {
-              let bytes = sub_tree.source.bytes[sub_binding.start:sub_binding.end]
-              let escaped = string_node_interprets_escapes(
-                target_lang, sub_tree, idx,
-              )
+            Content(text, idx) => {
+              let (bytes, base, escaped, is_prop) = match
+                sub_tree.nodes[idx].content {
+                Some((cs, ce)) =>
+                  (
+                    sub_tree.source.bytes[cs:ce],
+                    cs,
+                    string_node_interprets_escapes(target_lang, sub_tree, idx),
+                    cs != sub_binding.start || ce != sub_binding.end,
+                  )
+                None => (@utf8.encode(text)[:], sub_binding.start, false, true)
+              }
               bindings[name] = {
                 bound: Embedded(
                   bytes~,
-                  text_base=sub_binding.start,
+                  text_base=base,
                   offsets=sub_map,
-                  content=Some((bytes, sub_binding.start, escaped)),
+                  content=Some((bytes, base, escaped)),
+                  synthetic=is_prop,
+                  propagated_const=None,
                 ),
                 start: sub_to_parent[sub_binding.start],
                 end: sub_to_parent[sub_binding.end],
+                outer_start: sub_to_parent[sub_binding.outer_start],
+                outer_end: sub_to_parent[sub_binding.outer_end],
+              }
+            }
+            AliasIdent(text, _) => {
+              let bytes = @utf8.encode(text)
+              let p_start = sub_to_parent[sub_binding.start]
+              let p_end = sub_to_parent[sub_binding.end]
+              let synthetic_map = Array::makei(bytes.length() + 1, i => {
+                if i == 0 {
+                  p_start
+                } else {
+                  p_end
+                }
+              })
+              let lifted_offsets : OffsetMap = if from_parent_frame {
+                Parent(Step(synthetic_map, Identity))
+              } else {
+                Step(synthetic_map, Identity)
+              }
+              bindings[name] = {
+                bound: Embedded(
+                  bytes=bytes[:],
+                  text_base=0,
+                  offsets=lifted_offsets,
+                  content=None,
+                  synthetic=true,
+                  propagated_const=None,
+                ),
+                start: p_start,
+                end: p_end,
                 outer_start: sub_to_parent[sub_binding.outer_start],
                 outer_end: sub_to_parent[sub_binding.outer_end],
               }
@@ -1071,6 +1557,8 @@ fn Evaluation::apply_metavariable_pattern(
                   text_base=sub_binding.start,
                   offsets=sub_map,
                   content=None,
+                  synthetic=false,
+                  propagated_const=None,
                 ),
                 start: sub_to_parent[sub_binding.start],
                 end: sub_to_parent[sub_binding.end],
@@ -1139,7 +1627,7 @@ fn Evaluation::apply_metavariable_pattern(
         continue
       }
       if can_reuse_host &&
-        !(binding.bound is (Content(_, _) | Embedded(..))) &&
+        !(binding.bound is (Content(_, _) | AliasIdent(_, _) | Embedded(..))) &&
         self.binding_content_range(binding) == (binding.start, binding.end) {
         let sub_ranges = self.formula_in_scope(
           mp.formula,
@@ -1165,7 +1653,7 @@ fn Evaluation::apply_metavariable_pattern(
   let result = []
   for range in ranges {
     guard range.bindings.get(mp.metavariable) is Some(binding) else { continue }
-    if binding.bound is (Content(_, _) | Embedded(..)) {
+    if binding.bound is (Content(_, _) | AliasIdent(_, _) | Embedded(..)) {
       run_reparsed(self.language, range, binding, result)
       continue
     }
@@ -1235,6 +1723,7 @@ fn Evaluation::formula_in_scope(
       negative~,
       negative_regexes~,
       conditions~,
+      comparisons~,
       metavariable_patterns~,
       focus~,
     ) => {
@@ -1279,6 +1768,7 @@ fn Evaluation::formula_in_scope(
             },
             inside: false,
             errors: [],
+            fix_unsafe: false,
           },
         ]
       }
@@ -1325,9 +1815,36 @@ fn Evaluation::formula_in_scope(
         ranges = self.apply_metavariable_patterns(ranges, metavariable_patterns)
       }
       if !conditions.is_empty() {
-        ranges = ranges.filter(range => {
-          conditions.iter().all(condition => self.satisfies(range, condition))
-        })
+        let kept = []
+        for range in ranges {
+          let mut ok = true
+          for condition in conditions {
+            if !self.satisfies(range, condition) {
+              ok = false
+              break
+            }
+          }
+          if ok {
+            kept.push(range)
+          }
+        }
+        ranges = kept
+      }
+      if !comparisons.is_empty() {
+        let kept = []
+        for range in ranges {
+          let mut ok = true
+          for comp in comparisons {
+            if !self.satisfies_comparison(range, comp) {
+              ok = false
+              break
+            }
+          }
+          if ok {
+            kept.push(range)
+          }
+        }
+        ranges = kept
       }
       if !focus.is_empty() {
         ranges = self.apply_focus(ranges, focus)
@@ -1365,6 +1882,7 @@ fn Evaluation::pattern_in_scope(
     bindings: Map([]),
     inside: false,
     errors: [],
+    fix_unsafe: false,
   }
   let result = []
   for i in index.inside(scope, self.budget) {
@@ -1390,6 +1908,7 @@ fn Evaluation::pattern(
     bindings: found.bindings,
     inside,
     errors: [],
+    fix_unsafe: false,
   })
 }
 
@@ -1414,22 +1933,40 @@ fn Evaluation::satisfies(
   self : Evaluation,
   range : Range,
   condition : MetavariableRegex,
-) -> Bool {
+) -> Bool raise BudgetExceeded {
   guard range.bindings.get(condition.metavariable) is Some(binding) else {
     return false
   }
-  match binding.bound {
-    Embedded(bytes~, ..) => condition.regex.find(bytes) is Some((0, _))
-    _ => {
-      let text = self.tree.source.bytes[binding.start:binding.end]
-      condition.regex.find(text) is Some((0, _))
+  self.budget.step()
+  let slice = match binding.bound {
+    Embedded(bytes~, ..) => bytes
+    Content(text, idx) =>
+      match self.tree.nodes[idx].content {
+        Some((cs, ce)) => self.tree.source.bytes[cs:ce]
+        None => @utf8.encode(text)[:]
+      }
+    AliasIdent(text, _) => @utf8.encode(text)[:]
+    _ => self.tree.source.bytes[binding.start:binding.end]
+  }
+  let remaining : Ref[Int32] = { val: self.budget.steps, }
+  match condition.regex.find_at_bounded(slice, 0, remaining) {
+    Ok(found) => {
+      self.budget.steps = remaining.val
+      found is Some((0, _))
+    }
+    Err(_) => {
+      self.budget.steps = -1
+      raise BudgetExceeded
     }
   }
 }
 
 ///|
 /// Replace the metavariables of `text`. Those without a binding stay.
-fn interpolate(text : String, value : (String) -> String?) -> String {
+fn interpolate(
+  text : String,
+  value : (String) -> String? raise BudgetExceeded,
+) -> String raise BudgetExceeded {
   let result = StringBuilder()
   let mut copied = 0
   let mut i = 0
@@ -1483,7 +2020,26 @@ pub fn Rule::check(
     let message = interpolate(self.message, name => {
       range.bindings
       .get(name)
-      .map(b => source.excerpt(b.start, b.end, max_bytes=max_message_code))
+      .map(b => {
+        match b.bound {
+          Content(text, idx) =>
+            match tree.nodes[idx].content {
+              Some((cs, ce)) =>
+                source.excerpt(cs, ce, max_bytes=max_message_code)
+              None => text
+            }
+          AliasIdent(text, _) => {
+            let truncated = if text.length() > max_message_code {
+              text.clamped_view(end=max_message_code).to_owned() + "..."
+            } else {
+              text
+            }
+            budget.charge(1 + truncated.length() / 16)
+            truncated
+          }
+          _ => source.excerpt(b.start, b.end, max_bytes=max_message_code)
+        }
+      })
     })
     if seen.contains((range.start, range.end, message)) {
       continue
@@ -1495,25 +2051,84 @@ pub fn Rule::check(
       !range.errors.iter().any(e => e.0 <= end && start <= e.1)
     }
 
-    let fix = match self.fix {
-      // Parentheses are kept: `$X` may end up next to another operator.
-      Some(fix) if is_intact(range.start, range.end) => {
-        let mut intact = true
-        let text = interpolate(fix, name => {
-          range.bindings
-          .get(name)
-          .map(b => {
-            intact = intact && is_intact(b.outer_start, b.outer_end)
-            source.text(b.outer_start, b.outer_end)
+    let fix = if range.fix_unsafe {
+      None
+    } else {
+      match (self.fix, self.fix_regex) {
+        // Parentheses are kept: `$X` may end up next to another operator.
+        (Some(fix), _) if is_intact(range.start, range.end) => {
+          let mut intact = true
+          let max_fix_output = 2_000_000
+          let mut out_bytes = fix.length()
+          budget.charge(1 + fix.length() / 4)
+          if out_bytes > max_fix_output {
+            raise BudgetExceeded
+          }
+          let text = interpolate(fix, name => {
+            match range.bindings.get(name) {
+              None => None
+              Some(b) => {
+                let piece = match b.bound {
+                  Content(text, idx) => {
+                    let node = tree.nodes[idx]
+                    intact = intact &&
+                      is_intact(node.outer_start, node.outer_end)
+                    match node.content {
+                      Some((cs, ce)) => {
+                        let n = ce - cs
+                        budget.charge(1 + n / 4)
+                        out_bytes += n
+                        if out_bytes > max_fix_output {
+                          raise BudgetExceeded
+                        }
+                        source.text(cs, ce)
+                      }
+                      None => {
+                        budget.charge(1 + text.length() / 4)
+                        out_bytes += text.length()
+                        if out_bytes > max_fix_output {
+                          raise BudgetExceeded
+                        }
+                        text
+                      }
+                    }
+                  }
+                  AliasIdent(text, idx) => {
+                    let node = tree.nodes[idx]
+                    intact = intact &&
+                      is_intact(node.outer_start, node.outer_end)
+                    budget.charge(1 + text.length() / 4)
+                    out_bytes += text.length()
+                    if out_bytes > max_fix_output {
+                      raise BudgetExceeded
+                    }
+                    text
+                  }
+                  _ => {
+                    intact = intact && is_intact(b.outer_start, b.outer_end)
+                    let n = b.outer_end - b.outer_start
+                    budget.charge(1 + n / 4)
+                    out_bytes += n
+                    if out_bytes > max_fix_output {
+                      raise BudgetExceeded
+                    }
+                    source.text(b.outer_start, b.outer_end)
+                  }
+                }
+                Some(piece)
+              }
+            }
           })
-        })
-        if intact {
-          Some(text)
-        } else {
-          None
+          if intact {
+            Some(text)
+          } else {
+            None
+          }
         }
+        (_, Some(fix_regex)) if is_intact(range.start, range.end) =>
+          fix_regex.apply(source.bytes[range.start:range.end], budget)
+        _ => None
       }
-      _ => None
     }
     findings.push({
       rule: self,

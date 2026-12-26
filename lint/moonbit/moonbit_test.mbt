@@ -23,6 +23,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @moonbit.moonbit,
     formula: Pattern(@lint.Pattern::compile(@moonbit.moonbit, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

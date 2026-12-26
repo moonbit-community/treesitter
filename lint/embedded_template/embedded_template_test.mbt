@@ -21,6 +21,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
       @lint.Pattern::compile(@embedded_template.embedded_template, pattern),
     ),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
@@ -140,6 +141,7 @@ test "xss security rules" {
       ],
       negative=[],
       negative_regexes=[],
+      comparisons=[],
       metavariable_patterns=[],
       focus=[],
       conditions=[
@@ -147,6 +149,7 @@ test "xss security rules" {
       ],
     ),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

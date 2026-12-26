@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @toml.toml,
     formula: Pattern(@lint.Pattern::compile(@toml.toml, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
@@ -145,11 +146,13 @@ test "config security rules" {
       ],
       negative=[],
       negative_regexes=[],
+      comparisons=[],
       metavariable_patterns=[],
       focus=[],
       conditions=[],
     ),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

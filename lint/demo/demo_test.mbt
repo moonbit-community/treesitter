@@ -24,7 +24,7 @@ test "rules, fixes and errors" {
     #|    message: m
     #|    severity: INFO
     #|    languages: [ocaml]
-    #|    fix-regex: x
+    #|    options: {}
   let result = @json.parse(@demo.lint("a.ml", "let x = f 1", rules))
   guard result
     is {

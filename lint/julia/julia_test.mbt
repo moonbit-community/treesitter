@@ -23,6 +23,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @julia.julia,
     formula: Pattern(@lint.Pattern::compile(@julia.julia, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

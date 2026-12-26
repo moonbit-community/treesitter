@@ -824,7 +824,7 @@ fn parse_reading(
   context : PatternContext,
   node_budget : Int32,
 ) -> (PatternRoot, Int32)? raise PatternError {
-  guard SyntaxTree::parse(
+  guard SyntaxTree::parse_pattern(
       language,
       (language.pattern_grammar)(),
       @utf8.encode(text),
@@ -930,7 +930,7 @@ fn pattern_window(
 fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
   let { prefix, suffix, .. } = language.contexts[0]
   let text = prefix + self.render([], 0, []) + suffix
-  guard SyntaxTree::parse(
+  guard SyntaxTree::parse_pattern(
       language,
       (language.pattern_grammar)(),
       @utf8.encode(text),

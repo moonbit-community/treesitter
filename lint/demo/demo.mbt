@@ -194,6 +194,7 @@ pub fn search(path : String, code : String, pattern : String) -> String {
     language,
     formula: Pattern(compiled),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

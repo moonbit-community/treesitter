@@ -23,6 +23,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @scala.scala,
     formula: Pattern(@lint.Pattern::compile(@scala.scala, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
