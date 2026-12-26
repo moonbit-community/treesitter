@@ -5,7 +5,13 @@ import {
 }
 
 import {
+  "moonbit-community/treesitter-lint/javascript",
+  "moonbit-community/treesitter-lint/json" @lint_json,
+  "moonbit-community/treesitter-lint/moonbit",
   "moonbit-community/treesitter-lint/ocaml",
+  "moonbit-community/treesitter-lint/rust",
+  "moonbit-community/treesitter-lint/typescript",
+  "moonbit-community/treesitter-lint/yaml" @lint_yaml,
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
 } for "test"

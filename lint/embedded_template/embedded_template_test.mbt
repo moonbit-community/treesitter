@@ -139,6 +139,9 @@ test "xss security rules" {
         ),
       ],
       negative=[],
+      negative_regexes=[],
+      metavariable_patterns=[],
+      focus=[],
       conditions=[
         @lint.MetavariableRegex::new("$EXPR", ".*\\b(raw|html_safe)\\b").unwrap(),
       ],

@@ -115,3 +115,37 @@ fn RangeIndex::nested(
   found.sort()
   found
 }
+
+///|
+/// The positions of the ranges that are inside `scope` (equal ones included),
+/// in order.
+fn RangeIndex::inside(
+  self : RangeIndex,
+  scope : Range,
+  budget : Budget,
+) -> Array[Int32] raise BudgetExceeded {
+  let found = []
+  let mut low = 0
+  let mut high = self.order.length()
+  while low < high {
+    let middle = low + (high - low) / 2
+    if self.ranges[self.order[middle]].start < scope.start {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+  for i in low..<self.order.length() {
+    let position = self.order[i]
+    let other = self.ranges[position]
+    if other.start > scope.end {
+      break
+    }
+    budget.step()
+    if other.is_in(scope) {
+      found.push(position)
+    }
+  }
+  found.sort()
+  found
+}

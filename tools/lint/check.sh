@@ -186,9 +186,9 @@ rules:
 EOF
 expect 1 scan -c many.yaml --max-steps 200000 many.ml
 contains err '3000 findings from 2 rules in 1 file'
-sed 's/pattern: "\[/pattern-regex: "[/' rules.yaml > unsupported.yaml
+sed 's/pattern: "\[/fix-regex: "[/' rules.yaml > unsupported.yaml
 expect 2 scan -c unsupported.yaml src
-contains err '`pattern-regex` is not supported'
+contains err '`fix-regex` is not supported'
 expect 0 scan -c rules.yaml --max-target-bytes 5 src
 contains err 'larger than 5 bytes'
 

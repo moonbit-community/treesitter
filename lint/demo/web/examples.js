@@ -28,6 +28,9 @@ let check flag =
   else ()
 
 let quiet flag = if flag = true then 1 else 0 (* nosemgrep *)
+
+(* TODO: tighten TLS settings before release *)
+let tls_config = parse_config "{\\"rejectUnauthorized\\": false}"
 `;
 
 const ocamlPatterns = [
@@ -36,6 +39,7 @@ const ocamlPatterns = [
   { name: 'Any arguments', text: 'Hashtbl.create ...' },
   { name: 'A labelled argument', text: 'Hashtbl.create ~random:$R ...' },
   { name: 'Statements in between', text: 'close_in $C; ...; Some $R' },
+  { name: 'Deep sub-expression', text: 'if <... List.length $X = 0 ...> then $Y' },
   { name: 'A handler for everything', text: 'try $E with _ -> $R' },
   { name: 'Any string', text: 'print_endline "..."' },
   { name: 'Strings matching a regex', text: 'Printf.printf "=~/%s/" ...' },
@@ -93,13 +97,52 @@ const ocamlRules = [
 `,
   },
   {
+    name: 'Semgrep operators (deep, focus, regex, embedded JSON)',
+    text: `rules:
+  - id: embedded-json-tls
+    message: Do not disable TLS verification in embedded JSON config
+    severity: ERROR
+    languages: [ocaml]
+    patterns:
+      - pattern: parse_config $RAW
+      - metavariable-pattern:
+          metavariable: $RAW
+          language: json
+          pattern: '"rejectUnauthorized": $VAL'
+      - metavariable-pattern:
+          metavariable: $VAL
+          language: generic
+          pattern-regex: "^false$"
+      - focus-metavariable: $VAL
+    fix: "true"
+
+  - id: deep-empty-check
+    message: Deep expression \`<... ...>\` found a length check on \`$X\` inside an \`if\`
+    severity: WARNING
+    languages: [ocaml]
+    patterns:
+      - pattern: if <... List.length $X = 0 ...> then $Y
+      - focus-metavariable: $X
+
+  - id: untracked-todo
+    message: Track TODO comments with an issue number
+    severity: INFO
+    languages: [ocaml]
+    patterns:
+      - pattern-regex: "TODO:[^\\\\n*]*"
+      - pattern-not-regex: "#[0-9]+"
+`,
+  },
+  {
     name: 'A rule with mistakes',
     text: `rules:
   - id: unsupported-operator
     message: Operators that are not supported are errors, never ignored
     severity: ERROR
     languages: [ocaml]
-    pattern-regex: List.*
+    fix-regex:
+      regex: List.*
+      replacement: Seq.*
 
   - id: bad-pattern
     message: So are patterns that are not OCaml
@@ -182,6 +225,7 @@ const moonbitPatterns = [
   { name: 'A handler for everything', text: '$E catch { _ => () }' },
   { name: 'A match with a certain case', text: 'match $X {\n  None => $DEFAULT\n  ...\n}' },
   { name: 'Update of a field', text: '$X.$F = $X.$F - $N' },
+  { name: 'Deep sub-expression', text: 'if <... $X == true ...> { ... }' },
   { name: 'Functions with a result', text: 'fn $F(...) -> $T { ... }' },
   { name: 'Structs', text: 'struct $S { ...; mut $FIELD : $T; ... }' },
 ];
@@ -247,13 +291,44 @@ const moonbitRules = [
 `,
   },
   {
+    name: 'Semgrep operators (deep, focus, metavariable-pattern)',
+    text: `rules:
+  - id: focus-abort-message
+    message: Replace \`abort($MSG)\` with a typed error
+    severity: WARNING
+    languages: [moonbit]
+    patterns:
+      - pattern: abort($MSG)
+      - focus-metavariable: $MSG
+
+  - id: deep-bool-comparison
+    message: Deep expression \`<... ...>\` found redundant \`$E == true\`
+    severity: INFO
+    languages: [moonbit]
+    pattern: if <... $E == true ...> { ... }
+
+  - id: checked-method-body
+    message: Method \`$F\` uses \`abort\` inside its body
+    severity: ERROR
+    languages: [moonbit]
+    patterns:
+      - pattern: fn $T::$F(...) -> $R { $...BODY }
+      - metavariable-pattern:
+          metavariable: $...BODY
+          pattern: abort(...)
+      - focus-metavariable: $F
+`,
+  },
+  {
     name: 'A rule with mistakes',
     text: `rules:
   - id: unsupported-operator
     message: Operators that are not supported are errors, never ignored
     severity: ERROR
     languages: [moonbit]
-    pattern-regex: Array.*
+    fix-regex:
+      regex: Array.*
+      replacement: FixedArray.*
 
   - id: bad-pattern
     message: So are patterns that are not MoonBit
@@ -335,7 +410,8 @@ function renderProfile(el, user) {
     return eval(user.script);
   }
   const same = user.id === user.id;
-  console.log("rendered", same);
+  const tls = JSON.parse('{"rejectUnauthorized": false}');
+  console.log("rendered", same, tls);
 }
 `;
 
@@ -343,6 +419,7 @@ const javascriptPatterns = [
   { name: 'DOM innerHTML assignment', text: '$EL.innerHTML = $VAL' },
   { name: 'eval call', text: 'eval($X)' },
   { name: 'Loose equality', text: '$A == $B' },
+  { name: 'Deep expression in if', text: 'if (<... $A == $B ...>) { ... }' },
   { name: 'Self-comparison', text: '$X === $X' },
 ];
 
@@ -369,6 +446,43 @@ const javascriptRules = [
     languages: [javascript]
     pattern: $A == $B
     fix: $A === $B
+`,
+  },
+  {
+    name: 'Semgrep operators (embedded JSON, focus, deep)',
+    text: `rules:
+  - id: js-embedded-json-tls
+    message: Do not disable TLS certificate verification inside JSON config
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: JSON.parse($RAW)
+      - metavariable-pattern:
+          metavariable: $RAW
+          language: json
+          pattern: '"rejectUnauthorized": $VAL'
+      - metavariable-pattern:
+          metavariable: $VAL
+          language: generic
+          pattern-regex: "^false$"
+      - focus-metavariable: $VAL
+    fix: "true"
+
+  - id: js-deep-loose-eq
+    message: Avoid loose equality \`$A == $B\` inside conditions
+    severity: WARNING
+    languages: [javascript]
+    patterns:
+      - pattern: if (<... $A == $B ...>) { ... }
+      - focus-metavariable: $A
+
+  - id: js-focus-eval-arg
+    message: Untrusted input \`$ARG\` passed to \`eval\`
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: eval($ARG)
+      - focus-metavariable: $ARG
 `,
   },
 ];

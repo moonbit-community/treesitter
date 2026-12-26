@@ -162,7 +162,7 @@ pub fn lint(path : String, code : String, rules : String) -> String {
   guard language_of(path) is Some(language) else {
     return check(path, code, [], [])
   }
-  let file = @rules.load(rules, [language])
+  let file = @rules.load(rules, [language], embedded_languages=languages)
   let errors = file.errors.map(e => {
     error(
       e.message,

@@ -132,6 +132,9 @@ test "security and build hygiene rules" {
     formula: All(
       positive=[Pattern(@lint.Pattern::compile(@make.make, "$(shell $CMD)"))],
       negative=[],
+      negative_regexes=[],
+      metavariable_patterns=[],
+      focus=[],
       conditions=[
         @lint.MetavariableRegex::new("$CMD", ".*curl.*\\|\\s*(ba)?sh").unwrap(),
       ],

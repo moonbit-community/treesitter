@@ -197,3 +197,39 @@ fn AhoCorasick::find(
   }
   mat
 }
+
+///|
+/// Like `AhoCorasick::find`, charging examined bytes and failure transitions
+/// to `budget` and returning `Err(())` when exhausted.
+fn AhoCorasick::find_bounded(
+  self : AhoCorasick,
+  hay : BytesView,
+  from : Int32,
+  budget : Ref[Int32],
+) -> Result[(Int32, Int32)?, Unit] {
+  let mut sid = AC_START
+  let mut mat = None
+  for at in from..<hay.length() {
+    let byte = hay[at].to_int()
+    for ;; {
+      budget.val -= 1
+      if budget.val < 0 {
+        return Err(())
+      }
+      let next = self.follow(sid, byte)
+      if next != AC_FAIL {
+        sid = next
+        break
+      }
+      sid = self.fail[sid]
+    }
+    if sid == AC_DEAD {
+      return Ok(mat)
+    }
+    let len = self.match_len[sid]
+    if len >= 0 {
+      mat = Some((at + 1 - len, at + 1))
+    }
+  }
+  Ok(mat)
+}
