@@ -30,6 +30,7 @@ case ${1:-all} in
     moon test --target js --deny-warn lint/demo
     moon test --target js --deny-warn lint/demo/cst
     moon test --target js --deny-warn lint/demo/highlight
+    moon check --target wasm --deny-warn --target-dir _build/export-grammars tools/lint/export_grammars.mbtx
     sh tools/parallel_check.sh wasm
     sh tools/lint/check.sh wasm
     echo "check passed (wasm)"

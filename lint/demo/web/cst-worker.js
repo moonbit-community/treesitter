@@ -28,6 +28,9 @@ onmessage = async ({ data: { id, lang, code, query } }) => {
     const info = await ensureLanguage(lang);
     const t0 = performance.now();
     const result = JSON.parse(parse(lang, code, query));
+    if (result.error) {
+      throw new Error(result.error);
+    }
     const time = performance.now() - t0;
     postMessage({
       id,

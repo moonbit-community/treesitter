@@ -338,14 +338,14 @@ pub fn parse(id : String, code : String, query_source : String) -> String {
   let root_idx = record_node(root, None, -1, 0)
   stack.push(root_idx)
   while stack.length() > 0 {
-    if nodes.length() >= max_nodes {
-      truncated = true
-      while stack.pop() is Some(finished) {
-        nodes[finished].subtree_end = nodes.length() - 1
-      }
-      break
-    }
     if cursor.goto_first_child() {
+      if nodes.length() >= max_nodes {
+        truncated = true
+        while stack.pop() is Some(finished) {
+          nodes[finished].subtree_end = nodes.length() - 1
+        }
+        break
+      }
       let parent_idx = stack[stack.length() - 1]
       let idx = record_node(
         cursor.node(),

@@ -390,17 +390,18 @@ async fn main {
   for spec in languages {
     let tables_path = "grammars/\{spec.dir_name}/\{spec.tables_file}"
     if !@fs.exists(tables_path) {
-      continue
+      println("missing grammar tables file: \{tables_path}")
+      @env.exit(1)
     }
     let tables_b64 = read_mbt_multiline(tables_path, "")
     let highlights_query = match spec.highlights_file {
       Some(file) => {
         let hq_path = "grammars/\{spec.dir_name}/\{file}"
-        if @fs.exists(hq_path) {
-          read_mbt_multiline(hq_path, "\n")
-        } else {
-          ""
+        if !@fs.exists(hq_path) {
+          println("missing highlights query file: \{hq_path}")
+          @env.exit(1)
         }
+        read_mbt_multiline(hq_path, "\n")
       }
       None => ""
     }
