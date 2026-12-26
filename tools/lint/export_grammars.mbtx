@@ -1,0 +1,443 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+// Export compact base64 Tree-sitter grammar tables for lazy loading in the web
+// playground.
+//
+// Usage: moon run --target wasm tools/lint/export_grammars.mbtx -- OUTPUT_DIR
+// Writes `<id>.json` for every grammar in `grammars/` plus `manifest.json`.
+
+///|
+priv struct LanguageSpec {
+  id : String
+  label : String
+  dir_name : String
+  tables_file : String
+  highlights_file : String?
+  highlight_mode : String
+}
+
+///|
+priv struct GrammarMeta {
+  repo : String
+  version : String
+}
+
+///|
+let languages : ReadOnlyArray[LanguageSpec] = [
+  {
+    id: "moonbit",
+    label: "MoonBit",
+    dir_name: "moonbit",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "moonbit",
+  },
+  {
+    id: "ocaml",
+    label: "OCaml",
+    dir_name: "ocaml",
+    tables_file: "language_ocaml_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "ocaml",
+  },
+  {
+    id: "ocaml_interface",
+    label: "OCaml Interface (.mli)",
+    dir_name: "ocaml",
+    tables_file: "language_ocaml_interface_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "ocaml",
+  },
+  {
+    id: "ocaml_type",
+    label: "OCaml Type",
+    dir_name: "ocaml",
+    tables_file: "language_ocaml_type_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "ocaml",
+  },
+  {
+    id: "rust",
+    label: "Rust",
+    dir_name: "rust",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "rust",
+  },
+  {
+    id: "python",
+    label: "Python",
+    dir_name: "python",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "python",
+  },
+  {
+    id: "javascript",
+    label: "JavaScript",
+    dir_name: "javascript",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlight_query.mbt"),
+    highlight_mode: "javascript",
+  },
+  {
+    id: "typescript",
+    label: "TypeScript",
+    dir_name: "typescript",
+    tables_file: "language_typescript_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "typescript",
+  },
+  {
+    id: "tsx",
+    label: "TSX",
+    dir_name: "typescript",
+    tables_file: "language_tsx_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "typescript",
+  },
+  {
+    id: "go",
+    label: "Go",
+    dir_name: "go",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "go",
+  },
+  {
+    id: "c",
+    label: "C",
+    dir_name: "c",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlight_query.mbt"),
+    highlight_mode: "c",
+  },
+  {
+    id: "cpp",
+    label: "C++",
+    dir_name: "cpp",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlight_query.mbt"),
+    highlight_mode: "cpp",
+  },
+  {
+    id: "c_sharp",
+    label: "C#",
+    dir_name: "c-sharp",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "csharp",
+  },
+  {
+    id: "java",
+    label: "Java",
+    dir_name: "java",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "java",
+  },
+  {
+    id: "zig",
+    label: "Zig",
+    dir_name: "zig",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "zig",
+  },
+  {
+    id: "haskell",
+    label: "Haskell",
+    dir_name: "haskell",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "haskell",
+  },
+  {
+    id: "scala",
+    label: "Scala",
+    dir_name: "scala",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "scala",
+  },
+  {
+    id: "ruby",
+    label: "Ruby",
+    dir_name: "ruby",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "ruby",
+  },
+  {
+    id: "php",
+    label: "PHP",
+    dir_name: "php",
+    tables_file: "language_php_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "php",
+  },
+  {
+    id: "php_only",
+    label: "PHP (no tags)",
+    dir_name: "php",
+    tables_file: "language_php_only_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "php",
+  },
+  {
+    id: "lua",
+    label: "Lua",
+    dir_name: "lua",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "lua",
+  },
+  {
+    id: "julia",
+    label: "Julia",
+    dir_name: "julia",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "julia",
+  },
+  {
+    id: "bash",
+    label: "Bash",
+    dir_name: "bash",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlight_query.mbt"),
+    highlight_mode: "bash",
+  },
+  {
+    id: "json",
+    label: "JSON",
+    dir_name: "json",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "json",
+  },
+  {
+    id: "yaml",
+    label: "YAML",
+    dir_name: "yaml",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "yaml",
+  },
+  {
+    id: "toml",
+    label: "TOML",
+    dir_name: "toml",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "toml",
+  },
+  {
+    id: "html",
+    label: "HTML",
+    dir_name: "html",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "html",
+  },
+  {
+    id: "css",
+    label: "CSS",
+    dir_name: "css",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "css",
+  },
+  {
+    id: "markdown",
+    label: "Markdown (Block)",
+    dir_name: "markdown",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlight_query_block.mbt"),
+    highlight_mode: "markdown",
+  },
+  {
+    id: "markdown_inline",
+    label: "Markdown (Inline)",
+    dir_name: "markdown",
+    tables_file: "inline_language_tables.mbt",
+    highlights_file: Some("highlight_query_inline.mbt"),
+    highlight_mode: "markdown",
+  },
+  {
+    id: "make",
+    label: "Makefile",
+    dir_name: "make",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "make",
+  },
+  {
+    id: "verilog",
+    label: "Verilog",
+    dir_name: "verilog",
+    tables_file: "language_tables.mbt",
+    highlights_file: None,
+    highlight_mode: "verilog",
+  },
+  {
+    id: "jsdoc",
+    label: "JSDoc",
+    dir_name: "jsdoc",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "javascript",
+  },
+  {
+    id: "embedded_template",
+    label: "Embedded Template",
+    dir_name: "embedded-template",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "embedded_template",
+  },
+  {
+    id: "regex",
+    label: "Regex",
+    dir_name: "regex",
+    tables_file: "language_tables.mbt",
+    highlights_file: Some("highlights_query.mbt"),
+    highlight_mode: "",
+  },
+]
+
+///|
+fn[T : ToJson] json(value : T) -> Json {
+  ToJson::to_json(value)
+}
+
+///|
+async fn read_mbt_multiline(path : String, join_with : String) -> String {
+  let text = @fs.read_text(path)
+  let buf = StringBuilder()
+  let mut first = true
+  for raw_line in text.split("\n") {
+    let line = raw_line.trim_end(chars="\r").trim_start(chars=" \t")
+    if line is [.. "#|", .. rest] {
+      if !first && join_with.length() > 0 {
+        buf.write_string(join_with)
+      }
+      buf.write_view(rest)
+      first = false
+    }
+  }
+  buf.to_string()
+}
+
+///|
+fn string_field(obj : Map[String, Json], key : String) -> String? {
+  match obj.get(key) {
+    Some(String(value)) if value.length() > 0 => Some(value)
+    _ => None
+  }
+}
+
+///|
+async fn load_metadata(path : String) -> Map[String, GrammarMeta] {
+  let result : Map[String, GrammarMeta] = Map([])
+  if !@fs.exists(path) {
+    return result
+  }
+  let parsed = @json.parse(@fs.read_text(path))
+  guard parsed is { "grammars": Array(entries), .. } else { return result }
+  for entry in entries {
+    guard entry is Object(obj) else { continue }
+    guard string_field(obj, "name") is Some(name) else { continue }
+    let repo = string_field(obj, "repo").unwrap_or("")
+    let version = match string_field(obj, "tag") {
+      Some(tag) => tag
+      None =>
+        match string_field(obj, "version") {
+          Some(v) => v
+          None =>
+            match string_field(obj, "commit") {
+              Some(commit) => commit.clamped_view(end=7).to_owned()
+              None => ""
+            }
+        }
+    }
+    result[name] = { repo, version, }
+  }
+  result
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  if args.length() != 2 {
+    println("usage: export_grammars.mbtx OUTPUT_DIR")
+    @env.exit(2)
+  }
+  let out_dir = args[1]
+  if !@fs.exists(out_dir) {
+    @fs.mkdir(out_dir, recursive=true)
+  }
+
+  let meta_by_dir = load_metadata("grammars/grammars.json")
+  let manifest : Array[Json] = []
+
+  for spec in languages {
+    let tables_path = "grammars/\{spec.dir_name}/\{spec.tables_file}"
+    if !@fs.exists(tables_path) {
+      continue
+    }
+    let tables_b64 = read_mbt_multiline(tables_path, "")
+    let highlights_query = match spec.highlights_file {
+      Some(file) => {
+        let hq_path = "grammars/\{spec.dir_name}/\{file}"
+        if @fs.exists(hq_path) {
+          read_mbt_multiline(hq_path, "\n")
+        } else {
+          ""
+        }
+      }
+      None => ""
+    }
+    let meta = meta_by_dir
+      .get(spec.dir_name)
+      .unwrap_or({ repo: "", version: "", })
+
+    let bundle = Json::object({
+      "id": json(spec.id),
+      "label": json(spec.label),
+      "tables": json(tables_b64),
+      "highlightsQuery": json(highlights_query),
+    })
+    @fs.write_text(
+      "\{out_dir}/\{spec.id}.json",
+      bundle.stringify(),
+      create_mode=CreateOrTruncate,
+    )
+
+    manifest.push(
+      Json::object({
+        "id": json(spec.id),
+        "label": json(spec.label),
+        "highlight": json(spec.highlight_mode),
+        "repo": json(meta.repo),
+        "version": json(meta.version),
+        "tableBytes": json(tables_b64.length()),
+        "hasHighlights": json(highlights_query.trim().length() > 0),
+      }),
+    )
+  }
+
+  let manifest_text = Json::array(manifest).stringify(indent=2) + "\n"
+  @fs.write_text(
+    "\{out_dir}/manifest.json",
+    manifest_text,
+    create_mode=CreateOrTruncate,
+  )
+  println("exported \{manifest.length()} grammars to \{out_dir}")
+}
