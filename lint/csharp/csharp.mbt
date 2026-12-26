@@ -45,9 +45,6 @@ pub let csharp : @lint.Language = {
     "property_declaration": ["attribute_list", "modifier"],
     "field_declaration": ["attribute_list", "modifier"],
     "local_declaration_statement": ["modifier"],
-    "local_function_statement": [
-      "modifier", "type_parameter_list", "type_parameter_constraints_clause",
-    ],
     "try_statement": ["finally_clause"],
     "lambda_expression": ["modifier"],
   },

@@ -17,7 +17,7 @@ keywords = [
   "moonbit",
 ]
 
-description = "Search and lint OCaml and MoonBit code with Semgrep rules and patterns."
+description = "Search and lint code across 28 languages with Semgrep rules and patterns."
 
 import {
   "moonbit-community/treesitter-lint@0.2.0",

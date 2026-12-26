@@ -165,7 +165,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
         StringLiteral(
           end~,
           content_start=start + 3,
-          content_end=if end - 3 > start + 3 { end - 3 } else { end },
+          content_end=if end - 3 >= start + 3 { end - 3 } else { end },
           simple=false,
         ),
       )

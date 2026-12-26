@@ -30,7 +30,9 @@ async fn test_targets(path : String) -> Array[String] {
 async fn is_test_rule_file(path : String) -> Bool {
   if !is_rule_file(path) ||
     path.has_suffix(".test.yaml") ||
-    path.has_suffix(".test.yml") {
+    path.has_suffix(".test.yml") ||
+    path.has_suffix(".fixed.yaml") ||
+    path.has_suffix(".fixed.yml") {
     return false
   }
   if path.has_suffix(".yml") {

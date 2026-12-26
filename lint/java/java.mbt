@@ -41,7 +41,6 @@ pub let java : @lint.Language = {
     ],
     "constructor_declaration": ["modifiers", "type_parameters", "throws"],
     "field_declaration": ["modifiers"],
-    "local_variable_declaration": ["modifiers"],
     "formal_parameter": ["modifiers"],
     "enhanced_for_statement": ["modifiers"],
     "method_invocation": ["type_arguments"],

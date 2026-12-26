@@ -315,11 +315,12 @@ test {
 }
 ```
 
-The packages are `treesitter-lint` (the engine, which knows no language),
-`treesitter-lint/ocaml`, `treesitter-lint/moonbit`, `treesitter-lint/rules` (the
-YAML files) and `treesitter-lint/cli`. Only the last one is limited to some targets: native and
-`wasm`. A language is a value of `@lint.Language`: its grammars, and which nodes
-are calls, sequences, strings and so on.
+The packages are `treesitter-lint` (the engine, which knows no language), one
+package per language (`treesitter-lint/ocaml`, `treesitter-lint/moonbit`,
+`treesitter-lint/python`, `treesitter-lint/rust`, ...), `treesitter-lint/rules`
+(the YAML files) and `treesitter-lint/cli`. Only the last one is limited to some
+targets: native and `wasm`. A language is a value of `@lint.Language`: its
+grammars, and which nodes are calls, sequences, strings and so on.
 
 ## License
 
