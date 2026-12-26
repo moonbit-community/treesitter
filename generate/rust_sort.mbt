@@ -5,7 +5,7 @@
 // without interior mutability, such as `(usize, BTreeSet<usize>)`.
 //
 // Upstream's generator sorts with `sort_unstable*` where elements can tie but
-// still be told apart (`reorder_states_by_descending_size`, `ItemKeyMap::new`).
+// still be told apart (`reorder_states_by_descending_size`, `ItemKeyMap`).
 // The order of tied elements is then an artifact of Rust's algorithm, and it
 // leaks into the parse table, so it is reproduced exactly here.
 

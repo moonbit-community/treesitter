@@ -247,13 +247,10 @@ def binding_file(entry, languages, version):
                    f'}}\n')
     any_externals = any(lang['externals'] for lang in languages)
     if any_externals:
-        make = ('  let language = if raw.external_token_count > 0 {\n'
-                '    @treesitter.Language(\n'
-                '      raw,\n'
-                '      external_scanner?=@scanners.scanner_for(raw.name),\n'
-                '    )\n'
+        make = ('  let language : @treesitter.Language = if raw.external_token_count > 0 {\n'
+                '    Language(raw, external_scanner?=@scanners.scanner_for(raw.name))\n'
                 '  } else {\n'
-                '    @treesitter.Language(raw)\n'
+                '    Language(raw)\n'
                 '  }\n')
     else:
         make = '  let language : @treesitter.Language = Language(raw)\n'

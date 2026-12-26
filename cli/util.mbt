@@ -48,7 +48,7 @@ pub async fn log_graphs(
 }
 
 ///|
-/// The context `LogSession::new` adds to a failure to start `dot`.
+/// The context `LogSession(...)` adds to a failure to start `dot`.
 fn dot_context(e : Error) -> Error {
   match e {
     @support.DotSpawnError(e) =>

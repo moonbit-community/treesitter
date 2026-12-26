@@ -895,7 +895,7 @@ fn parse_action_hash_mix(acc : UInt32, action : ParseAction) -> UInt32 {
 }
 
 ///|
-/// `ActionListId::new(index, reusable)`.
+/// `ActionListId(index, reusable)`.
 fn ParseTableBuilder::action_list_id(
   self : ParseTableBuilder,
   index : Int32,
