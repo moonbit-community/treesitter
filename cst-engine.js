@@ -68699,25 +68699,25 @@ function _M0FP419moonbit_2dcommunity17treesitter_2dlint4demo3cst5parse(id, code,
       _M0MPC15array5Array4pushGiE(stack, root_idx);
       while (true) {
         if (stack.len > 0) {
-          if (nodes.len >= 12000) {
-            truncated = true;
-            while (true) {
-              const _bind$4 = _M0MPC15array5Array3popGiE(stack);
-              if (_bind$4 === undefined) {
-                break;
-              } else {
-                const _Some$3 = _bind$4;
-                const _finished = _Some$3;
-                if (_finished < 0 || _finished >= nodes.len) {
-                  $panic();
-                }
-                nodes.buf[_finished].subtree_end = nodes.len - 1 | 0;
-                continue;
-              }
-            }
-            break;
-          }
           if (_M0MP219moonbit_2dcommunity10treesitter10TreeCursor18goto__first__child(cursor)) {
+            if (nodes.len >= 12000) {
+              truncated = true;
+              while (true) {
+                const _bind$4 = _M0MPC15array5Array3popGiE(stack);
+                if (_bind$4 === undefined) {
+                  break;
+                } else {
+                  const _Some$3 = _bind$4;
+                  const _finished = _Some$3;
+                  if (_finished < 0 || _finished >= nodes.len) {
+                    $panic();
+                  }
+                  nodes.buf[_finished].subtree_end = nodes.len - 1 | 0;
+                  continue;
+                }
+              }
+              break;
+            }
             const _bind$4 = stack.len - 1 | 0;
             if (_bind$4 < 0 || _bind$4 >= stack.len) {
               $panic();
