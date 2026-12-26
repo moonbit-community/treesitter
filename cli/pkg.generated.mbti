@@ -4,7 +4,7 @@ package "moonbit-community/treesitter/cli"
 import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/cli/support",
-  "moonbit-community/treesitter/cli_test",
+  "moonbit-community/treesitter/cli/testing",
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/highlight",
   "moonbit-community/treesitter/loader",
@@ -45,7 +45,7 @@ pub async fn generate_tags(String, String, @tags.TagsConfiguration, Bool, TagsOp
 
 pub async fn get_input(String?, Array[String]?, UInt32?) -> CliInput
 
-pub fn get_test_info(@cli_test.TestEntry, UInt32, @ref.Ref[UInt32]) -> (String, Bytes, Array[String])?
+pub fn get_test_info(@testing.TestEntry, UInt32, @ref.Ref[UInt32]) -> (String, Bytes, Array[String])?
 
 pub async fn get_tmp_source_file(Bytes) -> String
 

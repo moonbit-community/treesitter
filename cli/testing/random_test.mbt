@@ -4,7 +4,7 @@
 ///|
 /// The sequence of calls the verifier program made (see the test below).
 fn rand_sample_sequence(seed : UInt64) -> (String, String, String) raise {
-  let r = @cli_test.Rand::new(seed)
+  let r = @testing.Rand::new(seed)
   let maxes : Array[UInt64] = [
     0,
     1,
@@ -35,7 +35,7 @@ fn rand_sample_sequence(seed : UInt64) -> (String, String, String) raise {
   let input = @utf8.encode("fn main() {\n  let x = 1;\n}\n").to_array()
   let edits = []
   for _ in 0..<12 {
-    let edit = @cli_test.get_random_edit(r, input)
+    let edit = @testing.get_random_edit(r, input)
     let text = @utf8.decode(Bytes::from_array(edit.inserted_text)).replace_all(
       old="\n",
       new="~",

@@ -55,7 +55,7 @@ here under the MIT license:
   cli/support), semver 1.0.28 (loader/semver.mbt) and zmij 1.0.23 float
   formatting; by David Tolnay (no copyright line in their LICENSE-MIT files)
 - rand 0.10.3 sampling and chacha20 0.10.2's ChaCha12 `StdRng`
-  (cli_test/std_rng.mbt); Copyright 2018 Developers of the Rand project,
+  (cli/testing/std_rng.mbt); Copyright 2018 Developers of the Rand project,
   Copyright (c) 2019-2026 The RustCrypto Project Developers
 - webbrowser 1.2.4 (cli/support/webbrowser.mbt); Copyright (c) 2015-2022
   Amod Malviya

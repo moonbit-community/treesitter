@@ -3,7 +3,7 @@
 ///|
 /// The sequence of calls the verifier program made (see the test below).
 fn rng_sample_sequence(seed : UInt64) -> String {
-  let r = @cli_test.StdRng::seed_from_u64(seed)
+  let r = @testing.StdRng::seed_from_u64(seed)
   let out = []
   out.push(r.next_u32().to_string())
   out.push(r.next_u64().to_string())

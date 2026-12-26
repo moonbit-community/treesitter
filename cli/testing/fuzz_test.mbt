@@ -7,7 +7,7 @@ test "parse_usize is str::parse::<usize>" {
     "+", "-1", "-0", " 1", "1 ", "0x10", "٣", "007",
   ]
   let results = cases.map(s => {
-    match @cli_test.parse_usize(s) {
+    match @testing.parse_usize(s) {
       Some(n) => n.to_string()
       None => "-"
     }
@@ -24,7 +24,7 @@ fn included_ranges(
   delimiters : (String, String)?,
 ) -> String raise {
   let parser = @treesitter.Parser::new()
-  @cli_test.set_included_ranges(parser, @utf8.encode(input), delimiters)
+  @testing.set_included_ranges(parser, @utf8.encode(input), delimiters)
   parser
   .included_ranges()
   .map(r => {

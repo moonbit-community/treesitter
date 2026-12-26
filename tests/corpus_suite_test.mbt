@@ -1,6 +1,6 @@
 // Port of tree-sitter crates/cli/src/tests/corpus_test.rs: parse the corpus
 // of each fixture grammar, then fuzz each example with random edits (see
-// cli_test). Deviations:
+// cli/testing). Deviations:
 // - A language whose external scanner is not ported yet is skipped with a
 //   notice.
 // - The example names are printed only when `TREE_SITTER_CORPUS_VERBOSE` is
@@ -25,7 +25,7 @@ async fn test_with_seed(
         if i == retry {
           raise e
         }
-        seed = @cli_test.new_seed()
+        seed = @testing.new_seed()
         println("\nRetry \{i + 1}/\{retry} with a new seed \{seed}")
       }
     } noraise {
@@ -41,7 +41,7 @@ fn corpus_verbose() -> Bool {
 
 ///|
 async test "corpus_for_bash_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus(
       "bash",
       seed,
@@ -58,42 +58,42 @@ async test "corpus_for_bash_language" {
 
 ///|
 async test "corpus_for_c_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("c", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_cpp_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("cpp", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_embedded_template_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("embedded-template", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_go_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("go", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_html_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("html", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_java_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus(
       "java",
       seed,
@@ -107,56 +107,56 @@ async test "corpus_for_java_language" {
 
 ///|
 async test "corpus_for_javascript_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("javascript", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_json_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("json", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_php_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("php", seed, None, Some("php"))
   })
 }
 
 ///|
 async test "corpus_for_python_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("python", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_ruby_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("ruby", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_rust_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("rust", seed, None, None)
   })
 }
 
 ///|
 async test "corpus_for_typescript_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("typescript", seed, None, Some("typescript"))
   })
 }
 
 ///|
 async test "corpus_for_tsx_language" {
-  test_with_seed(10, @cli_test.start_seed(), seed => {
+  test_with_seed(10, @testing.start_seed(), seed => {
     test_language_corpus("typescript", seed, None, Some("tsx"))
   })
 }
@@ -164,9 +164,9 @@ async test "corpus_for_tsx_language" {
 ///|
 /// The corpus tests of the file or directory at `path`, or an empty group
 /// when it cannot be read (`parse_tests(path).unwrap_or_default()`).
-async fn parse_tests_or_default(path : String) -> @cli_test.TestEntry {
-  @cli_test.parse_tests(path) catch {
-    _ => @cli_test.TestEntry::default()
+async fn parse_tests_or_default(path : String) -> @testing.TestEntry {
+  @testing.parse_tests(path) catch {
+    _ => @testing.TestEntry::default()
   }
 }
 
@@ -177,7 +177,7 @@ async fn test_language_corpus(
   skipped : Array[String]?,
   language_dir : String?,
 ) -> Unit {
-  if @cli_test.language_filter() is Some(filter) && language_name != filter {
+  if @testing.language_filter() is Some(filter) && language_name != filter {
     return
   }
   let language_dir = language_dir.unwrap_or("")
@@ -199,14 +199,14 @@ async fn test_language_corpus(
   println("Testing \{language_name} corpus @ \{corpus_dir}")
   let error_corpus_file = "\{error_corpus_dir}/\{language_name}_errors.txt"
   let template_corpus_file = "\{template_corpus_dir}/\{language_name}_templates.txt"
-  let main_tests = @cli_test.parse_tests(corpus_dir)
+  let main_tests = @testing.parse_tests(corpus_dir)
   let error_tests = parse_tests_or_default(error_corpus_file)
   let template_tests = parse_tests_or_default(template_corpus_file)
-  let include = @cli_test.example_include()
-  let exclude = @cli_test.example_exclude()
-  let tests = @cli_test.flatten_tests(main_tests, include, exclude)
-  tests.append(@cli_test.flatten_tests(error_tests, include, exclude))
-  for t in @cli_test.flatten_tests(template_tests, include, exclude) {
+  let include = @testing.example_include()
+  let exclude = @testing.example_exclude()
+  let tests = @testing.flatten_tests(main_tests, include, exclude)
+  tests.append(@testing.flatten_tests(error_tests, include, exclude))
+  for t in @testing.flatten_tests(template_tests, include, exclude) {
     t.template_delimiters = Some(("<%", "%>"))
     tests.push(t)
   }
@@ -241,7 +241,7 @@ async fn test_language_corpus(
     let parser = @treesitter.Parser::new()
     parser.set_language(language)
     let tree = parser.parse(test_case.input).unwrap()
-    for trial in 0UL..<@cli_test.iteration_count() {
+    for trial in 0UL..<@testing.iteration_count() {
       let seed = start_seed + trial
       let passed = corpus_trial(
         language, tree, test_case, test_name, test_index, trial, seed, start_seed,
@@ -279,7 +279,7 @@ async fn test_language_corpus(
 async fn corpus_trial(
   language : @treesitter.Language,
   tree : @treesitter.Tree,
-  test_case : @cli_test.FlattenedTest,
+  test_case : @testing.FlattenedTest,
   test_name : String,
   test_index : Int32,
   trial : UInt64,
@@ -287,37 +287,37 @@ async fn corpus_trial(
   start_seed : UInt64,
   log_seed : Bool,
 ) -> Bool {
-  let rand = @cli_test.Rand::new(seed)
+  let rand = @testing.Rand::new(seed)
   let log_session = Ref(None)
   defer @async.protect_from_cancel(() => {
-    @cli_test.end_log_session(log_session.val)
+    @testing.end_log_session(log_session.val)
   })
-  let parser = @cli_test.get_parser(log_session, "log.html")
+  let parser = @testing.get_parser(log_session, "log.html")
   parser.set_language(language)
   let tree = tree.clone()
   let input = test_case.input.to_array()
-  if @cli_test.log_graph_enabled() {
+  if @testing.log_graph_enabled() {
     println("\{@utf8.decode_lossy(test_case.input)}\n")
   }
 
   // Perform a random series of edits and reparse.
-  let edit_count = rand.unsigned(@cli_test.edit_count())
+  let edit_count = rand.unsigned(@testing.edit_count())
   let undo_stack = []
   for _ in 0UL..<=edit_count {
-    let edit = @cli_test.get_random_edit(rand, input)
-    undo_stack.push(@cli_test.invert_edit(input, edit))
-    ignore(@cli_test.perform_edit(tree, input, edit))
+    let edit = @testing.get_random_edit(rand, input)
+    undo_stack.push(@testing.invert_edit(input, edit))
+    ignore(@testing.perform_edit(tree, input, edit))
   }
   let edited_input = Bytes::from_array(input)
   if log_seed {
     println(
-      "   \{test_index}.\{@cli_test.pad_right(trial.to_string(), 2)} seed: \{seed}",
+      "   \{test_index}.\{@testing.pad_right(trial.to_string(), 2)} seed: \{seed}",
     )
   }
-  if @cli_test.log_graph_enabled() {
+  if @testing.log_graph_enabled() {
     println("\{@utf8.decode_lossy(edited_input)}\n")
   }
-  @cli_test.set_included_ranges(
+  @testing.set_included_ranges(
     parser,
     edited_input,
     test_case.template_delimiters,
@@ -325,8 +325,8 @@ async fn corpus_trial(
   let tree2 = parser.parse(edited_input, old_tree=tree).unwrap()
 
   // Check that the new tree is consistent.
-  @cli_test.check_consistent_sizes(tree2, edited_input)
-  if @cli_test.check_changed_ranges(tree, tree2, edited_input) is Err(message) {
+  @testing.check_consistent_sizes(tree2, edited_input)
+  if @testing.check_changed_ranges(tree, tree2, edited_input) is Err(message) {
     println(
       "\nUnexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",
     )
@@ -335,13 +335,13 @@ async fn corpus_trial(
 
   // Undo all of the edits and re-parse again.
   while undo_stack.pop() is Some(edit) {
-    ignore(@cli_test.perform_edit(tree2, input, edit))
+    ignore(@testing.perform_edit(tree2, input, edit))
   }
   let restored_input = Bytes::from_array(input)
-  if @cli_test.log_graph_enabled() {
+  if @testing.log_graph_enabled() {
     println("\{@utf8.decode_lossy(restored_input)}\n")
   }
-  @cli_test.set_included_ranges(
+  @testing.set_included_ranges(
     parser,
     test_case.input,
     test_case.template_delimiters,
@@ -349,7 +349,7 @@ async fn corpus_trial(
   let tree3 = parser.parse(restored_input, old_tree=tree2).unwrap()
 
   // Verify that the final tree matches the expectation from the corpus.
-  let actual_output = @cli_test.render_test_output(
+  let actual_output = @testing.render_test_output(
     restored_input,
     tree3,
     test_case.cst,
@@ -357,18 +357,17 @@ async fn corpus_trial(
   )
   if actual_output != test_case.output {
     println("Incorrect parse for \{test_name} - seed \{seed}")
-    @cli_test.DiffKey::print()
+    @testing.DiffKey::print()
     println(
-      Show::to_string(@cli_test.TestDiff::new(actual_output, test_case.output)),
+      Show::to_string(@testing.TestDiff::new(actual_output, test_case.output)),
     )
     println("")
     return false
   }
 
   // Check that the edited tree is consistent.
-  @cli_test.check_consistent_sizes(tree3, restored_input)
-  if @cli_test.check_changed_ranges(tree2, tree3, restored_input)
-    is Err(message) {
+  @testing.check_consistent_sizes(tree3, restored_input)
+  if @testing.check_changed_ranges(tree2, tree3, restored_input) is Err(message) {
     println(
       "Unexpected scope change in seed \{seed} with start seed \{start_seed}\n\{message}\n\n",
     )
@@ -398,7 +397,7 @@ async test "feature_corpus_files" {
     if @fs.kind(test_path, follow_symlink=true) != Directory {
       continue
     }
-    if @cli_test.language_filter() is Some(filter) && language_name != filter {
+    if @testing.language_filter() is Some(filter) && language_name != filter {
       continue
     }
     let grammar_path = "\{test_path}/src/grammar.json"
@@ -410,8 +409,8 @@ async test "feature_corpus_files" {
       e => Err(e)
     }
     if @fs.exists(error_message_path) {
-      if @cli_test.example_include() is Some(_) ||
-        @cli_test.example_exclude() is Some(_) {
+      if @testing.example_include() is Some(_) ||
+        @testing.example_exclude() is Some(_) {
         continue
       }
       println("test language: \{rust_debug_str(language_name)}")
@@ -456,11 +455,11 @@ async test "feature_corpus_files" {
         parser_code,
         Some(test_path),
       )
-      let test_entry = @cli_test.parse_tests(corpus_path)
-      let tests = @cli_test.flatten_tests(
+      let test_entry = @testing.parse_tests(corpus_path)
+      let tests = @testing.flatten_tests(
         test_entry,
-        @cli_test.example_include(),
-        @cli_test.example_exclude(),
+        @testing.example_include(),
+        @testing.example_exclude(),
       )
       if !tests.is_empty() {
         println("test language: \{rust_debug_str(language_name)}")

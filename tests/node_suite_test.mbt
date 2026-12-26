@@ -709,12 +709,12 @@ async test "node_edit" {
   let code = utf8(json_example).to_array()
   guard parse_json_example() is Some(tree) else { return }
   let mut tree = tree
-  let rand = @cli_test.Rand::new(0)
+  let rand = @testing.Rand::new(0)
   for _ in 0..<10 {
     let nodes_before = get_all_nodes(tree)
-    let edit = @cli_test.get_random_edit(rand, code)
+    let edit = @testing.get_random_edit(rand, code)
     let tree2 = tree.clone()
-    let edit = @cli_test.perform_edit(tree2, code, edit)
+    let edit = @testing.perform_edit(tree2, code, edit)
     let nodes_before = nodes_before.map(node => node.edit(edit))
     let nodes_after = get_all_nodes(tree2)
     for i, node in nodes_before {

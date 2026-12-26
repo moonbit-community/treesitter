@@ -1197,14 +1197,14 @@ fn parse_edit_flag(
   let position = if position == "$" {
     source_code.length().to_uint64()
   } else if position.split(",").to_array() is [row, column, ..] {
-    let row = @cli_test.parse_usize(row.to_owned()).unwrap_or_error(err)
-    let column = @cli_test.parse_usize(column.to_owned()).unwrap_or_error(err)
+    let row = @testing.parse_usize(row.to_owned()).unwrap_or_error(err)
+    let column = @testing.parse_usize(column.to_owned()).unwrap_or_error(err)
     offset_for_usize_position(source_code, row, column).to_uint64()
   } else {
-    @cli_test.parse_usize(position.to_owned()).unwrap_or_error(err)
+    @testing.parse_usize(position.to_owned()).unwrap_or_error(err)
   }
   // Deleted length must be a byte count.
-  let deleted_length = @cli_test.parse_usize(deleted_length.to_owned()).unwrap_or_error(
+  let deleted_length = @testing.parse_usize(deleted_length.to_owned()).unwrap_or_error(
     err,
   )
   { position, deleted_length, inserted_text, }
@@ -1222,7 +1222,7 @@ fn perform_flag_edit(
 ) -> Unit raise {
   let (start_byte, deleted_length) = check_flag_edit(input.length(), edit)
   ignore(
-    @cli_test.perform_edit(tree, input, {
+    @testing.perform_edit(tree, input, {
       position: start_byte,
       deleted_length,
       inserted_text: edit.inserted_text,
@@ -1238,10 +1238,10 @@ fn check_flag_edit(len : Int32, edit : FlagEdit) -> (Int32, Int32) raise {
   let start_byte = edit.position
   let old_end_byte = edit.position + edit.deleted_length
   if start_byte > len {
-    raise @cli_test.ParseError("Failed to address an offset: \{start_byte}")
+    raise @testing.ParseError("Failed to address an offset: \{start_byte}")
   }
   if old_end_byte > len {
-    raise @cli_test.ParseError("Failed to address an offset: \{old_end_byte}")
+    raise @testing.ParseError("Failed to address an offset: \{old_end_byte}")
   }
   if start_byte > old_end_byte {
     // `input.splice(start_byte..old_end_byte, ..)` (`slice::range`)

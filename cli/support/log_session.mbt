@@ -1,7 +1,7 @@
 // Port of the `LogSession` part of tree-sitter crates/cli/src/util.rs
 // (`print_tree_graph`, `log_graphs`, `LogSession` and its `Drop`). It lives
 // here rather than in `cli` because the fuzzing and corpus-test harness
-// (`cli_test`, upstream's `fuzz` module) uses it too.
+// (`cli/testing`, upstream's `fuzz` module) uses it too.
 
 ///|
 let html_header : String = "\n<!DOCTYPE html>\n\n<style>\nsvg { width: 100%; }\n</style>\n\n"

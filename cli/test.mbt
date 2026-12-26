@@ -1,7 +1,7 @@
 // Port of the test runner of tree-sitter crates/cli/src/test.rs
 // (`TestSummary`, `run_tests_at_path`, `run_tests`, `check_queries_at_path`,
 // `TestDiff` with colors, `write_tests`). Corpus parsing and output
-// normalization are in cli_test.
+// normalization are in cli/testing.
 
 ///|
 #derive(Eq)
@@ -489,7 +489,7 @@ pub async fn run_tests_at_path(
   opts : TestOptions,
   test_summary : TestSummary,
 ) -> Unit {
-  let test_entry = @cli_test.parse_tests(opts.path)
+  let test_entry = @testing.parse_tests(opts.path)
   let log_session = if opts.debug_graph {
     Some(log_graphs(parser, "log.html", opts.open_log))
   } else {
@@ -644,7 +644,7 @@ fn adjusted_parse_rate(
 /// parse any more tests.
 async fn run_tests(
   parser : @treesitter.Parser,
-  test_entry : @cli_test.TestEntry,
+  test_entry : @testing.TestEntry,
   opts : TestOptions,
   test_summary : TestSummary,
   corrected_entries : Array[TestCorrection],
@@ -715,7 +715,7 @@ async fn run_tests(
             test_summary.parse_stats.successful_parses += 1
           } else {
             add_case(Failed, parse_rate)
-            let actual = @cli_test.render_test_output(
+            let actual = @testing.render_test_output(
               input,
               tree,
               attributes.cst,
@@ -737,7 +737,7 @@ async fn run_tests(
             return false
           }
         } else {
-          let actual = @cli_test.render_test_output(
+          let actual = @testing.render_test_output(
             input,
             tree,
             attributes.cst,

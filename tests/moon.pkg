@@ -1,6 +1,6 @@
 import {
   "moonbit-community/treesitter",
-  "moonbit-community/treesitter/cli_test",
+  "moonbit-community/treesitter/cli/testing",
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/scanners",

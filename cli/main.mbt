@@ -52,8 +52,8 @@ async fn select_language(
 fn parse_range(range_str : String?) -> (Int32, Int32)? raise CliError {
   guard range_str is Some(range) else { return None }
   guard range.split(":").to_array() is [start_str, end_str, ..] &&
-    @cli_test.parse_usize(start_str.to_owned()) is Some(start) &&
-    @cli_test.parse_usize(end_str.to_owned()) is Some(end) else {
+    @testing.parse_usize(start_str.to_owned()) is Some(start) &&
+    @testing.parse_usize(end_str.to_owned()) is Some(end) else {
     raise anyhow("Invalid range '\{range}', expected 'start:end'")
   }
   Some((u32_offset(start), u32_offset(end)))
@@ -768,27 +768,27 @@ async fn fuzz_run(
         None => raise anyhow("No language found")
       }
   }
-  let fuzz_options : @cli_test.FuzzOptions = {
+  let fuzz_options : @testing.FuzzOptions = {
     skipped: m.get_many("skip"),
     subdir: m.get_one("subdir"),
     // (validated as `usize` by clap)
     edits: match m.get_one("edits") {
-      Some(e) => @cli_test.parse_usize(e).unwrap()
-      None => @cli_test.edit_count()
+      Some(e) => @testing.parse_usize(e).unwrap()
+      None => @testing.edit_count()
     },
     iterations: match m.get_one("iterations") {
-      Some(e) => @cli_test.parse_usize(e).unwrap()
-      None => @cli_test.iteration_count()
+      Some(e) => @testing.parse_usize(e).unwrap()
+      None => @testing.iteration_count()
     },
     include: compile_regex(m.get_one("include")),
     exclude: compile_regex(m.get_one("exclude")),
-    log_graphs: m.get_flag("log_graphs") || @cli_test.log_graph_enabled(),
-    log: m.get_flag("log") || @cli_test.log_enabled(),
+    log_graphs: m.get_flag("log_graphs") || @testing.log_graph_enabled(),
+    log: m.get_flag("log") || @testing.log_enabled(),
   }
-  @cli_test.fuzz_language_corpus(
+  @testing.fuzz_language_corpus(
     language,
     language_name,
-    @cli_test.start_seed(),
+    @testing.start_seed(),
     current_dir,
     fuzz_options,
   )

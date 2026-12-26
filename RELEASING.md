@@ -13,7 +13,7 @@ the remaining porting work.
    baseline. Once the version is on Mooncakes, and before publishing grammar
    modules, set `CORE_VERSION` in `tools/grammars/update.py` and `core` in
    `grammars/grammars.json` to it and run the script again: their tests use
-   `cli_test`, and versions up to 0.1.2 have another async library.
+   `cli/testing`, and versions up to 0.1.2 have another async library.
    Update installation examples and compatibility notes.
 2. Run `sh tools/check.sh`, `moon info`, `moon info --target native`, and the
    differential oracle (`CARGO="cargo +1.97.1" sh tools/oracle/oracle_setup.sh`,
@@ -30,7 +30,7 @@ the remaining porting work.
 
 The GitHub Actions workflow [publish.yml](.github/workflows/publish.yml) runs
 when a GitHub release is published, or can be dispatched with an existing tag.
-The tag must be exactly `v` plus the version in `moon.mod`, for example `v0.1.3`.
+The tag must be exactly `v` plus the version in `moon.mod`, for example `v0.1.4`.
 Publish only a commit whose CI checks passed.
 
 The workflow uses the existing organization Actions secret

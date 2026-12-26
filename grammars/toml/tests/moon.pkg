@@ -1,7 +1,7 @@
 import {
   "moonbit-community/tree-sitter-toml" @tree_sitter_toml,
   "moonbit-community/treesitter",
-  "moonbit-community/treesitter/cli_test",
+  "moonbit-community/treesitter/cli/testing",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
 } for "test"

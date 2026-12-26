@@ -38,7 +38,7 @@ async fn check_corpus(
     guard find_dir(path) is Some(dir) else {
       fail("corpus directory \{path} not found")
     }
-    let tests = @cli_test.flatten_tests(@cli_test.parse_tests(dir), None, None)
+    let tests = @testing.flatten_tests(@testing.parse_tests(dir), None, None)
     for test_case in tests {
       let applies = if test_case.languages[0].is_empty() {
         default_language == name

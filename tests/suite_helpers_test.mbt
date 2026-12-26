@@ -188,7 +188,7 @@ fn edit(
   position : Int32,
   deleted_length : Int32,
   inserted_text : String,
-) -> @cli_test.Edit {
+) -> @testing.Edit {
   { position, deleted_length, inserted_text: utf8(inserted_text).to_array(), }
 }
 

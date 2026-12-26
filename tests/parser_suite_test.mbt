@@ -378,7 +378,7 @@ async test "parsing_after_editing_beginning_of_code" {
     "right: (binary_expression left: (number) right: (parenthesized_expression " +
     "(binary_expression left: (number) right: (identifier)))))))",
   )
-  ignore(@cli_test.perform_edit(tree, code, edit(3, 0, " || 5")))
+  ignore(@testing.perform_edit(tree, code, edit(3, 0, " || 5")))
   let recorder = ReadRecorder::new(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
@@ -410,7 +410,7 @@ async test "parsing_after_editing_end_of_code" {
     "right: (parenthesized_expression (binary_expression left: (number) right: (identifier))))))",
   )
   let position = code.length() - 2
-  ignore(@cli_test.perform_edit(tree, code, edit(position, 0, ".d")))
+  ignore(@testing.perform_edit(tree, code, edit(position, 0, ".d")))
   let recorder = ReadRecorder::new(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
@@ -465,7 +465,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_values" {
     "(binary_expression (identifier) (do_expression (block (identifier) (binary_expression (identifier) (identifier)) (identifier)))) " +
     "(binary_expression (identifier) (identifier)))",
   )
-  ignore(@cli_test.perform_edit(tree, code, edit(8, 0, "1234")))
+  ignore(@testing.perform_edit(tree, code, edit(8, 0, "1234")))
   assert_eq(
     Bytes::from_array(code),
     utf8(
@@ -508,7 +508,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_position" {
   let code = utf8("\n x").to_array()
   let tree = parser.parse(Bytes::from_array(code)).unwrap()
   assert_eq(tree.root_node().to_sexp(), "(x_is_at (odd_column))")
-  ignore(@cli_test.perform_edit(tree, code, edit(1, 0, " ")))
+  ignore(@testing.perform_edit(tree, code, edit(1, 0, " ")))
   assert_eq(Bytes::from_array(code), b"\n  x")
   let recorder = ReadRecorder::new(code)
   let tree = parser
@@ -516,7 +516,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_position" {
     .unwrap()
   assert_eq(tree.root_node().to_sexp(), "(x_is_at (even_column))")
   assert_eq(recorder.strings_read(), ["\n  x"])
-  ignore(@cli_test.perform_edit(tree, code, edit(1, 0, "\n")))
+  ignore(@testing.perform_edit(tree, code, edit(1, 0, "\n")))
   assert_eq(Bytes::from_array(code), b"\n\n  x")
   let recorder = ReadRecorder::new(code)
   let tree = parser
@@ -537,7 +537,7 @@ async test "parsing_after_failed_external_scan_that_depends_on_column" {
   let code = utf8("ax").to_array()
   let tree = parser.parse(Bytes::from_array(code)).unwrap()
   assert_eq(tree.root_node().to_sexp(), "(document (letter) (tail))")
-  ignore(@cli_test.perform_edit(tree, code, edit(0, 1, "\n")))
+  ignore(@testing.perform_edit(tree, code, edit(0, 1, "\n")))
   let incremental = parser
     .parse(Bytes::from_array(code), old_tree=tree)
     .unwrap()
@@ -567,13 +567,13 @@ async test "parsing_after_detecting_error_in_the_middle_of_a_string_token" {
   // order to match the "string content" node.
   let edit_ix = byte_find("a = b, 'c, d'", "d'")
   let edit = edit(edit_ix, source.length() - edit_ix, "")
-  let undo = @cli_test.invert_edit(source, edit)
+  let undo = @testing.invert_edit(source, edit)
   let tree2 = tree.clone()
-  ignore(@cli_test.perform_edit(tree2, source, edit))
+  ignore(@testing.perform_edit(tree2, source, edit))
   let tree2 = parser.parse(Bytes::from_array(source), old_tree=tree2).unwrap()
   assert_true(tree2.root_node().has_error())
   let tree3 = tree2.clone()
-  ignore(@cli_test.perform_edit(tree3, source, undo))
+  ignore(@testing.perform_edit(tree3, source, undo))
   let tree3 = parser.parse(Bytes::from_array(source), old_tree=tree3).unwrap()
   assert_eq(tree3.root_node().to_sexp(), tree.root_node().to_sexp())
 }
@@ -1489,7 +1489,7 @@ async test "parse_stack_recursive_merge_error_cost_calculation_bug" {
   let tree = parse(parser, source_code)
   let edit = edit(60, 63, "")
   let input = utf8(source_code).to_array()
-  ignore(@cli_test.perform_edit(tree, input, edit))
+  ignore(@testing.perform_edit(tree, input, edit))
   ignore(parser.parse(Bytes::from_array(input), old_tree=tree).unwrap())
 }
 
@@ -1871,7 +1871,7 @@ async test "parsing_after_balancing_tree_that_depends_on_column" {
     tree.root_node().to_sexp(),
     "(document (newline) (word) (tail) (newline) (word))",
   )
-  ignore(@cli_test.perform_edit(tree, code, edit(2, 0, "\n")))
+  ignore(@testing.perform_edit(tree, code, edit(2, 0, "\n")))
   let incremental = parser
     .parse(Bytes::from_array(code), old_tree=tree)
     .unwrap()

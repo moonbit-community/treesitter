@@ -29,7 +29,7 @@ pub async fn get_input(
         "Test corpus directory not found in current directory, see https://tree-sitter.github.io/tree-sitter/creating-parsers/5-writing-tests",
       )
     }
-    let test_entry = @cli_test.parse_tests(test_dir)
+    let test_entry = @testing.parse_tests(test_dir)
     let test_num : Ref[UInt32] = Ref(0)
     let target = (if test_number > 1U { test_number } else { 1U }) - 1U
     match get_test_info(test_entry, target, test_num) {
@@ -114,7 +114,7 @@ pub fn rust_lines(text : String) -> Array[String] {
 
 ///|
 pub fn get_test_info(
-  test_entry : @cli_test.TestEntry,
+  test_entry : @testing.TestEntry,
   target_test : UInt32,
   test_num : Ref[UInt32],
 ) -> (String, Bytes, Array[String])? {

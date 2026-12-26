@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "moonbit-community/treesitter/cli_test"
+package "moonbit-community/treesitter/cli/testing"
 
 import {
   "moonbit-community/treesitter",

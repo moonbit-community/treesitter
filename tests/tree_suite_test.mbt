@@ -565,9 +565,9 @@ fn get_changed_ranges(
   parser : @treesitter.Parser,
   tree : Ref[@treesitter.Tree],
   source_code : Array[Byte],
-  edit : @cli_test.Edit,
+  edit : @testing.Edit,
 ) -> Array[@treesitter.Range] raise {
-  ignore(@cli_test.perform_edit(tree.val, source_code, edit))
+  ignore(@testing.perform_edit(tree.val, source_code, edit))
   let new_tree = parser
     .parse(Bytes::from_array(source_code), old_tree=tree.val)
     .unwrap()
@@ -595,7 +595,7 @@ async test "get_changed_ranges" {
 
     // Replace `null` with `nothing` - that token has changed syntax
     let edit = edit(index_of(source_code, "ull"), 3, "othing")
-    let inverse_edit = @cli_test.invert_edit(source_code, edit)
+    let inverse_edit = @testing.invert_edit(source_code, edit)
     let ranges = get_changed_ranges(parser, tree, source_code, edit)
     assert_eq(ranges, [range_of(source_code, "nothing")])
 
@@ -611,7 +611,7 @@ async test "get_changed_ranges" {
 
     // Insert leading newline - no changed ranges
     let edit = edit(0, 0, "\n")
-    let inverse_edit = @cli_test.invert_edit(source_code, edit)
+    let inverse_edit = @testing.invert_edit(source_code, edit)
     let ranges = get_changed_ranges(parser, tree, source_code, edit)
     assert_eq(ranges, [])
 
@@ -627,11 +627,11 @@ async test "get_changed_ranges" {
 
     // Insert a key-value pair before the `}` - those tokens are changed
     let edit1 = edit(index_of(source_code, "}"), 0, ", b: false")
-    let inverse_edit1 = @cli_test.invert_edit(source_code, edit1)
+    let inverse_edit1 = @testing.invert_edit(source_code, edit1)
     let ranges = get_changed_ranges(parser, tree, source_code, edit1)
     assert_eq(ranges, [range_of(source_code, ", b: false")])
     let edit2 = edit(index_of(source_code, ", b"), 0, ", c: 1")
-    let inverse_edit2 = @cli_test.invert_edit(source_code, edit2)
+    let inverse_edit2 = @testing.invert_edit(source_code, edit2)
     let ranges = get_changed_ranges(parser, tree, source_code, edit2)
     assert_eq(ranges, [range_of(source_code, ", c: 1")])
 
@@ -649,7 +649,7 @@ async test "get_changed_ranges" {
 
   // Replace `null` with the binary expression `b === null`
   let edit1 = edit(index_of(source_code, "null"), 0, "b === ")
-  let inverse_edit1 = @cli_test.invert_edit(source_code, edit1)
+  let inverse_edit1 = @testing.invert_edit(source_code, edit1)
   let ranges = get_changed_ranges(parser, tree, source_code, edit1)
   assert_eq(ranges, [range_of(source_code, "b === null")])
 
@@ -665,17 +665,17 @@ async test "consistency_with_mid_codepoint_edit" {
   parser.set_language(language)
   let source_code = b"\n<?php\n\n<<<'\xE5\xAD\x97\xE6\xBC\xA2'\n  T\n\xE5\xAD\x97\xE6\xBC\xA2;".to_array()
   let tree = parser.parse(Bytes::from_array(source_code)).unwrap()
-  let edit : @cli_test.Edit = {
+  let edit : @testing.Edit = {
     position: 17,
     deleted_length: 0,
     inserted_text: [46],
   }
-  ignore(@cli_test.perform_edit(tree, source_code, edit))
+  ignore(@testing.perform_edit(tree, source_code, edit))
   let tree2 = parser
     .parse(Bytes::from_array(source_code), old_tree=tree)
     .unwrap()
-  let inverted = @cli_test.invert_edit(source_code, edit)
-  ignore(@cli_test.perform_edit(tree2, source_code, inverted))
+  let inverted = @testing.invert_edit(source_code, edit)
+  ignore(@testing.perform_edit(tree2, source_code, inverted))
   let tree3 = parser
     .parse(Bytes::from_array(source_code), old_tree=tree2)
     .unwrap()

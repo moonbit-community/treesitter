@@ -7,7 +7,7 @@ import {
   "moonbit-community/treesitter/cli/glob",
   "moonbit-community/treesitter/cli/init",
   "moonbit-community/treesitter/cli/support",
-  "moonbit-community/treesitter/cli_test",
+  "moonbit-community/treesitter/cli/testing",
   "moonbit-community/treesitter/config",
   "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/highlight",
