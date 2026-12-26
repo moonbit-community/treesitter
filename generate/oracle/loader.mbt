@@ -121,7 +121,7 @@ fn[T] optional(
 /// Parse the `*.input.json` written by the upstream harness.
 pub fn load_prepared_inputs(text : String) -> PreparedInputs raise {
   let json = @json.parse(text)
-  let str_pool = @generate.StrPool::new()
+  let str_pool = @generate.StrPool()
   for i, s in as_array(field(json, "strings")) {
     let id = str_pool.intern(as_string(s))
     if id.raw() != i + 1 {
@@ -186,7 +186,7 @@ pub fn load_prepared_inputs(text : String) -> PreparedInputs raise {
     productions,
     var_prods,
   }
-  let lexical_grammar = @generate.LexicalGrammar::new()
+  let lexical_grammar = @generate.LexicalGrammar()
   for v in as_array(field(json, "lexical_variables")) {
     let parts = as_array(v)
     lexical_grammar.variables.push({
@@ -204,7 +204,7 @@ pub fn load_prepared_inputs(text : String) -> PreparedInputs raise {
       is_named: as_bool(parts[2]),
     }
   }
-  let inlines = @generate.InlinedProductionMap::new()
+  let inlines = @generate.InlinedProductionMap()
   for v in as_array(field(json, "fully_inlined")) {
     let parts = as_array(v)
     inlines.fully_inlined[as_int(parts[0])] = {

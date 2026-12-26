@@ -11,7 +11,7 @@ struct LossyUtf8 {
 
 ///|
 /// Create a lossy UTF-8 iterator over `bytes`.
-pub fn LossyUtf8::new(bytes : BytesView) -> LossyUtf8 {
+pub fn LossyUtf8::LossyUtf8(bytes : BytesView) -> LossyUtf8 {
   { bytes, in_replacement: false, }
 }
 

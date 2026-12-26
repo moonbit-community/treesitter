@@ -112,9 +112,9 @@ async fn load_language(name : String) -> @treesitter.Language? {
   } else {
     None
   }
-  let language = match scanner {
-    Some(scanner) => @treesitter.Language::new(raw, external_scanner=scanner)
-    None => @treesitter.Language::new(raw)
+  let language : @treesitter.Language = match scanner {
+    Some(scanner) => Language(raw, external_scanner=scanner)
+    None => Language(raw)
   }
   languages[name] = language
   Some(language)
@@ -135,7 +135,7 @@ async fn load_configs() -> Unit {
       None => ""
     }
     let locals = read_query(name, "locals.scm").unwrap_or("")
-    let config = @highlight.HighlightConfiguration::new(
+    let config = @highlight.HighlightConfiguration(
       language, name, highlights, injections, locals,
     )
     config.configure(names)
@@ -187,7 +187,7 @@ fn highlight(name : String, source : Bytes) -> Unit {
     println("SKIP")
     return
   }
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let events = highlighter.highlight(config, source, injection) catch {
     e => {
       println("ERROR \{e}")
@@ -204,7 +204,7 @@ fn highlight(name : String, source : Bytes) -> Unit {
     }
     collected.push(event)
   }
-  let renderer = @highlight.HtmlRenderer::new()
+  let renderer = @highlight.HtmlRenderer()
   renderer.set_carriage_return_highlight(
     names.search("carriage-return").map(i => Highlight(i)),
   )
@@ -231,13 +231,13 @@ async fn tags(name : String, source : Bytes) -> Unit {
     return
   }
   let locals = read_query(name, "locals.scm").unwrap_or("")
-  let config = @tags.TagsConfiguration::new(language, tags_query, locals) catch {
+  let config = @tags.TagsConfiguration(language, tags_query, locals) catch {
     e => {
       println("ERROR \{e}")
       return
     }
   }
-  let context = @tags.TagsContext::new()
+  let context = @tags.TagsContext()
   let (iter, has_error) = context.generate_tags(config, source) catch {
     e => {
       println("ERROR \{e}")
@@ -267,13 +267,7 @@ async fn query_test(name : String, source : Bytes) -> Unit {
     println("SKIP")
     return
   }
-  try
-    @query_testing.parse_position_comments(
-      @treesitter.Parser::new(),
-      language,
-      source,
-    )
-  catch {
+  try @query_testing.parse_position_comments(Parser(), language, source) catch {
     e => println("ASSERTIONS ERROR \{e}")
   } noraise {
     assertions =>
@@ -286,7 +280,7 @@ async fn query_test(name : String, source : Bytes) -> Unit {
   if configs.get(name) is Some(config) {
     try
       @query_testing.get_highlight_positions(
-        @highlight.Highlighter::new(),
+        Highlighter(),
         config,
         injection,
         source,
@@ -302,10 +296,8 @@ async fn query_test(name : String, source : Bytes) -> Unit {
   }
   if read_query(name, "tags.scm") is Some(tags_query) {
     let locals = read_query(name, "locals.scm").unwrap_or("")
-    let config = @tags.TagsConfiguration::new(language, tags_query, locals)
-    try
-      @query_testing.get_tag_positions(@tags.TagsContext::new(), config, source)
-    catch {
+    let config = @tags.TagsConfiguration(language, tags_query, locals)
+    try @query_testing.get_tag_positions(TagsContext(), config, source) catch {
       e => println("TAGS ERROR \{e}")
     } noraise {
       ts =>
@@ -333,7 +325,7 @@ fn regex_find(source : String) -> Unit {
     let pattern = lines[i]
     let hay = lines[i + 1].replace_all(old="\\n", new="\n")
     i += 2
-    let regex = @regex.Regex::new(pattern, utf8=true) catch {
+    let regex = @regex.Regex(pattern, utf8=true) catch {
       e => {
         println("ERR \{escape(Show::to_string(e))}")
         continue

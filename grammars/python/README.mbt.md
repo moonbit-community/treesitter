@@ -41,7 +41,7 @@ import {
 ///|
 test "parse python" {
   let language = @tree_sitter_python.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|ψ1 = β_γ + Ψ_5

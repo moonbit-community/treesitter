@@ -7,7 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_embedded_template.language())
   assert_eq(language.name(), Some("embedded_template"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|This "<%%" is not a directive
@@ -23,17 +23,15 @@ test "language parses a sample" {
 test "language queries compile" {
   let language = @tree_sitter_embedded_template.language()
   ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_embedded_template.highlights_query,
-    ),
+    @treesitter.Query(language, @tree_sitter_embedded_template.highlights_query),
   )
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       language, @tree_sitter_embedded_template.injections_ejs_query,
     ),
   )
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       language, @tree_sitter_embedded_template.injections_erb_query,
     ),
   )

@@ -11,7 +11,7 @@ priv struct DefaultHasher {
 }
 
 ///|
-fn DefaultHasher::new() -> DefaultHasher {
+fn DefaultHasher::DefaultHasher() -> DefaultHasher {
   { bytes: [], }
 }
 
@@ -128,7 +128,7 @@ fn hash_path(path : String, h : DefaultHasher) -> Unit {
 ///|
 /// `{:x}` of the `DefaultHasher` hash of a `Path`.
 fn path_hash_hex(path : String) -> String {
-  let hasher = DefaultHasher::new()
+  let hasher = DefaultHasher()
   hash_path(path, hasher)
   hasher.finish().to_string(radix=16)
 }

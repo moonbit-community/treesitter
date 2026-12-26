@@ -82,7 +82,7 @@ test "special characters of globs" {
   // Linear, not quadratic.
   for part in ["[", "[:", "[a"] {
     let text = part.repeat(20000)
-    ignore(@lint.IgnoreRules::new().add("", "\{text}\n[\{text}"))
+    ignore(@lint.IgnoreRules().add("", "\{text}\n[\{text}"))
   }
   assert_true(@lint.PathGlob::new("/") is Err(_))
 }
@@ -105,7 +105,7 @@ test "exclude wins over include" {
 
 ///|
 test "ignore files" {
-  let rules = @lint.IgnoreRules::new().add(
+  let rules = @lint.IgnoreRules().add(
     "", "# comment\n\nvendor/\r\n*_test\n/bench\nsrc/gen\n**/test/\n*.log  \n!keep.log\n\\#x\n\\!y\ndoc/**\n",
   )
   fn file(path : String) {
@@ -139,7 +139,7 @@ test "ignore files" {
 
 ///|
 test "ignore files in inner directories" {
-  let rules = @lint.IgnoreRules::new()
+  let rules = @lint.IgnoreRules()
     .add("", "*.ml\n")
     .add("a/b", "!x.ml\n/c.mli\n")
   assert_true(rules.ignores("a/x.ml", is_directory=false))

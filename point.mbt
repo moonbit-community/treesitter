@@ -39,7 +39,7 @@ pub(all) struct Point {
 
 ///|
 /// Create a point.
-pub fn Point::new(row : Int32, column : Int32) -> Point {
+pub fn Point::Point(row : Int32, column : Int32) -> Point {
   { row, column, }
 }
 

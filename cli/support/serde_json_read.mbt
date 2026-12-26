@@ -16,7 +16,7 @@ priv struct SliceRead {
 }
 
 ///|
-fn SliceRead::new(slice : Bytes) -> SliceRead {
+fn SliceRead::SliceRead(slice : Bytes) -> SliceRead {
   { slice, index: 0, }
 }
 

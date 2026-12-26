@@ -21,7 +21,7 @@ pub async fn generate_tags(
   indent : Bool,
   opts : TagsOptions,
 ) -> Unit {
-  let context = @tags.TagsContext::new()
+  let context = @tags.TagsContext()
   let stdout = @support.stdout_lock()
   let indent_str = if indent {
     if !opts.quiet {

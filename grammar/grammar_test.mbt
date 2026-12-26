@@ -24,7 +24,7 @@ test "all upstream rule variants round trip without losing metadata" {
   for rule in variants {
     assert_eq(@grammar.Rule::from_json(Json(rule)), rule)
   }
-  let grammar = @grammar.Grammar::new(
+  let grammar = @grammar.Grammar(
     "test",
     [("start", Choice(variants)), ("identifier", @grammar.pattern("[a-z]+"))],
     externals=[Symbol("indent")],
@@ -52,17 +52,14 @@ test "JSON preserves rule insertion order and explicit empty extras" {
 
 ///|
 test "unknown references and duplicate rules produce actionable errors" {
-  let invalid = @grammar.Grammar::new("broken", [("start", Symbol("missing"))])
+  let invalid = @grammar.Grammar("broken", [("start", Symbol("missing"))])
   try invalid.validate() catch {
     InvalidGrammar(message) =>
       assert_eq(message, "rules.start: unknown rule 'missing'")
   } noraise {
     _ => fail("expected undefined rule error")
   }
-  let duplicate = @grammar.Grammar::new("duplicate", [
-    ("x", Blank),
-    ("x", Blank),
-  ])
+  let duplicate = @grammar.Grammar("duplicate", [("x", Blank), ("x", Blank)])
   try duplicate.validate() catch {
     InvalidGrammar(message) => assert_eq(message, "duplicate rule 'x'")
   } noraise {

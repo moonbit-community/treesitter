@@ -74,7 +74,7 @@ async test "grammar_with_aliased_literal_query" {
     ),
   )
   let language = get_test_language(parser_name, parser_code, None)
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -98,7 +98,7 @@ async test "query_with_first_child_in_group_is_anchor" {
     #|              .
     #|              ((parameter_declaration) @constant
     #|                (#match? @constant "^int")))
-  let query = @treesitter.Query::new(language, query)
+  let query = @treesitter.Query(language, query)
   assert_query_matches(language, query, source_code, [
     (0, [("constant", "int a")]),
   ])
@@ -115,15 +115,13 @@ async test "query_with_first_child_in_group_is_anchor" {
 async test "query_compiler_oob_access" {
   guard get_language("java") is Some(language) else { return }
   // UBSAN should not report any OOB access
-  ignore(
-    @treesitter.Query::new(language, "(package_declaration _ (_) @name _)"),
-  )
+  ignore(@treesitter.Query(language, "(package_declaration _ (_) @name _)"))
 }
 
 ///|
 async test "query_wildcard_with_immediate_first_child" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(language, "(_ . (identifier) @firstChild)")
+  let query = @treesitter.Query(language, "(_ . (identifier) @firstChild)")
   let source = "function name(one, two, three) { }"
   assert_query_matches(language, query, source, [
     (0, [("firstChild", "name")]),
@@ -136,7 +134,7 @@ async test "query_on_empty_source_code" {
   guard get_parsing_language("javascript") is Some(language) else { return }
   let source_code = ""
   let query = "(program) @program"
-  let query = @treesitter.Query::new(language, query)
+  let query = @treesitter.Query(language, query)
   assert_query_matches(language, query, source_code, [(0, [("program", "")])])
 }
 
@@ -147,9 +145,7 @@ async test "query_execution_with_timeout" {
   let count = 10_000
   let source_code = "function foo() { while (true) { } }\n".repeat(count)
   let tree = parse(parser, source_code)
-  let query = @treesitter.Query::new(
-    language, "(function_declaration) @function",
-  )
+  let query = @treesitter.Query(language, "(function_declaration) @function")
   // Upstream measures `Instant::elapsed().as_micros() > 1000`; the only clock
   // available here, `@env.now()`, counts milliseconds, so "more than 1000
   // microseconds" becomes "more than 1 millisecond".
@@ -161,13 +157,13 @@ async test "query_execution_with_timeout" {
       Continue
     }
   }
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor
     .matches_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
-      @treesitter.QueryCursorOptions::new(progress_callback~),
+      QueryCursorOptions(progress_callback~),
     )
     .iter()
     .count()
@@ -185,10 +181,8 @@ async test "query_progress_callback_lives_as_long_as_matches" {
   let parser = parser_for(language)
   let source_code = "function foo() {}\n".repeat(1000)
   let tree = parse(parser, source_code)
-  let query = @treesitter.Query::new(
-    language, "(function_declaration) @function",
-  )
-  let cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(language, "(function_declaration) @function")
+  let cursor = @treesitter.QueryCursor()
   let mut callback_was_called = false
   let progress_callback = (_ : @treesitter.QueryCursorState) => {
     callback_was_called = true
@@ -198,7 +192,7 @@ async test "query_progress_callback_lives_as_long_as_matches" {
     query,
     tree.root_node(),
     utf8(source_code),
-    @treesitter.QueryCursorOptions::new(progress_callback~),
+    QueryCursorOptions(progress_callback~),
   )
   assert_eq(matches.iter().count(), 1000)
   assert_true(callback_was_called)
@@ -214,7 +208,7 @@ async test "query_captures_progress_callback_stops_behind_an_open_match" {
 
   // The first pattern stays in progress until the array ends, so every number
   // capture finishes behind it.
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(array (number) @first (string)) (number) @number",
   )
   let mut calls = 0
@@ -222,13 +216,13 @@ async test "query_captures_progress_callback_stops_behind_an_open_match" {
     calls += 1
     @treesitter.ControlFlow::Break
   }
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let captures = cursor
     .captures_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
-      @treesitter.QueryCursorOptions::new(progress_callback~),
+      QueryCursorOptions(progress_callback~),
     )
     .iter()
     .count()
@@ -248,7 +242,7 @@ async test "query_captures_progress_callback_discards_in_progress_matches" {
   let element = "[[{\"a\":1},1,2],\{trues}]"
   let source_code = "[\{Array::make(50, element).join(",")}]"
   let tree = parse(parser, source_code)
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -268,12 +262,12 @@ async test "query_captures_progress_callback_discards_in_progress_matches" {
         Continue
       }
     }
-    let cursor = @treesitter.QueryCursor::new()
+    let cursor = @treesitter.QueryCursor()
     let captures = cursor.captures_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
-      @treesitter.QueryCursorOptions::new(progress_callback~),
+      QueryCursorOptions(progress_callback~),
     )
     while captures.next() is Some((m, _)) {
       // Once the callback has asked to stop, only finished matches may be returned.
@@ -294,9 +288,7 @@ async test "query_progress_callback_halts_for_good" {
   let parser = parser_for(language)
   let source_code = "function foo() {}\n".repeat(1000)
   let tree = parse(parser, source_code)
-  let query = @treesitter.Query::new(
-    language, "(function_declaration) @function",
-  )
+  let query = @treesitter.Query(language, "(function_declaration) @function")
   let stop = Ref(true)
   let progress_callback = (_ : @treesitter.QueryCursorState) => {
     if stop.val {
@@ -305,12 +297,12 @@ async test "query_progress_callback_halts_for_good" {
       Continue
     }
   }
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches_with_options(
     query,
     tree.root_node(),
     utf8(source_code),
-    @treesitter.QueryCursorOptions::new(progress_callback~),
+    QueryCursorOptions(progress_callback~),
   )
   assert_true(matches.iter().count() < 1000)
 
@@ -329,19 +321,19 @@ async test "query_progress_callback_keeps_up_with_in_progress_states" {
 
   // No array has a string, so every enclosing array keeps a state in
   // progress, and the cursor visits all of them at every node it steps over.
-  let query = @treesitter.Query::new(language, "(array (string) @string)")
+  let query = @treesitter.Query(language, "(array (string) @string)")
   let mut calls = 0
   let progress_callback = (_ : @treesitter.QueryCursorState) => {
     calls += 1
     @treesitter.ControlFlow::Continue
   }
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor
     .matches_with_options(
       query,
       tree.root_node(),
       utf8(source_code),
-      @treesitter.QueryCursorOptions::new(progress_callback~),
+      QueryCursorOptions(progress_callback~),
     )
     .iter()
     .count()
@@ -361,12 +353,12 @@ async test "query_execution_with_points_causing_underflow" {
     {
       start_byte: 24,
       end_byte: 39,
-      start_point: @treesitter.Point::new(0, 0), // 5, 12
-      end_point: @treesitter.Point::new(0, 0), // 5, 27
+      start_point: Point(0, 0), // 5, 12
+      end_point: Point(0, 0), // 5, 27
     },
   ])
-  let query = @treesitter.Query::new(language, "(call_expression) @cap")
-  let cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(language, "(call_expression) @cap")
+  let cursor = @treesitter.QueryCursor()
   let tree = parse(parser, code)
   let matches = {
     let root_node = tree.root_node()
@@ -377,9 +369,9 @@ async test "query_execution_with_points_causing_underflow" {
     start_byte: 40,
     old_end_byte: 40,
     new_end_byte: 41,
-    start_position: @treesitter.Point::new(1, 28),
-    old_end_position: @treesitter.Point::new(1, 28),
-    new_end_position: @treesitter.Point::new(2, 0),
+    start_position: Point(1, 28),
+    old_end_position: Point(1, 28),
+    new_end_position: Point(2, 0),
   })
   guard parser.parse(utf8(code), old_tree=tree) is Some(tree2) else {
     fail("parse failed")
@@ -402,9 +394,7 @@ async test "wildcard_behavior_before_anchor" {
     #|    
 
   //  In this query, we're targeting any *named* node immediately before a closing parenthesis.
-  let query = @treesitter.Query::new(
-    language, "(tuple (_) @last . \")\" .) @match",
-  )
+  let query = @treesitter.Query(language, "(tuple (_) @last . \")\" .) @match")
   assert_query_matches(language, query, source, [
     (0, [("match", "(a, b)"), ("last", "b")]),
     (0, [("match", "(c, d,)"), ("last", "d")]),
@@ -412,9 +402,7 @@ async test "wildcard_behavior_before_anchor" {
 
   // In this query, we're targeting *any* node immediately before a closing
   // parenthesis.
-  let query = @treesitter.Query::new(
-    language, "(tuple _ @last . \")\" .) @match",
-  )
+  let query = @treesitter.Query(language, "(tuple _ @last . \")\" .) @match")
   assert_query_matches(language, query, source, [
     (0, [("match", "(a, b)"), ("last", "b")]),
     (0, [("match", "(c, d,)"), ("last", ",")]),
@@ -432,8 +420,8 @@ async test "pattern_alternatives_follow_last_child_constraint" {
     #|    if b {}
     #|}
   let tree = parse(parser, code)
-  let cursor = @treesitter.QueryCursor::new()
-  let query = @treesitter.Query::new(
+  let cursor = @treesitter.QueryCursor()
+  let query = @treesitter.Query(
     language,
     (
       #|(block
@@ -450,7 +438,7 @@ async test "pattern_alternatives_follow_last_child_constraint" {
     let matches = cursor.matches(query, root_node, utf8(code))
     collect_matches(matches, query, code)
   }
-  let flipped_query = @treesitter.Query::new(
+  let flipped_query = @treesitter.Query(
     language,
     (
       #|(block
@@ -480,7 +468,7 @@ async test "wildcard_parent_allows_fallible_child_patterns" {
     #|    "bar"
     #|}
     #|    
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|(function_declaration
@@ -506,9 +494,9 @@ async test "unfinished_captures_are_not_definite_with_pending_anchors" {
     #|]
     #|
   let tree = parse(parser, source_code)
-  let query = @treesitter.Query::new(language, "(array (_) @foo . \"]\")")
-  let matches_cursor = @treesitter.QueryCursor::new()
-  let captures_cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(language, "(array (_) @foo . \"]\")")
+  let matches_cursor = @treesitter.QueryCursor()
+  let captures_cursor = @treesitter.QueryCursor()
   let captures = captures_cursor.captures(
     query,
     tree.root_node(),
@@ -534,7 +522,7 @@ async test "query_with_predicate_causing_oob_access" {
     #|     function: (scoped_identifier
     #|       path: (scoped_identifier (identifier) @_regex (#any-of? @_regex "Regex" "RegexBuilder") .))
     #|     (#set! injection.language "regex"))
-  ignore(@treesitter.Query::new(language, query))
+  ignore(@treesitter.Query(language, query))
 }
 
 ///|
@@ -545,7 +533,7 @@ async test "query_with_anonymous_error_node" {
   let parser = parser_for(language)
   let source = "ERROR"
   let tree = parse(parser, source)
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -554,7 +542,7 @@ async test "query_with_anonymous_error_node" {
       #|        
     ),
   )
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
   let matches = collect_matches(matches, query, source)
   assert_eq(matches, [(1, [("error", "ERROR")]), (0, [("error", "ERROR")])])
@@ -567,10 +555,8 @@ async test "query_allows_error_nodes_with_children" {
   let parser = parser_for(language)
   let tree = parse(parser, code)
   let root = tree.root_node()
-  let query = @treesitter.Query::new(
-    language, "(initializer_list (ERROR) @error)",
-  )
-  let cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(language, "(initializer_list (ERROR) @error)")
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, root, utf8(code))
   let matches = collect_matches(matches, query, code)
   assert_eq(matches, [(0, [("error", ".bar")])])
@@ -858,7 +844,7 @@ async test "query_supertype_with_anonymous_node" {
     #|}
   let (parser_name, parser_code) = generate_parser(grammar_json)
   let language = get_test_language(parser_name, parser_code, None)
-  let query = @treesitter.Query::new(language, "(expression/\"()\") @tuple") catch {
+  let query = @treesitter.Query(language, "(expression/\"()\") @tuple") catch {
     e => fail("expected the query to be valid: \{e}")
   }
   let source = "foo()\n()"
@@ -896,7 +882,7 @@ async test "query_negated_field_through_hidden_nodes" {
       #|    
     ),
   )
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -931,7 +917,7 @@ async test "query_field_on_hidden_rule_reaches_later_siblings" {
   // `outer` reaches the `=` and `b` through the hidden `_binding`, and `left`
   // reaches `a`, the first `+`, and `b` through the nested hidden `_sum`s.
   let source = "let a = b;\nsum a + b + c;\n"
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -953,7 +939,7 @@ async test "query_field_on_hidden_rule_reaches_later_siblings" {
 
   // `arg` reaches the `(` through the hidden `_call`, and `a` has an `arg` of
   // its own.
-  let query = @treesitter.Query::new(language, "(call arg: (name) @arg_name)")
+  let query = @treesitter.Query(language, "(call arg: (name) @arg_name)")
   assert_query_matches(language, query, "call (a);\n", [
     (0, [("arg_name", "a")]),
   ])
@@ -966,7 +952,7 @@ async test "last_child_anchor_looks_past_hidden_repeat" {
     return
   }
   let source = "T a.b.c\nL a.b.c\nN a!.b!.c\n"
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -981,7 +967,7 @@ async test "last_child_anchor_looks_past_hidden_repeat" {
     (1, [("last", "c")]),
     (2, [("last", "c")]),
   ])
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1000,7 +986,7 @@ async test "last_child_anchor_looks_past_hidden_repeat" {
 ///|
 async test "last_child_anchor_looks_past_hidden_node" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(language, "(translation_unit (_) @last .)")
+  let query = @treesitter.Query(language, "(translation_unit (_) @last .)")
   let source = "enum E { A };\nint x;\nint y;\n"
   assert_query_matches(language, query, source, [(0, [("last", "int y;")])])
 }

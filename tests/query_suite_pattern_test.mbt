@@ -36,7 +36,7 @@ impl Show for Match with fn output(self, logger) {
 }
 
 ///|
-let capture_names_for_patterns : Array[String] = [
+let capture_names_for_patterns : ReadOnlyArray[String] = [
   "one", "two", "three", "four", "five", "six", "seven", "eight",
 ]
 

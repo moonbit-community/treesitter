@@ -13,7 +13,7 @@ struct JsonDeserializer {
 }
 
 ///|
-fn JsonDeserializer::new(read : SliceRead) -> JsonDeserializer {
+fn JsonDeserializer::JsonDeserializer(read : SliceRead) -> JsonDeserializer {
   { read, remaining_depth: 128, }
 }
 
@@ -1059,7 +1059,7 @@ pub fn[T] from_str_with(
   s : String,
   f : (Deserializer) -> T raise SerdeJsonError,
 ) -> T raise SerdeJsonError {
-  let de = JsonDeserializer::new(SliceRead::new(@utf8.encode(s)))
+  let de = JsonDeserializer(SliceRead(@utf8.encode(s)))
   let value = f(FromJson(de))
   // Make sure the whole stream has been consumed.
   de.end()

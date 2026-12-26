@@ -25,7 +25,9 @@ priv struct StateListsBuilder {
 }
 
 ///|
-fn StateListsBuilder::new(state_count : Int32) -> StateListsBuilder {
+fn StateListsBuilder::StateListsBuilder(
+  state_count : Int32,
+) -> StateListsBuilder {
   let starts = Array(capacity=state_count + 1)
   starts.push(0)
   { packed: [], starts, }
@@ -107,7 +109,7 @@ fn minimize_parse_table(
     parse_table,
     syntax_grammar,
     lexical_grammar,
-    indexer: SymbolIndexer::new(syntax_grammar, lexical_grammar),
+    indexer: SymbolIndexer(syntax_grammar, lexical_grammar),
     token_conflict_map,
     keywords,
     simple_aliases,
@@ -146,7 +148,7 @@ fn bit_is_set(bits : FixedArray[UInt64], index : Int32) -> Bool {
 }
 
 ///|
-fn ConflictBits::new(minimizer : Minimizer) -> ConflictBits {
+fn ConflictBits::ConflictBits(minimizer : Minimizer) -> ConflictBits {
   // Precompute word-aligned bitsets so `token_conflicts` can test a candidate
   // token against a whole state's terminals.
   //   - per state: which terminal indices have entries
@@ -243,14 +245,14 @@ priv struct ConflictPass {
 }
 
 ///|
-fn ConflictPass::new(
+fn ConflictPass::ConflictPass(
   minimizer : Minimizer,
   shift_maps : StateLists,
 ) -> ConflictPass {
   // Precompute sorted terminal entry references for merge-join in states_conflict.
   // Keys are symbol positions for easy comparison.
   let states = minimizer.parse_table.states
-  let builder = StateListsBuilder::new(states.length())
+  let builder = StateListsBuilder(states.length())
   for state in states {
     for k in 0..<state.terminal_entries.len() {
       builder.push(
@@ -286,10 +288,10 @@ fn ConflictPass::new(
   {
     minimizer,
     entry_maps,
-    bits: ConflictBits::new(minimizer),
+    bits: ConflictBits(minimizer),
     static_signatures,
     shift_maps,
-    kept: KeptStates::new(minimizer.indexer),
+    kept: KeptStates(minimizer.indexer),
   }
 }
 
@@ -402,7 +404,7 @@ fn KeptToken::reset(self : KeptToken) -> Unit {
 }
 
 ///|
-fn KeptStates::new(indexer : SymbolIndexer) -> KeptStates {
+fn KeptStates::KeptStates(indexer : SymbolIndexer) -> KeptStates {
   {
     tokens: Array::makei(indexer.token_count(), _ => KeptToken::default()),
     merged_count: 0,
@@ -565,14 +567,14 @@ priv struct SuccessorPass {
 }
 
 ///|
-fn SuccessorPass::new(
+fn SuccessorPass::SuccessorPass(
   minimizer : Minimizer,
   shift_maps : StateLists,
 ) -> SuccessorPass {
   // Store only the symbol index: all nonterminal entries share the same kind,
   // so index alone is sufficient for sorting and comparison.
   let states = minimizer.parse_table.states
-  let builder = StateListsBuilder::new(states.length())
+  let builder = StateListsBuilder(states.length())
   for state in states {
     for k in 0..<state.nonterminal_entries.len() {
       builder.push(
@@ -803,7 +805,7 @@ fn Minimizer::remove_unit_reductions(self : Minimizer) -> Unit {
           let index = action_lists.intern(action_list_ids, actions)
           state.terminal_entries.set_value_at(
             i,
-            ActionListId::new(index, old_id.reusable),
+            ActionListId(index, old_id.reusable),
           )
         }
       }
@@ -834,7 +836,7 @@ fn Minimizer::merge_compatible_states(self : Minimizer) -> Unit {
   // Precompute per-state sorted shift actions, for both passes.
   // State actions are stable across loop iterations; only group assignments change.
   // Keys are symbol positions, for single-instruction comparison.
-  let builder = StateListsBuilder::new(self.parse_table.states.length())
+  let builder = StateListsBuilder(self.parse_table.states.length())
   for state in self.parse_table.states {
     for k in 0..<state.terminal_entries.len() {
       if self.parse_table.action_lists
@@ -847,7 +849,7 @@ fn Minimizer::merge_compatible_states(self : Minimizer) -> Unit {
     builder.end_list()
   }
   let shift_maps = builder.finish()
-  let conflict_pass = ConflictPass::new(self, shift_maps)
+  let conflict_pass = ConflictPass(self, shift_maps)
   ignore(
     split_state_id_groups(
       self.parse_table.states,
@@ -857,11 +859,11 @@ fn Minimizer::merge_compatible_states(self : Minimizer) -> Unit {
       conflict_pass.criterion(),
     ),
   )
-  let successor_pass = SuccessorPass::new(self, shift_maps)
+  let successor_pass = SuccessorPass(self, shift_maps)
   // The successor pass only looks at the groups of the states' successors, so a
   // group needs another look only when one of its successors moves.
   let changed = Some(
-    ChangedGroups::new(self.parse_table.states.length(), (state_id, f) => {
+    ChangedGroups(self.parse_table.states.length(), (state_id, f) => {
       let shift_maps = successor_pass.shift_maps
       for i in shift_maps.start(state_id)..<shift_maps.end(state_id) {
         f(shift_maps.values[i])
@@ -901,7 +903,7 @@ fn Minimizer::merge_compatible_states(self : Minimizer) -> Unit {
   let positions : Array[Int32?] = Array::make(self.indexer.symbol_count(), None)
   // What upstream's `mem::take` leaves behind. The old states are never read again,
   // so one placeholder does for all of them.
-  let taken = ParseState::new()
+  let taken = ParseState()
   for state_ids in state_ids_by_group_id {
     // Initialize the new state based on the first old state in the group.
     let parse_state = self.parse_table.states[state_ids[0]]

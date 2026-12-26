@@ -1,6 +1,6 @@
 ///|
 test "LookaheadSetPool::insert memo distinguishes symbols with equal codes" {
-  let pool = LookaheadSetPool::new()
+  let pool = LookaheadSetPool()
   let terminal = Symbol::terminal(0)
   // Same `Symbol::code` as `terminal`: (2 << 28) | 0x10000000 == 3 << 28.
   let extra = { kind: EndOfNonTerminalExtra, index: 0x10000000, }

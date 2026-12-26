@@ -148,7 +148,7 @@ pub struct TestDiff {
 }
 
 ///|
-pub fn TestDiff::new(actual : String, expected : String) -> TestDiff {
+pub fn TestDiff::TestDiff(actual : String, expected : String) -> TestDiff {
   { actual, expected, use_markers: false, }
 }
 
@@ -188,7 +188,7 @@ priv struct TestCorrection {
 
 ///|
 #warnings("-unused_value")
-fn TestCorrection::new(
+fn TestCorrection::TestCorrection(
   name : String,
   input : String,
   output : String,

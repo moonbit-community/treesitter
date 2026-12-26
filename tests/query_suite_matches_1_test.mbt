@@ -3,7 +3,7 @@
 ///|
 async test "query_matches_with_simple_pattern" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(function_declaration name: (identifier) @fn-name)",
   )
 
@@ -18,7 +18,7 @@ async test "query_matches_with_simple_pattern" {
 ///|
 async test "query_matches_with_multiple_on_same_root" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|(class_declaration
@@ -53,7 +53,7 @@ async test "query_matches_with_multiple_on_same_root" {
 ///|
 async test "query_matches_with_multiple_patterns_different_roots" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -80,7 +80,7 @@ async test "query_matches_with_multiple_patterns_different_roots" {
 ///|
 async test "query_matches_with_multiple_patterns_same_root" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -113,7 +113,7 @@ async test "query_matches_with_multiple_patterns_same_root" {
 ///|
 async test "query_matches_with_nesting_and_no_fields" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -150,7 +150,7 @@ async test "query_matches_with_nesting_and_no_fields" {
 ///|
 async test "query_matches_with_many_results" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(language, "(array (identifier) @element)")
+  let query = @treesitter.Query(language, "(array (identifier) @element)")
 
   assert_query_matches(
     language,
@@ -163,7 +163,7 @@ async test "query_matches_with_many_results" {
 ///|
 async test "query_matches_with_many_overlapping_results" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -203,7 +203,7 @@ async test "query_matches_with_many_overlapping_results" {
 ///|
 async test "query_matches_capturing_error_nodes" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -222,7 +222,7 @@ async test "query_matches_capturing_missing_nodes" {
   // (the javascript half is skipped while its external scanner is pending;
   // the c half still runs)
   if get_parsing_language("javascript") is Some(language) {
-    let query = @treesitter.Query::new(
+    let query = @treesitter.Query(
       language,
       (
         #|
@@ -253,7 +253,7 @@ async test "query_matches_capturing_missing_nodes" {
   }
 
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|(MISSING field_identifier) @missing-field-ident
@@ -292,7 +292,7 @@ async test "query_matches_capturing_missing_nodes" {
 ///|
 async test "query_matches_with_extra_children" {
   guard get_parsing_language("ruby") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -337,7 +337,7 @@ async test "query_matches_with_extra_children" {
 ///|
 async test "query_matches_with_named_wildcard" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -349,10 +349,10 @@ async test "query_matches_with_named_wildcard" {
 
   let source = "return a + b - c;"
 
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(utf8(source)).unwrap()
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
 
   assert_eq(collect_matches(matches, query, source), [
@@ -365,7 +365,7 @@ async test "query_matches_with_named_wildcard" {
 ///|
 async test "query_matches_with_wildcard_at_the_root" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -385,7 +385,7 @@ async test "query_matches_with_wildcard_at_the_root" {
     [(0, [("doc", "/* two */"), ("name", "y")])],
   )
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -407,7 +407,7 @@ async test "query_matches_with_wildcard_at_the_root" {
 ///|
 async test "query_matches_with_wildcard_within_wildcard" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -436,7 +436,7 @@ async test "query_matches_with_immediate_siblings" {
   //    sibling after that child node.
   // 3. Between two child nodes in a pattern, it specifies that there cannot be any named
   //    siblings between those two child nodes.
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -468,7 +468,7 @@ async test "query_matches_with_immediate_siblings" {
     ],
   )
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -509,7 +509,7 @@ async test "query_matches_with_immediate_siblings" {
 ///|
 async test "query_matches_with_anchor_after_zero_quantifier" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(program (comment)* @doc . (function_declaration name: (identifier) @name))",
   )
 
@@ -545,7 +545,7 @@ async test "query_matches_with_anchor_after_zero_quantifier" {
 ///|
 async test "query_matches_with_anchor_after_nested_zero_quantifier" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -578,7 +578,7 @@ async test "query_matches_with_anchor_after_nested_zero_quantifier" {
 ///|
 async test "query_matches_with_last_child_anchor_after_optional" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(preproc_if (preproc_def)+ @def . (preproc_else)? @else .)",
   )
 
@@ -617,7 +617,7 @@ async test "query_matches_with_last_child_anchor_after_optional" {
 ///|
 async test "query_matches_with_anchors_on_both_sides_of_zero_quantifier" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(program (lexical_declaration) @a . (comment)* . (function_declaration) @b)",
   )
 
@@ -657,7 +657,7 @@ async test "query_matches_with_anchors_on_both_sides_of_zero_quantifier" {
 ///|
 async test "query_matches_with_leading_anchor_before_zero_quantifier" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(translation_unit . (comment)* (function_definition) @f)",
   )
 
@@ -705,7 +705,7 @@ async test "query_matches_with_leading_anchor_before_zero_quantifier" {
 ///|
 async test "query_matches_with_last_named_child" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|(compound_statement
@@ -732,7 +732,7 @@ async test "query_matches_with_last_named_child" {
 ///|
 async test "query_matches_with_negated_fields" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -798,7 +798,7 @@ async test "query_matches_with_negated_fields" {
 ///|
 async test "query_matches_with_field_at_root" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(language, "name: (identifier) @name")
+  let query = @treesitter.Query(language, "name: (identifier) @name")
   assert_query_matches(
     language,
     query,
@@ -817,7 +817,7 @@ async test "query_matches_with_field_at_root" {
 async test "query_matches_with_repeated_leaf_nodes" {
   guard get_parsing_language("javascript") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -880,7 +880,7 @@ async test "query_matches_with_repeated_leaf_nodes" {
 ///|
 async test "query_matches_optional_capture_before_uncaptured_required_sibling" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(block (line_comment)? @doc (line_comment))",
   )
 
@@ -911,9 +911,7 @@ async test "query_matches_optional_capture_before_uncaptured_required_sibling" {
 ///|
 async test "query_matches_with_optional_nodes_inside_of_repetitions" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
-    language, "(array (\",\"? (number) @num)+)",
-  )
+  let query = @treesitter.Query(language, "(array (\",\"? (number) @num)+)")
 
   assert_query_matches(
     language,
@@ -930,7 +928,7 @@ async test "query_matches_with_optional_nodes_inside_of_repetitions" {
 ///|
 async test "query_matches_with_top_level_repetitions" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -963,7 +961,7 @@ async test "query_matches_with_top_level_repetitions" {
 ///|
 async test "query_matches_with_non_terminal_repetitions_within_root" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(_ (expression_statement (identifier) @id)+)",
   )
 
@@ -993,7 +991,7 @@ async test "query_matches_with_non_terminal_repetitions_within_root" {
 ///|
 async test "query_matches_with_nested_repetitions" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1028,7 +1026,7 @@ async test "query_matches_with_multiple_repetition_patterns_that_intersect_other
 
   // When this query sees a comment, it must keep track of several potential
   // matches: up to two for each pattern that begins with a comment.
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1066,7 +1064,7 @@ async test "query_matches_with_multiple_repetition_patterns_that_intersect_other
 async test "query_matches_with_trailing_repetitions_of_last_child" {
   guard get_parsing_language("javascript") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1095,7 +1093,7 @@ async test "query_matches_with_trailing_repetitions_of_last_child" {
 async test "query_matches_with_leading_zero_or_more_repeated_leaf_nodes" {
   guard get_parsing_language("javascript") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1146,7 +1144,7 @@ async test "query_matches_with_leading_zero_or_more_repeated_leaf_nodes" {
 async test "matches_with_anchor_sibling_inside_parent" {
   guard get_parsing_language("rust") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1179,7 +1177,7 @@ async test "matches_with_anchor_sibling_inside_parent" {
 async test "matches_with_anchor_sibling_with_quantifier_inside_parent" {
   guard get_parsing_language("rust") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1212,7 +1210,7 @@ async test "matches_with_anchor_sibling_with_quantifier_inside_parent" {
 async test "matches_with_anchor_sibling_with_quantifier_captured_inside_parent" {
   guard get_parsing_language("rust") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1247,7 +1245,7 @@ async test "matches_with_anchor_sibling_with_quantifier_captured_inside_parent" 
 ///|
 async test "matches_anchored_quantified_sibling_inside_parent" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "(translation_unit (comment)* @comment . (declaration) @decl)",
   )
   assert_query_matches(
@@ -1286,7 +1284,7 @@ async test "matches_anchored_quantified_sibling_inside_parent" {
 async test "query_matches_with_trailing_optional_nodes" {
   guard get_parsing_language("javascript") is Some(language) else { return }
 
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1324,7 +1322,7 @@ async test "query_matches_with_nested_optional_nodes" {
 
   // A function call, optionally containing a function call, which optionally contains a
   // number
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|
@@ -1365,7 +1363,7 @@ async test "query_matches_with_nested_optional_nodes" {
 ///|
 async test "query_matches_with_repeated_internal_nodes" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language,
     (
       #|

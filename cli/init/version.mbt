@@ -66,7 +66,7 @@ pub impl Show for VersionError with fn output(self, logger) {
 }
 
 ///|
-pub fn Version::new(
+pub fn Version::Version(
   version : @loader.SemverVersion?,
   current_dir : String,
   bump : BumpLevel?,

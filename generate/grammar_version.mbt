@@ -27,7 +27,7 @@ fn[T] deserialize_single_field_struct(
   deserialize_field : (@serde_json.Deserializer) -> T raise @serde_json.JsonError,
 ) -> T raise @serde_json.JsonError {
   de.deserialize_struct(
-    @serde_json.Visitor::new(
+    Visitor(
       struct_name,
       visit_seq=seq => {
         match seq.next_element(deserialize_field) {

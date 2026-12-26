@@ -135,7 +135,7 @@ pub fn generate_parser_for_grammar_with_opts(
     diagnostics,
   )
   // `render_c_code` and `render_language` compute the same tables: compute them once.
-  let rendered = Generator::new(
+  let rendered = Generator(
     grammar_name,
     tables,
     output.syntax_grammar,

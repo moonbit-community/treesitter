@@ -115,7 +115,7 @@ fn span(s : @ast.Span) -> String {
 
 ///|
 fn rs(p : String, ci : Bool) -> String {
-  let ast = @ast.ParserBuilder::new().build().parse(p) catch {
+  let ast = @ast.ParserBuilder().build().parse(p) catch {
       e => {
         let aux = match e.auxiliary_span() {
           Some(s) => span(s)
@@ -124,7 +124,7 @@ fn rs(p : String, ci : Bool) -> String {
         return "AERR(\{e.kind()})@\{span(e.span())}+\{aux}"
       }
     }
-  let h = @hir.TranslatorBuilder::new()
+  let h = @hir.TranslatorBuilder()
     .utf8(false)
     .case_insensitive(ci)
     .build()

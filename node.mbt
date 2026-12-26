@@ -500,7 +500,7 @@ pub fn Node::utf16_text(
 /// Note that the given node is considered the root of the cursor, and the
 /// cursor cannot walk outside this node.
 pub fn Node::walk(self : Node) -> TreeCursor {
-  { raw: @runtime.TreeCursor::new(self.raw), language: self.language, }
+  { raw: TreeCursor(self.raw), language: self.language, }
 }
 
 ///|

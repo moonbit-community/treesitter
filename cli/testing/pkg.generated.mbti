@@ -147,7 +147,7 @@ pub struct TestDiff {
   expected : String
   use_markers : Bool
 }
-pub fn TestDiff::new(String, String) -> Self
+pub fn TestDiff::TestDiff(String, String) -> Self
 pub fn TestDiff::with_markers(Self, Bool) -> Self
 pub impl Show for TestDiff
 

@@ -98,7 +98,7 @@ fn opt_symbol(json : Json) -> @generate.Symbol? raise LoadError {
 ///|
 pub fn load_inputs(text : String) -> BuildTablesInputs raise {
   let json = @json.parse(text)
-  let str_pool = @generate.StrPool::new()
+  let str_pool = @generate.StrPool()
   for s in as_array(field(json, "strings")) {
     match s {
       String(s) => ignore(str_pool.intern(s))
@@ -218,7 +218,7 @@ pub fn load_inputs(text : String) -> BuildTablesInputs raise {
       }
     }),
   }
-  let inlines = @generate.InlinedProductionMap::new()
+  let inlines = @generate.InlinedProductionMap()
   for entry in as_array(field(json, "inlines")) {
     let a = as_array(entry)
     inlines.map[(as_int(a[0]), as_int(a[1]))] = as_array(a[2]).map(as_int)

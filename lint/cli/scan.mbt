@@ -27,7 +27,7 @@ priv struct Scan {
 }
 
 ///|
-fn Scan::new(json : Bool) -> Scan {
+fn Scan::Scan(json : Bool) -> Scan {
   {
     json,
     findings: [],
@@ -80,7 +80,7 @@ priv struct RuleSet {
 }
 
 ///|
-fn RuleSet::new() -> RuleSet {
+fn RuleSet::RuleSet() -> RuleSet {
   { rules: [], texts: [], ids: Map([]), }
 }
 
@@ -135,7 +135,7 @@ async fn load_rules(
       })
     })
   }
-  let set = RuleSet::new()
+  let set = RuleSet()
   for path, _ in files {
     if read_rule_text(path, failed) is Some(text) {
       set.add(path, text, failed, skipped)
@@ -243,7 +243,7 @@ async fn scan(matches : @argparse.Matches) -> Int32 {
 
 ///|
 async fn scan_files(matches : @argparse.Matches) -> Int32 {
-  let state = Scan::new(has_flag(matches, "json"))
+  let state = Scan(has_flag(matches, "json"))
   fn usage(message : String) -> Int32 {
     state.problem({
       level: "error",
@@ -286,7 +286,7 @@ async fn scan_files(matches : @argparse.Matches) -> Int32 {
   let set = match (pattern, values(matches, "config")) {
     (Some((pattern, language)), _) =>
       match pattern_rule(pattern, language) {
-        Ok(rule) => { ..RuleSet::new(), rules: [rule], }
+        Ok(rule) => { ..RuleSet(), rules: [rule], }
         Err(message) => return usage(message)
       }
     (None, [_, ..] as configs) =>

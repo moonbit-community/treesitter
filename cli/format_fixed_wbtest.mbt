@@ -2,7 +2,7 @@
 // `f64`s under Rust 1.97.1.
 
 ///|
-let format_fixed_cases : Array[(UInt64, String, String)] = [
+let format_fixed_cases : ReadOnlyArray[(UInt64, String, String)] = [
   (0x0000000000000000UL, "0.00", "0.000"),
   (0x8000000000000000UL, "-0.00", "-0.000"),
   (0x3f747ae147ae147bUL, "0.01", "0.005"),

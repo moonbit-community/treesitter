@@ -22,14 +22,11 @@ async test "next_capture shares a match's capture list between its captures" {
   guard @fixtures.get_language("json") is Some(json) else { return }
   let (arrays, count) = (20, 4000)
   let source = nested_arrays(arrays, count)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(json)
   let tree = parser.parse(@utf8.encode(source)).unwrap()
-  let query = @query.Query::new(
-    json.raw(),
-    @utf8.encode(anchored_numbers(count)),
-  )
-  let cursor = @query.QueryCursor::new()
+  let query = @query.Query(json.raw(), @utf8.encode(anchored_numbers(count)))
+  let cursor = @query.QueryCursor()
   cursor.exec(query, tree.root_node().raw())
   let first = cursor.next_capture().unwrap()
   let mut yielded = 1
@@ -63,11 +60,11 @@ async test "QueryCaptures converts a match's captures once" {
   guard @fixtures.get_language("json") is Some(json) else { return }
   let (arrays, count) = (20, 4000)
   let source = @utf8.encode(nested_arrays(arrays, count))
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(json)
   let tree = parser.parse(source).unwrap()
-  let query = @treesitter.Query::new(json, anchored_numbers(count))
-  let cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(json, anchored_numbers(count))
+  let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), source)
   let first = captures.next().unwrap()
   let mut yielded = 1

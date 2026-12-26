@@ -48,7 +48,7 @@ pub(all) struct Assertion {
   negative : Bool
   expected_capture_name : String
 }
-pub fn Assertion::new(Int32, Int32, Int32, Bool, String) -> Self
+pub fn Assertion::Assertion(Int32, Int32, Int32, Bool, String) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct CaptureInfo {
@@ -62,7 +62,7 @@ pub(all) struct Utf8Point {
   row : Int32
   column : Int32
 }
-pub fn Utf8Point::new(Int32, Int32) -> Self
+pub fn Utf8Point::Utf8Point(Int32, Int32) -> Self
 pub impl Show for Utf8Point
 
 // Type aliases

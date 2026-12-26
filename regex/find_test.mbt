@@ -3,7 +3,7 @@
 
 ///|
 fn find_all(pattern : String, haystack : String) -> String raise {
-  @regex.Regex::new(pattern, utf8=true)
+  @regex.Regex(pattern, utf8=true)
   .find_iter(@utf8.encode(haystack))
   .map(m => "\{m.0}-\{m.1}")
   .join(" ")
@@ -43,7 +43,7 @@ test "find_iter: tags strip patterns" {
 
 ///|
 test "find_at" {
-  let regex = @regex.Regex::new("\\bb\\w*")
+  let regex = @regex.Regex("\\bb\\w*")
   let hay = @utf8.encode("abc bcd")
   debug_inspect(regex.find(hay), content="Some((4, 7))")
   debug_inspect(regex.find_at(hay, 5), content="None")
@@ -52,7 +52,7 @@ test "find_at" {
 ///|
 test "syntax error display" {
   // `regex::Error`'s Display (regex-syntax's formatter).
-  try @regex.Regex::new("[z-a]", utf8=true) catch {
+  try @regex.Regex("[z-a]", utf8=true) catch {
     e =>
       inspect(
         e,

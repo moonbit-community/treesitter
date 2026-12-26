@@ -98,7 +98,7 @@ fn regex_env_var(name : String) -> @regex.Regex? {
 /// `Regex::new(&e).ok()` with `regex::Regex` (UTF-8 mode: a pattern that
 /// can match invalid UTF-8 is rejected).
 fn env_regex(value : String) -> @regex.Regex? {
-  try @regex.Regex::new(value, utf8=true) catch {
+  try @regex.Regex(value, utf8=true) catch {
     _ => None
   } noraise {
     regex => Some(regex)
@@ -227,7 +227,7 @@ pub async fn fuzz_language_corpus(
       failure_count += 1
       continue
     }
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(language)
     let tree = parser.parse(flat.input).unwrap()
     for trial in 0UL..<options.iterations {
@@ -370,7 +370,7 @@ async fn fuzz_trial(
     @support.print_out("Incorrect parse for \{test_name} - seed \{seed}\n")
     DiffKey::print()
     @support.print_out(
-      Show::to_string(TestDiff::new(actual_output, flat.output)) + "\n",
+      Show::to_string(TestDiff(actual_output, flat.output)) + "\n",
     )
     @support.print_out("\n")
     return false
@@ -456,7 +456,7 @@ pub async fn FlattenedTest::check_initial_parse(
     @support.print_out("Incorrect initial parse for \{display_name}\n")
     DiffKey::print()
     @support.print_out(
-      Show::to_string(TestDiff::new(actual_output, self.output)) + "\n",
+      Show::to_string(TestDiff(actual_output, self.output)) + "\n",
     )
     @support.print_out("\n")
     false

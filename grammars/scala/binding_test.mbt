@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping scala: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|@deprecated("Use D", "1.0") class C {}
@@ -26,8 +26,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_scala.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_scala.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_scala.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_scala.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_scala.locals_query))
 }
 
 ///|

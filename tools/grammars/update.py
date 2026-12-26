@@ -248,15 +248,15 @@ def binding_file(entry, languages, version):
     any_externals = any(lang['externals'] for lang in languages)
     if any_externals:
         make = ('  let language = if raw.external_token_count > 0 {\n'
-                '    @treesitter.Language::new(\n'
+                '    @treesitter.Language(\n'
                 '      raw,\n'
                 '      external_scanner?=@scanners.scanner_for(raw.name),\n'
                 '    )\n'
                 '  } else {\n'
-                '    @treesitter.Language::new(raw)\n'
+                '    @treesitter.Language(raw)\n'
                 '  }\n')
     else:
-        make = '  let language = @treesitter.Language::new(raw)\n'
+        make = '  let language : @treesitter.Language = Language(raw)\n'
     out.append('\n///|\n'
                'fn load(\n'
                '  cache : Ref[@treesitter.Language?],\n'
@@ -501,7 +501,7 @@ def readme(entry, version, description, languages, strings, upstream_url):
             f'test "parse {first["name"]}" {{\n'
             f'  let language = @{alias}.{first["fn"]}()\n'
             f'{guard}'
-            f'  let parser = @treesitter.Parser::new()\n'
+            f'  let parser = @treesitter.Parser()\n'
             f'  parser.set_language(language)\n'
             f'  let source =\n'
             f'{sample}\n'
@@ -541,7 +541,7 @@ def smoke_test_file(entry, languages, strings):
                    f'  assert_eq(language.name(), Some("{lang["grammar_name"]}"))\n'
                    f'  assert_eq(language.abi_version(), 15)\n'
                    f'{guard}'
-                   f'  let parser = @treesitter.Parser::new()\n'
+                   f'  let parser = @treesitter.Parser()\n'
                    f'  parser.set_language(language)\n'
                    f'  let source =\n'
                    f'{raw_string(lang["sample"], 4)}\n'
@@ -555,7 +555,7 @@ def smoke_test_file(entry, languages, strings):
         queries = [(c, i, s) for c, i, s in strings if s.endswith('.scm') and lang['queries'](s)]
         if not queries:
             continue
-        lines = ''.join(f'  ignore(@treesitter.Query::new(language, @{alias}.{i}))\n' for c, i, s in queries)
+        lines = ''.join(f'  ignore(@treesitter.Query(language, @{alias}.{i}))\n' for c, i, s in queries)
         out.append(f'\n///|\n'
                    f'test "{lang["fn"]} queries compile" {{\n'
                    f'  let language = @{alias}.{lang["fn"]}()\n'

@@ -5,7 +5,7 @@ import {
 
 ///|
 fn main raise {
-  let grammar = @grammar.Grammar::new("arithmetic", [
+  let grammar = @grammar.Grammar("arithmetic", [
     (
       "expression",
       @grammar.Rule::Choice([

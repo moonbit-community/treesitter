@@ -419,7 +419,7 @@ struct StructField[T] {
 
 ///|
 /// A field named `name` (its deserialize name).
-pub fn[T] StructField::new(name : String) -> StructField[T] {
+pub fn[T] StructField::StructField(name : String) -> StructField[T] {
   { name, value: None, }
 }
 

@@ -40,7 +40,7 @@ import {
 ///|
 test "parse bash" {
   let language = @tree_sitter_bash.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|whoami

@@ -12,7 +12,7 @@ struct TranslatorBuilder {
 
 ///|
 /// Create a new translator builder with a default configuration.
-pub fn TranslatorBuilder::new() -> TranslatorBuilder {
+pub fn TranslatorBuilder::TranslatorBuilder() -> TranslatorBuilder {
   { utf8: true, line_terminator: b'\n', flags: Flags::default(), }
 }
 
@@ -162,8 +162,8 @@ struct Translator {
 
 ///|
 /// Create a new translator using the default configuration.
-pub fn Translator::new() -> Translator {
-  TranslatorBuilder::new().build()
+pub fn Translator::Translator() -> Translator {
+  TranslatorBuilder().build()
 }
 
 ///|
@@ -181,7 +181,7 @@ pub fn Translator::translate(
   pattern : String,
   ast : @ast.Ast,
 ) -> Hir raise HirError {
-  let visitor = TranslatorI::new(self, pattern)
+  let visitor = TranslatorI(self, pattern)
   @ast.visit(ast, visitor) catch {
     HirError(_) as e => raise e
     e => abort("unexpected error: \{e}")
@@ -476,24 +476,24 @@ impl @ast.Visitor for TranslatorI with fn visit_class_set_item_post(self, ast) {
     Literal(x) =>
       if self.flags().unicode() {
         let cls = self.pop().unwrap().unwrap_class_unicode()
-        cls.push(ClassUnicodeRange::new(x.c.to_int(), x.c.to_int()))
+        cls.push(ClassUnicodeRange(x.c.to_int(), x.c.to_int()))
         self.push(ClassUnicode(cls))
       } else {
         let cls = self.pop().unwrap().unwrap_class_bytes()
         let byte = self.class_literal_byte(x)
-        cls.push(ClassBytesRange::new(byte, byte))
+        cls.push(ClassBytesRange(byte, byte))
         self.push(ClassBytes(cls))
       }
     Range(x) =>
       if self.flags().unicode() {
         let cls = self.pop().unwrap().unwrap_class_unicode()
-        cls.push(ClassUnicodeRange::new(x.start.c.to_int(), x.end.c.to_int()))
+        cls.push(ClassUnicodeRange(x.start.c.to_int(), x.end.c.to_int()))
         self.push(ClassUnicode(cls))
       } else {
         let cls = self.pop().unwrap().unwrap_class_bytes()
         let start = self.class_literal_byte(x.start)
         let end = self.class_literal_byte(x.end)
-        cls.push(ClassBytesRange::new(start, end))
+        cls.push(ClassBytesRange(start, end))
         self.push(ClassBytes(cls))
       }
     Ascii(x) =>
@@ -636,7 +636,10 @@ priv enum Either[L, R] {
 
 ///|
 /// Build a new internal translator.
-fn TranslatorI::new(trans : Translator, pattern : String) -> TranslatorI {
+fn TranslatorI::TranslatorI(
+  trans : Translator,
+  pattern : String,
+) -> TranslatorI {
   { trans, pattern, }
 }
 
@@ -797,13 +800,15 @@ fn TranslatorI::case_fold_char(
   }
   if self.flags().unicode() {
     // If case folding won't do anything, then don't bother trying.
-    let map = (SimpleCaseFolder::new() catch {
+    let map = (SimpleCaseFolder() catch {
       _ => raise self.error(span, UnicodeCaseUnavailable)
     }).overlaps(c.to_int(), c.to_int())
     if !map {
       return None
     }
-    let cls = ClassUnicode::new([ClassUnicodeRange::new(c.to_int(), c.to_int())])
+    let cls = ClassUnicode::ClassUnicode([
+      ClassUnicodeRange(c.to_int(), c.to_int()),
+    ])
     cls.try_case_fold_simple() catch {
       _ => raise self.error(span, UnicodeCaseUnavailable)
     }
@@ -813,8 +818,8 @@ fn TranslatorI::case_fold_char(
     if !c.is_ascii_alphabetic() {
       return None
     }
-    let cls = ClassBytes::new([
-      ClassBytesRange::new(c.to_int().to_byte(), c.to_int().to_byte()),
+    let cls = ClassBytes::ClassBytes([
+      ClassBytesRange(c.to_int().to_byte(), c.to_int().to_byte()),
     ])
     cls.case_fold_simple()
     Some(Hir::class(Bytes(cls)))
@@ -966,10 +971,8 @@ fn TranslatorI::hir_ascii_unicode_class(
   self : TranslatorI,
   ast : @ast.ClassAscii,
 ) -> ClassUnicode raise HirError {
-  let cls = ClassUnicode::new(
-    ascii_class(ast.kind).map(r => {
-      ClassUnicodeRange::new(r.0.to_int(), r.1.to_int())
-    }),
+  let cls = ClassUnicode::ClassUnicode(
+    ascii_class(ast.kind).map(r => ClassUnicodeRange(r.0.to_int(), r.1.to_int())),
   )
   self.unicode_fold_and_negate(ast.span, ast.negated, cls)
   cls
@@ -1211,8 +1214,8 @@ fn Flags::crlf(self : Flags) -> Bool {
 
 ///|
 fn hir_ascii_class_bytes(kind : @ast.ClassAsciiKind) -> ClassBytes {
-  let ranges = ascii_class(kind).map(r => ClassBytesRange::new(r.0, r.1))
-  ClassBytes::new(ranges)
+  let ranges = ascii_class(kind).map(r => ClassBytesRange(r.0, r.1))
+  ClassBytes(ranges)
 }
 
 ///|

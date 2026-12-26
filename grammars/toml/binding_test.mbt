@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping toml: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|# This is a TOML comment
@@ -29,7 +29,7 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_toml.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_toml.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_toml.highlights_query))
 }
 
 ///|

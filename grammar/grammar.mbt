@@ -15,7 +15,7 @@ pub(all) struct Grammar {
 }
 
 ///|
-pub fn Grammar::new(
+pub fn Grammar::Grammar(
   name : String,
   rules : Array[(String, Rule)],
   extras~ : Array[Rule] = [Pattern("\\s", flags="")],

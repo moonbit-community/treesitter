@@ -18,7 +18,7 @@ fn edited_clone(
 ///|
 async test "tree_edit" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "  abc  !==  def")
   assert_eq(
@@ -33,9 +33,9 @@ async test "tree_edit" {
       start_byte: 1,
       old_end_byte: 1,
       new_end_byte: 2,
-      start_position: @treesitter.Point::new(0, 1),
-      old_end_position: @treesitter.Point::new(0, 1),
-      new_end_position: @treesitter.Point::new(0, 2),
+      start_position: Point(0, 1),
+      old_end_position: Point(0, 1),
+      new_end_position: Point(0, 2),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -58,9 +58,9 @@ async test "tree_edit" {
       start_byte: 1,
       old_end_byte: 4,
       new_end_byte: 5,
-      start_position: @treesitter.Point::new(0, 1),
-      old_end_position: @treesitter.Point::new(0, 5),
-      new_end_position: @treesitter.Point::new(0, 5),
+      start_position: Point(0, 1),
+      old_end_position: Point(0, 5),
+      new_end_position: Point(0, 5),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -83,9 +83,9 @@ async test "tree_edit" {
       start_byte: 2,
       old_end_byte: 2,
       new_end_byte: 4,
-      start_position: @treesitter.Point::new(0, 2),
-      old_end_position: @treesitter.Point::new(0, 2),
-      new_end_position: @treesitter.Point::new(0, 4),
+      start_position: Point(0, 2),
+      old_end_position: Point(0, 2),
+      new_end_position: Point(0, 4),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -105,9 +105,9 @@ async test "tree_edit" {
       start_byte: 2,
       old_end_byte: 2,
       new_end_byte: 4,
-      start_position: @treesitter.Point::new(0, 2),
-      old_end_position: @treesitter.Point::new(0, 2),
-      new_end_position: @treesitter.Point::new(0, 4),
+      start_position: Point(0, 2),
+      old_end_position: Point(0, 2),
+      new_end_position: Point(0, 4),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -127,9 +127,9 @@ async test "tree_edit" {
       start_byte: 1,
       old_end_byte: 11,
       new_end_byte: 4,
-      start_position: @treesitter.Point::new(0, 1),
-      old_end_position: @treesitter.Point::new(0, 11),
-      new_end_position: @treesitter.Point::new(0, 4),
+      start_position: Point(0, 1),
+      old_end_position: Point(0, 11),
+      new_end_position: Point(0, 4),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -152,9 +152,9 @@ async test "tree_edit" {
       start_byte: 15,
       old_end_byte: 15,
       new_end_byte: 16,
-      start_position: @treesitter.Point::new(0, 15),
-      old_end_position: @treesitter.Point::new(0, 15),
-      new_end_position: @treesitter.Point::new(0, 16),
+      start_position: Point(0, 15),
+      old_end_position: Point(0, 15),
+      new_end_position: Point(0, 16),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -177,9 +177,9 @@ async test "tree_edit" {
       start_byte: 3,
       old_end_byte: 90,
       new_end_byte: 4,
-      start_position: @treesitter.Point::new(0, 3),
-      old_end_position: @treesitter.Point::new(0, 90),
-      new_end_position: @treesitter.Point::new(0, 4),
+      start_position: Point(0, 3),
+      old_end_position: Point(0, 90),
+      new_end_position: Point(0, 4),
     })
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
     let child1 = expr.child(0).unwrap()
@@ -201,9 +201,9 @@ async test "tree_edit" {
     start_byte: 6,
     old_end_byte: 90,
     new_end_byte: 8,
-    start_position: @treesitter.Point::new(0, 6),
-    old_end_position: @treesitter.Point::new(0, 90),
-    new_end_position: @treesitter.Point::new(0, 8),
+    start_position: Point(0, 6),
+    old_end_position: Point(0, 90),
+    new_end_position: Point(0, 8),
   })
   let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
   let child1 = expr.child(0).unwrap()
@@ -222,7 +222,7 @@ async test "tree_edit" {
 ///|
 async test "tree_edit_with_included_ranges" {
   guard get_parsing_language("html") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = "<div><% if a %><span>a</span><% else %><span>b</span><% end %></div>"
   let ranges = [(0, 5), (15, 29), (39, 53), (62, 68)]
@@ -232,8 +232,8 @@ async test "tree_edit_with_included_ranges" {
       {
         start_byte: start,
         end_byte: end,
-        start_point: @treesitter.Point::new(0, start),
-        end_point: @treesitter.Point::new(0, end),
+        start_point: Point(0, start),
+        end_point: Point(0, end),
       }
     }),
   )
@@ -242,34 +242,34 @@ async test "tree_edit_with_included_ranges" {
     start_byte: 29,
     old_end_byte: 53,
     new_end_byte: 29,
-    start_position: @treesitter.Point::new(0, 29),
-    old_end_position: @treesitter.Point::new(0, 53),
-    new_end_position: @treesitter.Point::new(0, 29),
+    start_position: Point(0, 29),
+    old_end_position: Point(0, 53),
+    new_end_position: Point(0, 29),
   })
   assert_eq(tree.included_ranges(), [
     {
       start_byte: 0,
       end_byte: 5,
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0, 5),
+      start_point: Point(0, 0),
+      end_point: Point(0, 5),
     },
     {
       start_byte: 15,
       end_byte: 29,
-      start_point: @treesitter.Point::new(0, 15),
-      end_point: @treesitter.Point::new(0, 29),
+      start_point: Point(0, 15),
+      end_point: Point(0, 29),
     },
     {
       start_byte: 29,
       end_byte: 29,
-      start_point: @treesitter.Point::new(0, 29),
-      end_point: @treesitter.Point::new(0, 29),
+      start_point: Point(0, 29),
+      end_point: Point(0, 29),
     },
     {
       start_byte: 38,
       end_byte: 44,
-      start_point: @treesitter.Point::new(0, 38),
-      end_point: @treesitter.Point::new(0, 44),
+      start_point: Point(0, 38),
+      end_point: Point(0, 44),
     },
   ])
 }
@@ -277,7 +277,7 @@ async test "tree_edit_with_included_ranges" {
 ///|
 async test "tree_cursor" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(
     parser, "\n                struct Stuff {\n                    a: A,\n                    b: Option<B>,\n                }\n            ",
@@ -332,7 +332,7 @@ async test "tree_cursor" {
 
 ///|
 async test "tree_cursor_previous_sibling_with_aliases" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("aliases_in_root") is Some(language) else {
     return
   }
@@ -360,7 +360,7 @@ async test "tree_cursor_previous_sibling_with_aliases" {
 ///|
 async test "tree_cursor_previous_sibling" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let text = "\n    // Hi there\n    // This is fun!\n    // Another one!\n"
   let tree = parse(parser, text)
@@ -381,7 +381,7 @@ async test "tree_cursor_previous_sibling" {
 ///|
 async test "tree_cursor_fields" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "function /*1*/ bar /*2*/ () {}")
   let cursor = tree.walk()
@@ -409,7 +409,7 @@ async test "tree_cursor_fields" {
 ///|
 async test "tree_cursor_child_for_point" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|    [
@@ -422,113 +422,86 @@ async test "tree_cursor_child_for_point" {
   let tree = parse(parser, source)
   let c = tree.walk()
   assert_eq(c.node().kind(), "program")
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(7, 0)), None)
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(6, 7)), None)
+  assert_eq(c.goto_first_child_for_point(Point(7, 0)), None)
+  assert_eq(c.goto_first_child_for_point(Point(6, 7)), None)
   assert_eq(c.node().kind(), "program")
 
   // descend to expression statement
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(6, 5)), Some(0))
+  assert_eq(c.goto_first_child_for_point(Point(6, 5)), Some(0))
   assert_eq(c.node().kind(), "expression_statement")
 
   // step into ';' and back up
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(7, 0)), None)
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(6, 6)), None)
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(6, 5)), Some(1))
-  assert_eq(
-    (c.node().kind(), c.node().start_position()),
-    (";", @treesitter.Point::new(6, 5)),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(7, 0)), None)
+  assert_eq(c.goto_first_child_for_point(Point(6, 6)), None)
+  assert_eq(c.goto_first_child_for_point(Point(6, 5)), Some(1))
+  assert_eq((c.node().kind(), c.node().start_position()), (";", Point(6, 5)))
   assert_true(c.goto_parent())
 
   // descend into array
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(6, 4)), Some(0))
+  assert_eq(c.goto_first_child_for_point(Point(6, 4)), Some(0))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("array", @treesitter.Point::new(0, 4)),
+    ("array", Point(0, 4)),
   )
 
   // step into '[' and back up
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(0, 4)), Some(0))
-  assert_eq(
-    (c.node().kind(), c.node().start_position()),
-    ("[", @treesitter.Point::new(0, 4)),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(0, 4)), Some(0))
+  assert_eq((c.node().kind(), c.node().start_position()), ("[", Point(0, 4)))
   assert_true(c.goto_parent())
 
   // step into identifier 'one' and back up
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(1, 0)), Some(1))
+  assert_eq(c.goto_first_child_for_point(Point(1, 0)), Some(1))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("identifier", @treesitter.Point::new(1, 8)),
+    ("identifier", Point(1, 8)),
   )
   assert_true(c.goto_parent())
-  assert_eq(
-    c.goto_first_child_for_point(@treesitter.Point::new(1, 10)),
-    Some(1),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(1, 10)), Some(1))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("identifier", @treesitter.Point::new(1, 8)),
+    ("identifier", Point(1, 8)),
   )
   assert_true(c.goto_parent())
 
   // step into first ',' and back up
-  assert_eq(
-    c.goto_first_child_for_point(@treesitter.Point::new(1, 11)),
-    Some(2),
-  )
-  assert_eq(
-    (c.node().kind(), c.node().start_position()),
-    (",", @treesitter.Point::new(1, 11)),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(1, 11)), Some(2))
+  assert_eq((c.node().kind(), c.node().start_position()), (",", Point(1, 11)))
   assert_true(c.goto_parent())
 
   // step into identifier 'four' and back up
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(5, 0)), Some(5))
+  assert_eq(c.goto_first_child_for_point(Point(5, 0)), Some(5))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("identifier", @treesitter.Point::new(5, 8)),
+    ("identifier", Point(5, 8)),
   )
   assert_true(c.goto_parent())
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(5, 0)), Some(5))
+  assert_eq(c.goto_first_child_for_point(Point(5, 0)), Some(5))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("identifier", @treesitter.Point::new(5, 8)),
+    ("identifier", Point(5, 8)),
   )
   assert_true(c.goto_parent())
 
   // step into ']' and back up
-  assert_eq(
-    c.goto_first_child_for_point(@treesitter.Point::new(6, 0)),
-    Some(10),
-  )
-  assert_eq(
-    (c.node().kind(), c.node().start_position()),
-    ("]", @treesitter.Point::new(6, 4)),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(6, 0)), Some(10))
+  assert_eq((c.node().kind(), c.node().start_position()), ("]", Point(6, 4)))
   assert_true(c.goto_parent())
-  assert_eq(
-    c.goto_first_child_for_point(@treesitter.Point::new(6, 0)),
-    Some(10),
-  )
-  assert_eq(
-    (c.node().kind(), c.node().start_position()),
-    ("]", @treesitter.Point::new(6, 4)),
-  )
+  assert_eq(c.goto_first_child_for_point(Point(6, 0)), Some(10))
+  assert_eq((c.node().kind(), c.node().start_position()), ("]", Point(6, 4)))
   assert_true(c.goto_parent())
 
   // descend into object
-  assert_eq(c.goto_first_child_for_point(@treesitter.Point::new(2, 0)), Some(3))
+  assert_eq(c.goto_first_child_for_point(Point(2, 0)), Some(3))
   assert_eq(
     (c.node().kind(), c.node().start_position()),
-    ("object", @treesitter.Point::new(2, 8)),
+    ("object", Point(2, 8)),
   )
 }
 
 ///|
 async test "tree_node_equality" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "struct A {}")
   let node1 = tree.root_node()
@@ -552,8 +525,8 @@ fn range_of(text : Array[Byte], substring : String) -> @treesitter.Range {
   {
     start_byte,
     end_byte,
-    start_point: @treesitter.Point::new(0, start_byte),
-    end_point: @treesitter.Point::new(0, end_byte),
+    start_point: Point(0, start_byte),
+    end_point: Point(0, end_byte),
   }
 }
 
@@ -580,7 +553,7 @@ fn get_changed_ranges(
 async test "get_changed_ranges" {
   let source_code = utf8("{a: null};\n").to_array()
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(Bytes::from_array(source_code)).unwrap()
   assert_eq(
@@ -661,7 +634,7 @@ async test "get_changed_ranges" {
 ///|
 async test "consistency_with_mid_codepoint_edit" {
   guard get_parsing_language("php_php") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source_code = b"\n<?php\n\n<<<'\xE5\xAD\x97\xE6\xBC\xA2'\n  T\n\xE5\xAD\x97\xE6\xBC\xA2;".to_array()
   let tree = parser.parse(Bytes::from_array(source_code)).unwrap()
@@ -691,7 +664,7 @@ async test "tree_cursor_on_aliased_root_with_extra_child" {
     #|}
     #|
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, source)
   let function = tree.root_node().child(0).unwrap()
@@ -721,15 +694,15 @@ async test "reuse_invalidates_scanner_token_when_included_range_expands" {
     is Some(language) else {
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = "``"
   parser.set_included_ranges([
     {
       start_byte: 0,
       end_byte: 1,
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0, 1),
+      start_point: Point(0, 0),
+      end_point: Point(0, 1),
     },
   ])
   let tree1 = parse(parser, source)
@@ -738,8 +711,8 @@ async test "reuse_invalidates_scanner_token_when_included_range_expands" {
     {
       start_byte: 0,
       end_byte: 2,
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0, 2),
+      start_point: Point(0, 0),
+      end_point: Point(0, 2),
     },
   ])
   let tree2 = parser.parse(utf8(source), old_tree=tree1).unwrap()

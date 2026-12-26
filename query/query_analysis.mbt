@@ -32,7 +32,7 @@ priv struct AnalysisState {
 }
 
 ///|
-fn AnalysisState::new(
+fn AnalysisState::AnalysisState(
   step_index : Int32,
   entry : AnalysisStateEntry,
   root_symbol : Int32,
@@ -168,7 +168,7 @@ priv struct QueryAnalysis {
 }
 
 ///|
-fn QueryAnalysis::new() -> QueryAnalysis {
+fn QueryAnalysis::QueryAnalysis() -> QueryAnalysis {
   {
     states: [],
     next_states: [],
@@ -634,7 +634,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
   //   2) All of the parse states where one of these symbols can end, along
   //      with information about the node that would be created.
   //   3) A list of predecessor states for each state.
-  let predecessor_map = StatePredecessorMap::new(language)
+  let predecessor_map = StatePredecessorMap(language)
   for state in 1..<(language.state_count & 0xFFFF) {
     let lookahead_iterator = language.lookaheads(state)
     while lookahead_iterator.next() {
@@ -719,7 +719,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
   // For each non-terminal pattern, determine if the pattern can successfully
   // match, and identify all of the possible children within the pattern
   // where matching could fail.
-  let analysis = QueryAnalysis::new()
+  let analysis = QueryAnalysis()
   for full_parent_step_index in parent_step_indices {
     // `uint16_t parent_step_index` upstream.
     let parent_step_index = full_parent_step_index & 0xFFFF
@@ -752,7 +752,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
     for parse_state in subgraph.start_states {
       analysis_state_set_push(
         analysis.states,
-        AnalysisState::new(
+        AnalysisState(
           (parent_step_index + 1) & 0xFFFF,
           {
             parse_state,
@@ -894,7 +894,7 @@ fn Query::analyze_patterns(self : Query) -> UInt32? {
       for parse_state in subgraph.start_states {
         analysis_state_set_push(
           analysis.states,
-          AnalysisState::new(
+          AnalysisState(
             pattern_entry.step_index,
             {
               parse_state,

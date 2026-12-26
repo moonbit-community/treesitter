@@ -276,7 +276,7 @@ fn CursorChildIterator::previous_entry(
 
 ///|
 /// `ts_tree_cursor_new`.
-pub fn TreeCursor::new(node : Node) -> TreeCursor {
+pub fn TreeCursor::TreeCursor(node : Node) -> TreeCursor {
   let cursor = { tree: None, stack: [], notes: [], root_alias_symbol: 0, }
   cursor.init(node)
   cursor
@@ -651,12 +651,7 @@ pub fn TreeCursor::current_node(self : TreeCursor) -> Node {
         last_entry.structural_child_index,
       )
   }
-  Node::new(
-    self.tree,
-    Some(last_entry.subtree),
-    last_entry.position,
-    alias_symbol,
-  )
+  Node(self.tree, Some(last_entry.subtree), last_entry.position, alias_symbol)
 }
 
 ///|
@@ -874,16 +869,11 @@ pub fn TreeCursor::parent_node(self : TreeCursor) -> Node {
       is_visible = alias_symbol != 0 || entry.subtree.get().visible()
     }
     if is_visible {
-      return Node::new(
-        self.tree,
-        Some(entry.subtree),
-        entry.position,
-        alias_symbol,
-      )
+      return Node(self.tree, Some(entry.subtree), entry.position, alias_symbol)
     }
     i -= 1
   }
-  Node::new(None, None, length_zero(), 0)
+  Node(None, None, length_zero(), 0)
 }
 
 ///|

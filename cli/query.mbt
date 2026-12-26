@@ -70,10 +70,10 @@ pub async fn query_file_at_path(
   let query_source = @support.read_to_string(query_path) catch {
     e => raise with_context(e, "Error reading query file \{query_path}")
   }
-  let query = @treesitter.Query::new(language, query_source) catch {
+  let query = @treesitter.Query(language, query_source) catch {
     e => raise with_context(e, "Query compilation failed")
   }
-  let query_cursor = @treesitter.QueryCursor::new()
+  let query_cursor = @treesitter.QueryCursor()
   if opts.byte_range is Some((start, end)) {
     ignore(query_cursor.set_byte_range(start, end))
   }
@@ -86,7 +86,7 @@ pub async fn query_file_at_path(
   if opts.containing_point_range is Some((start, end)) {
     ignore(query_cursor.set_containing_point_range(start, end))
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let results = []
   let should_test = test_summary is Some(_)

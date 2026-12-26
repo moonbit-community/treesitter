@@ -29,7 +29,7 @@ struct Language {
 ///|
 /// Create a language from its parse tables and, if the grammar has external
 /// tokens, its external scanner.
-pub fn Language::new(
+pub fn Language::Language(
   raw : @language.Language,
   external_scanner? : @runtime.ExternalScannerFactory,
 ) -> Language {

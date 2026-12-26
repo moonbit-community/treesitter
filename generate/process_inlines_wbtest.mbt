@@ -73,7 +73,7 @@ fn decorated(
 test "basic_inlining" {
   // var0: [t10, nt1, t11] (nt1 is inlined)
   // var1: [t12, t13] | [t14]
-  let out = ProductionStore::new()
+  let out = ProductionStore()
   add_variable(out, [
     (
       [
@@ -88,7 +88,7 @@ test "basic_inlining" {
     ([plain(Symbol::terminal(12)), plain(Symbol::terminal(13))], 0),
     ([plain(Symbol::terminal(14))], -2),
   ])
-  let g = InputGrammar::new()
+  let g = InputGrammar()
   let meta = {
     ..ExtractedGrammarMeta::default(),
     inline: [Symbol::non_terminal(1)],
@@ -129,7 +129,7 @@ test "nested_inlining" {
   // var1: [t13] | [nt3, t14]           (nt3 inlined)
   // var2: [t15]
   // var3: [t16]
-  let out = ProductionStore::new()
+  let out = ProductionStore()
   add_variable(out, [
     (
       [
@@ -148,7 +148,7 @@ test "nested_inlining" {
   ])
   add_variable(out, [([plain(Symbol::terminal(15))], 0)])
   add_variable(out, [([plain(Symbol::terminal(16))], 0)])
-  let g = InputGrammar::new()
+  let g = InputGrammar()
   let meta = {
     ..ExtractedGrammarMeta::default(),
     inline: [
@@ -206,8 +206,8 @@ test "inlining_with_precedence_and_alias" {
   // var0: [ nt1{prec 1, left}, t10, nt2{alias outer} ]     (nt1, nt2 inlined)
   // var1: [ r11{prec 2, alias inner}, t12 ]
   // var2: [ t13 ]
-  let pool = RulePool::new()
-  let out = ProductionStore::new()
+  let pool = RulePool()
+  let out = ProductionStore()
   add_variable(out, [
     (
       [
@@ -240,7 +240,7 @@ test "inlining_with_precedence_and_alias" {
     ),
   ])
   add_variable(out, [([plain(Symbol::terminal(13))], 0)])
-  let g = InputGrammar::new()
+  let g = InputGrammar()
   let meta = {
     ..ExtractedGrammarMeta::default(),
     inline: [Symbol::non_terminal(1), Symbol::non_terminal(2)],
@@ -303,9 +303,9 @@ test "inlining_with_precedence_and_alias" {
 
 ///|
 test "error_when_inlining_tokens" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let name = pool.intern("something")
-  let g = { ..InputGrammar::new(), pool, }
+  let g = { ..InputGrammar(), pool, }
   let meta = {
     ..ExtractedGrammarMeta::default(),
     inline: [Symbol::terminal(0)],
@@ -313,7 +313,7 @@ test "error_when_inlining_tokens" {
   let lexical_variables : Array[LexicalVariable] = [
     { name, kind: Named, implicit_precedence: 0, start_state: 0, },
   ]
-  let out = ProductionStore::new()
+  let out = ProductionStore()
   try process_inlines(g, meta, lexical_variables, out) catch {
     err => assert_eq(err, Token("something"))
   } noraise {
@@ -327,7 +327,7 @@ test "error_when_inlining_removes_all_productions" {
   // var1: [nt2, t10] (nt2 is inlined)
   // var2: one empty eof-gated production, like a flattened `_eof: _ => eof()`
   // Inlining var2 into var1 drops var1's only production.
-  let out = ProductionStore::new()
+  let out = ProductionStore()
   add_variable(out, [([plain(Symbol::non_terminal(1))], 0)])
   add_variable(out, [
     ([plain(Symbol::non_terminal(2)), plain(Symbol::terminal(10))], 0),
@@ -340,7 +340,7 @@ test "error_when_inlining_removes_all_productions" {
     requires_eof_lookahead: true,
   })
   out.var_prods.push((start, start + 1))
-  let pool = RulePool::new()
+  let pool = RulePool()
   let variables = ["rule0", "rule1", "rule2"].map(name => {
     let name = pool.intern(name)
     let root = pool.push_node(Blank)

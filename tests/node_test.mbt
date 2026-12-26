@@ -119,14 +119,14 @@ async test "goto_descendant and descendant_index" {
 async test "root_node_with_offset (json)" {
   guard get_parsing_language("json") is Some(language) else { return }
   let tree = parse(parser_for(language), "  [1, 2]")
-  let node = tree.root_node_with_offset(6, @treesitter.Point::new(2, 2))
+  let node = tree.root_node_with_offset(6, Point(2, 2))
   assert_eq(node.byte_range(), (8, 14))
-  assert_eq(node.start_position(), @treesitter.Point::new(2, 4))
-  assert_eq(node.end_position(), @treesitter.Point::new(2, 10))
+  assert_eq(node.start_position(), Point(2, 4))
+  assert_eq(node.end_position(), Point(2, 10))
   let child = node.child(0).unwrap().child(3).unwrap()
   assert_eq(child.kind(), "number")
   assert_eq(child.byte_range(), (12, 13))
-  assert_eq(child.start_position(), @treesitter.Point::new(2, 8))
+  assert_eq(child.start_position(), Point(2, 8))
   let cursor = node.walk()
   assert_true(cursor.goto_first_child())
   assert_true(cursor.goto_first_child())
@@ -134,7 +134,7 @@ async test "root_node_with_offset (json)" {
   let child = cursor.node()
   assert_eq(child.kind(), "number")
   assert_eq(child.byte_range(), (9, 10))
-  assert_eq(child.end_position(), @treesitter.Point::new(2, 6))
+  assert_eq(child.end_position(), Point(2, 6))
 }
 
 ///|

@@ -57,7 +57,7 @@ priv struct RangeRewriter {
 }
 
 ///|
-fn RangeRewriter::new(
+fn RangeRewriter::RangeRewriter(
   ranges : Array[CharRange],
   start : Int32,
 ) -> RangeRewriter {
@@ -305,8 +305,8 @@ pub fn CharacterSet::remove_intersection(
     return CharacterSet::empty()
   }
   let intersection : Array[CharRange] = []
-  let left = RangeRewriter::new(self.ranges, left_start)
-  let right = RangeRewriter::new(other.ranges, right_start)
+  let left = RangeRewriter(self.ranges, left_start)
+  let right = RangeRewriter(other.ranges, right_start)
   let mut left_range = left.next()
   let mut right_range = right.next()
   while left_range is Some(l0) && right_range is Some(r0) {
@@ -530,7 +530,7 @@ pub impl Debug for CharacterSet with fn to_repr(self) {
 }
 
 ///|
-pub fn Nfa::new() -> Nfa {
+pub fn Nfa::Nfa() -> Nfa {
   { states: [], }
 }
 
@@ -549,7 +549,7 @@ pub struct NfaCursor {
 }
 
 ///|
-pub fn NfaCursor::new(nfa : Nfa, states : Array[Int32]) -> NfaCursor {
+pub fn NfaCursor::NfaCursor(nfa : Nfa, states : Array[Int32]) -> NfaCursor {
   let result = { nfa, state_ids: [], }
   result.add_states(states)
   result

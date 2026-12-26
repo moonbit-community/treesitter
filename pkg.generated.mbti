@@ -74,6 +74,7 @@ pub fn InputEdit::edit_range(Self, Range) -> Range
 pub impl @debug.Debug for InputEdit
 
 type Language
+pub fn Language::Language(@language.Language, external_scanner? : () -> @runtime.ExternalScanner) -> Self
 pub fn Language::abi_version(Self) -> Int32
 pub fn Language::external_scanner(Self) -> (() -> @runtime.ExternalScanner)?
 pub fn Language::field_count(Self) -> Int32
@@ -84,7 +85,6 @@ pub fn Language::is_parseable(Self) -> Bool
 pub fn Language::lookahead_iterator(Self, Int32) -> LookaheadIterator?
 pub fn Language::metadata(Self) -> LanguageMetadata?
 pub fn Language::name(Self) -> String?
-pub fn Language::new(@language.Language, external_scanner? : () -> @runtime.ExternalScanner) -> Self
 pub fn Language::next_state(Self, Int32, Int32) -> Int32
 pub fn Language::node_kind_count(Self) -> Int32
 pub fn Language::node_kind_for_id(Self, Int32) -> String?
@@ -123,8 +123,8 @@ pub fn LookaheadIterator::reset(Self, Language, Int32) -> Bool
 pub fn LookaheadIterator::reset_state(Self, Int32) -> Bool
 
 type LossyUtf8
+pub fn LossyUtf8::LossyUtf8(BytesView) -> Self
 pub fn LossyUtf8::iter(Self) -> Iter[String]
-pub fn LossyUtf8::new(BytesView) -> Self
 pub fn LossyUtf8::next(Self) -> String?
 
 type Node
@@ -187,18 +187,18 @@ pub impl @debug.Debug for Node
 pub(all) struct ParseOptions {
   progress_callback : ((ParseState) -> ControlFlow)?
 }
-pub fn ParseOptions::new(progress_callback? : (ParseState) -> ControlFlow) -> Self
+pub fn ParseOptions::ParseOptions(progress_callback? : (ParseState) -> ControlFlow) -> Self
 
 type ParseState
 pub fn ParseState::current_byte_offset(Self) -> Int32
 pub fn ParseState::has_error(Self) -> Bool
 
 type Parser
+pub fn Parser::Parser() -> Self
 pub fn Parser::delete(Self) -> Unit
 pub fn Parser::included_ranges(Self) -> Array[Range]
 pub fn Parser::language(Self) -> Language?
 pub fn Parser::logger(Self) -> ((LogType, String) -> Unit)?
-pub fn Parser::new() -> Self
 pub fn Parser::parse(Self, BytesView, old_tree? : Tree) -> Tree?
 pub fn Parser::parse_custom_encoding(Self, (BytesView) -> (Int32, Int32), (Int32, Point) -> BytesView, old_tree? : Tree, options? : ParseOptions) -> Tree?
 pub fn Parser::parse_utf16_be(Self, ArrayView[UInt16], old_tree? : Tree) -> Tree?
@@ -219,11 +219,12 @@ pub(all) struct Point {
   row : Int32
   column : Int32
 }
-pub fn Point::new(Int32, Int32) -> Self
+pub fn Point::Point(Int32, Int32) -> Self
 pub impl Show for Point
 pub impl @debug.Debug for Point
 
 type Query
+pub fn Query::Query(Language, String) -> Self raise QueryError
 pub fn Query::capture_index_for_name(Self, StringView) -> Int32?
 pub fn Query::capture_names(Self) -> ArrayView[String]
 pub fn Query::capture_quantifiers(Self, Int32) -> ArrayView[CaptureQuantifier]
@@ -235,7 +236,6 @@ pub fn Query::general_predicates(Self, Int32) -> ArrayView[QueryPredicate]
 pub fn Query::is_pattern_guaranteed_at_step(Self, Int32) -> Bool
 pub fn Query::is_pattern_non_local(Self, Int32) -> Bool
 pub fn Query::is_pattern_rooted(Self, Int32) -> Bool
-pub fn Query::new(Language, String) -> Self raise QueryError
 pub fn Query::new_raw(Language, Bytes) -> @query.Query raise QueryError
 pub fn Query::pattern_count(Self) -> Int32
 pub fn Query::property_predicates(Self, Int32) -> ArrayView[(QueryProperty, Bool)]
@@ -257,13 +257,13 @@ pub fn[T] QueryCaptures::set_byte_range(Self[T], Int32, Int32) -> Unit
 pub fn[T] QueryCaptures::set_point_range(Self[T], Point, Point) -> Unit
 
 type QueryCursor
+pub fn QueryCursor::QueryCursor() -> Self
 pub fn[T] QueryCursor::captures(Self, Query, Node, T) -> QueryCaptures[T]
 pub fn[T] QueryCursor::captures_with_options(Self, Query, Node, T, QueryCursorOptions) -> QueryCaptures[T]
 pub fn QueryCursor::did_exceed_match_limit(Self) -> Bool
 pub fn QueryCursor::match_limit(Self) -> Int32
 pub fn[T] QueryCursor::matches(Self, Query, Node, T) -> QueryMatches[T]
 pub fn[T] QueryCursor::matches_with_options(Self, Query, Node, T, QueryCursorOptions) -> QueryMatches[T]
-pub fn QueryCursor::new() -> Self
 pub fn QueryCursor::set_byte_range(Self, Int32, Int32) -> Self
 pub fn QueryCursor::set_containing_byte_range(Self, Int32, Int32) -> Self
 pub fn QueryCursor::set_containing_point_range(Self, Point, Point) -> Self
@@ -274,7 +274,7 @@ pub fn QueryCursor::set_point_range(Self, Point, Point) -> Self
 pub(all) struct QueryCursorOptions {
   progress_callback : ((QueryCursorState) -> ControlFlow)?
 }
-pub fn QueryCursorOptions::new(progress_callback? : (QueryCursorState) -> ControlFlow) -> Self
+pub fn QueryCursorOptions::QueryCursorOptions(progress_callback? : (QueryCursorState) -> ControlFlow) -> Self
 
 type QueryCursorState
 pub fn QueryCursorState::current_byte_offset(Self) -> Int32
@@ -327,7 +327,7 @@ pub(all) struct QueryProperty {
   value : String?
   capture_id : Int32?
 }
-pub fn QueryProperty::new(String, String?, Int32?) -> Self
+pub fn QueryProperty::QueryProperty(String, String?, Int32?) -> Self
 pub impl @debug.Debug for QueryProperty
 
 #derive(Eq, Hash)
@@ -340,7 +340,7 @@ pub(all) struct Range {
 pub impl @debug.Debug for Range
 
 type TextCallback
-pub fn TextCallback::new((Node) -> Iter[BytesView]) -> Self
+pub fn TextCallback::TextCallback((Node) -> Iter[BytesView]) -> Self
 pub impl TextProvider for TextCallback
 
 type Tree

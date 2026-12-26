@@ -386,7 +386,7 @@ fn sort_subtype_map_topologically(
   str_pool : StrPool,
 ) -> Unit raise SuperTypeCycleError {
   let sorted_node_types = []
-  let top_sort : TopologicalSort[NodeTypeRef] = TopologicalSort::new()
+  let top_sort : TopologicalSort[NodeTypeRef] = TopologicalSort()
   for entry in subtype_map {
     let (supertype, subtypes) = entry
     for subtype in subtypes {
@@ -548,7 +548,7 @@ priv struct TopologicalSort[T] {
 }
 
 ///|
-fn[T : Hash + Eq] TopologicalSort::new() -> TopologicalSort[T] {
+fn[T : Hash + Eq] TopologicalSort::TopologicalSort() -> TopologicalSort[T] {
   { top: Map([]), }
 }
 

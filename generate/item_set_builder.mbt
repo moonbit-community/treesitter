@@ -79,7 +79,7 @@ priv struct FirstStepKey {
 }
 
 ///|
-fn FirstStepKey::new(item : ParseItem) -> FirstStepKey {
+fn FirstStepKey::FirstStepKey(item : ParseItem) -> FirstStepKey {
   // INVARIANT: only items at their first step are ranked
   guard item.step_index == 0 && !item.has_preceding_inherited_fields else {
     abort("only items at their first step are ranked")
@@ -95,7 +95,7 @@ priv struct FirstStepRanks(Map[FirstStepKey, Int32])
 ///|
 /// Ranks `items`, which are all at their first step.
 fn FirstStepRanks::new(items : Array[ParseItem]) -> FirstStepRanks {
-  let keys = items.map(FirstStepKey::new)
+  let keys = items.map(item => FirstStepKey(item))
   keys.sort()
   keys.dedup()
   let map = Map([], capacity=keys.length())
@@ -114,7 +114,7 @@ fn FirstStepRanks::len(self : FirstStepRanks) -> Int32 {
 /// The rank of `item`, which must be one of the items these were built from.
 fn FirstStepRanks::rank(self : FirstStepRanks, item : ParseItem) -> Int32 {
   // INVARIANT: every item at its first step has a rank
-  self.0.get(FirstStepKey::new(item)).unwrap()
+  self.0.get(FirstStepKey(item)).unwrap()
 }
 
 ///|
@@ -150,11 +150,11 @@ priv struct ClosureEntries {
 }
 
 ///|
-fn ClosureEntries::new(
+fn ClosureEntries::ClosureEntries(
   ranks : FirstStepRanks,
   placeholder : ParseItem,
 ) -> ClosureEntries {
-  let occupied = BitVec::new()
+  let occupied = BitVec()
   occupied.resize(ranks.len(), false)
   {
     first_step_items: FixedArray::make(ranks.len(), placeholder),
@@ -162,7 +162,7 @@ fn ClosureEntries::new(
     first_step_reserved: FixedArray::make(ranks.len(), 0),
     ranks,
     occupied,
-    later: ParseItemSet::new(),
+    later: ParseItemSet(),
     later_indices: {},
     later_order: [],
     spares: [],
@@ -288,7 +288,7 @@ fn ClosureEntries::recycle(
 fn ClosureEntries::take_item_set(self : ClosureEntries) -> ParseItemSet {
   let result = match self.spares.pop() {
     Some(set) => set
-    None => ParseItemSet::new()
+    None => ParseItemSet()
   }
   let words = self.occupied.words()
   for wi in 0..<words.length() {
@@ -326,7 +326,7 @@ fn ClosureEntries::take_item_set(self : ClosureEntries) -> ParseItemSet {
 }
 
 ///|
-fn ParseItemSetBuilder::new(
+fn ParseItemSetBuilder::ParseItemSetBuilder(
   syntax_grammar : SyntaxGrammar,
   lexical_grammar : LexicalGrammar,
   inlines : InlinedProductionMap,
@@ -335,16 +335,16 @@ fn ParseItemSetBuilder::new(
   let result = {
     syntax_grammar,
     first_sets: {},
-    symbol_indexer: SymbolIndexer::new(syntax_grammar, lexical_grammar),
+    symbol_indexer: SymbolIndexer(syntax_grammar, lexical_grammar),
     first_set_ids: [],
     reserved_first_sets: {},
     reserved_first_set_ids: [],
     last_sets: {},
     inlined_prod_ids_by_key: {},
     key_map,
-    lookaheads: LookaheadSetPool::new(),
+    lookaheads: LookaheadSetPool(),
     transitive_closure_additions: [],
-    closure_scratch: ClosureEntries::new(
+    closure_scratch: ClosureEntries(
       FirstStepRanks({}),
       ParseItem::start(key_map),
     ),
@@ -363,7 +363,7 @@ fn ParseItemSetBuilder::new(
   let n_externals = syntax_grammar.external_tokens.length()
   for i in 0..<n_terminals {
     let symbol = Symbol::terminal(i)
-    let set = TokenSet::new()
+    let set = TokenSet()
     set.insert(symbol)
     result.first_sets[symbol] = set.copy()
     result.last_sets[symbol] = set
@@ -371,7 +371,7 @@ fn ParseItemSetBuilder::new(
   }
   for i in 0..<n_externals {
     let symbol = Symbol::external(i)
-    let set = TokenSet::new()
+    let set = TokenSet()
     set.insert(symbol)
     result.first_sets[symbol] = set.copy()
     result.last_sets[symbol] = set
@@ -390,7 +390,7 @@ fn ParseItemSetBuilder::new(
   for i in 0..<syntax_grammar.variables.length() {
     let root_index = i
     let symbol = Symbol::non_terminal(i)
-    let first_set = result.first_sets.get_or_init(symbol, TokenSet::new)
+    let first_set = result.first_sets.get_or_init(symbol, () => TokenSet())
     let mut reserved_first_set = result.reserved_first_sets.get_or_default(
       symbol, 0,
     )
@@ -422,7 +422,7 @@ fn ParseItemSetBuilder::new(
     result.reserved_first_sets[symbol] = reserved_first_set
 
     // The LAST set is defined in a similar way to the FIRST set.
-    let last_set = result.last_sets.get_or_init(symbol, TokenSet::new)
+    let last_set = result.last_sets.get_or_init(symbol, () => TokenSet())
     processed_non_terminals.clear()
     symbols_to_process.clear()
     symbols_to_process.push(root_index)
@@ -490,8 +490,8 @@ fn ParseItemSetBuilder::new(
   //     occur after `item`.
   //
   // Rather than computing these additions recursively, we use an explicit stack.
-  let empty_lookaheads = TokenSet::new()
-  let eof_lookaheads = TokenSet::new()
+  let empty_lookaheads = TokenSet()
+  let eof_lookaheads = TokenSet()
   eof_lookaheads.insert(symbol_end)
   let stack : Array[(Int32, TokenSet, Int32, Bool)] = []
   // Upstream's `FxHashMap` is iterated below; the additions it produces are
@@ -516,7 +516,7 @@ fn ParseItemSetBuilder::new(
           ) {
       let mut did_add = false
       let info = follow_set_info_by_non_terminal.get_or_init(sym_ix, () => {
-        lookaheads: TokenSet::new(),
+        lookaheads: TokenSet(),
         reserved_lookaheads: 0,
         propagates_lookaheads: false,
       })
@@ -579,7 +579,7 @@ fn ParseItemSetBuilder::new(
       }
       let (start, end) = syntax_grammar.variable_prod_ids(variable_index)
       for prod_id in start..<end {
-        let item = ParseItem::new(
+        let item = ParseItem(
           variable_index~,
           prod_id~,
           keys=key_map.keys_for(prod_id),
@@ -646,7 +646,7 @@ fn ParseItemSetBuilder::new(
       { item, info, rank: ranks.rank(item), }
     })
   })
-  result.closure_scratch = ClosureEntries::new(ranks, ParseItem::start(key_map))
+  result.closure_scratch = ClosureEntries(ranks, ParseItem::start(key_map))
   result
 }
 

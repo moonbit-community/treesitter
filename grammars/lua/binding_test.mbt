@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping lua: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|#!/usr/bin/env lua
@@ -26,10 +26,10 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_lua.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_lua.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_lua.injections_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_lua.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_lua.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_lua.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_lua.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_lua.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_lua.tags_query))
 }
 
 ///|

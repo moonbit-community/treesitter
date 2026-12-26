@@ -211,10 +211,10 @@ fn warn(message : String) -> Unit {
 }
 
 ///|
-/// `Loader::new`: `$TREE_SITTER_LIBDIR`, else `<cache dir>/tree-sitter/lib`.
+/// `Loader()`: `$TREE_SITTER_LIBDIR`, else `<cache dir>/tree-sitter/lib`.
 /// Without `TREE_SITTER_LIBDIR`, macOS removes the libraries that older
 /// versions cached in `~/Library/Caches/tree-sitter`.
-pub async fn Loader::new() -> Loader {
+pub async fn Loader::Loader() -> Loader {
   let parser_lib_path = match @env.get_env_var("TREE_SITTER_LIBDIR") {
     Some(path) => path
     None => {
@@ -542,7 +542,7 @@ pub async fn Loader::load_language_at_path(
   let name = Loader::grammar_json_name(grammar_path)
   let raw = self.load_language_tables(src_path, name, external_files)
   let scanner = self.scanner_for(src_path, name, raw)
-  @treesitter.Language::new(raw, external_scanner?=scanner)
+  Language(raw, external_scanner?=scanner)
 }
 
 ///|
@@ -991,7 +991,7 @@ pub async fn Loader::find_language_configurations_at_path(
 /// invalid.
 fn make_regex(pattern : String?) -> LoaderRegex? {
   guard pattern is Some(pattern) else { return None }
-  let regex = @regex.Regex::new("(?m)" + pattern, utf8=true) catch {
+  let regex = @regex.Regex("(?m)" + pattern, utf8=true) catch {
     _ => return None
   }
   Some({ pattern, regex, })
@@ -1159,7 +1159,7 @@ pub async fn LanguageConfiguration::highlight_config(
   let result = if highlights_query.is_empty() {
     None
   } else {
-    let config = @highlight.HighlightConfiguration::new(
+    let config = @highlight.HighlightConfiguration(
       language,
       self.language_name,
       highlights_query,
@@ -1225,7 +1225,7 @@ pub async fn LanguageConfiguration::tags_config(
     None
   } else {
     Some(
-      @tags.TagsConfiguration::new(language, tags_query, locals_query) catch {
+      @tags.TagsConfiguration(language, tags_query, locals_query) catch {
         Query(error) =>
           if error.offset() < utf8_len(locals_query) {
             raise include_path_in_query_error(

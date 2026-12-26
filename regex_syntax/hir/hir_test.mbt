@@ -4,14 +4,12 @@
 
 ///|
 fn uc(ranges : Array[(Char, Char)]) -> @hir.ClassUnicode {
-  @hir.ClassUnicode::new(
-    ranges.map(r => @hir.ClassUnicodeRange::new(r.0.to_int(), r.1.to_int())),
-  )
+  ClassUnicode(ranges.map(r => ClassUnicodeRange(r.0.to_int(), r.1.to_int())))
 }
 
 ///|
 fn bc(ranges : Array[(Byte, Byte)]) -> @hir.ClassBytes {
-  @hir.ClassBytes::new(ranges.map(r => @hir.ClassBytesRange::new(r.0, r.1)))
+  ClassBytes(ranges.map(r => ClassBytesRange(r.0, r.1)))
 }
 
 ///|
@@ -102,10 +100,7 @@ test "class canonicalize bytes" {
     ])
     .ranges()
     .to_owned(),
-    [
-      @hir.ClassBytesRange::new(b'a', b'j'),
-      @hir.ClassBytesRange::new(b'l', b's'),
-    ],
+    [ClassBytesRange(b'a', b'j'), ClassBytesRange(b'l', b's')],
   )
   assert_eq(bc([(b'a', b'a'), (b'b', b'b')]), bc([(b'a', b'b')]))
 }

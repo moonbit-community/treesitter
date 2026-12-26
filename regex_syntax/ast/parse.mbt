@@ -109,7 +109,7 @@ struct ParserBuilder {
 
 ///|
 /// Create a new parser builder with a default configuration.
-pub fn ParserBuilder::new() -> ParserBuilder {
+pub fn ParserBuilder::ParserBuilder() -> ParserBuilder {
   {
     ignore_whitespace: false,
     nest_limit: 250,
@@ -258,14 +258,14 @@ priv enum ClassState {
 
 ///|
 /// Create a new parser with a default configuration.
-pub fn Parser::new() -> Parser {
-  ParserBuilder::new().build()
+pub fn Parser::Parser() -> Parser {
+  ParserBuilder().build()
 }
 
 ///|
 /// Parse the regular expression into an abstract syntax tree.
 pub fn Parser::parse(self : Parser, pattern : String) -> Ast raise AstError {
-  ParserI::new(self, pattern).parse()
+  ParserI(self, pattern).parse()
 }
 
 ///|
@@ -275,7 +275,7 @@ pub fn Parser::parse_with_comments(
   self : Parser,
   pattern : String,
 ) -> WithComments raise AstError {
-  ParserI::new(self, pattern).parse_with_comments()
+  ParserI(self, pattern).parse_with_comments()
 }
 
 ///|
@@ -296,7 +296,7 @@ fn Parser::reset(self : Parser) -> Unit {
 
 ///|
 /// Build an internal parser from a parser configuration and a pattern.
-fn ParserI::new(parser : Parser, pattern : String) -> ParserI {
+fn ParserI::ParserI(parser : Parser, pattern : String) -> ParserI {
   let chars = pattern.to_array()
   let mut utf8_len = 0
   for c in chars {
@@ -512,7 +512,7 @@ fn ParserI::bump_space(self : ParserI) -> Unit {
         comment_text.write_char(c)
       }
       let comment = {
-        span: Span::new(start, self.pos()),
+        span: Span(start, self.pos()),
         comment: comment_text.to_string(),
       }
       self.parser.comments.push(comment)
@@ -584,7 +584,7 @@ fn ParserI::span(self : ParserI) -> Span {
 ///|
 /// Create a span that covers the current character.
 fn ParserI::span_char(self : ParserI) -> Span {
-  let mut next = Position::new(
+  let mut next = Position(
     self.offset() + len_utf8(self.char()),
     self.line(),
     self.column() + 1,
@@ -592,7 +592,7 @@ fn ParserI::span_char(self : ParserI) -> Span {
   if self.char() == '\n' {
     next = { ..next, line: next.line + 1, column: 1, }
   }
-  Span::new(self.pos(), next)
+  Span(self.pos(), next)
 }
 
 ///|
@@ -624,7 +624,7 @@ fn ParserI::push_or_add_alternation(self : ParserI, concat : Concat) -> Unit {
   }
   stack.push(
     Alternation({
-      span: Span::new(concat.span.start, self.pos()),
+      span: Span(concat.span.start, self.pos()),
       asts: [concat.into_ast()],
     }),
   )
@@ -878,7 +878,7 @@ fn ParserI::pop_class_op(self : ParserI, rhs : ClassSet) -> ClassSet {
     }
     None => abort("unreachable")
   }
-  let span = Span::new(lhs.span().start, rhs.span().end)
+  let span = Span(lhs.span().start, rhs.span().end)
   BinaryOp({ span, kind, lhs, rhs, })
 }
 
@@ -923,7 +923,7 @@ fn ParserI::parse_with_comments(self : ParserI) -> WithComments raise AstError {
     }
   }
   let ast = self.pop_group_end(concat)
-  NestLimiter::new(self).check(ast)
+  NestLimiter(self).check(ast)
   let comments = self.parser.comments.copy()
   self.parser.comments.clear()
   { ast, comments, }
@@ -961,7 +961,7 @@ fn ParserI::parse_uncounted_repetition(
   concat.asts.push(
     Repetition({
       span: ast.span().with_end(self.pos()),
-      op: { span: Span::new(op_start, self.pos()), kind, },
+      op: { span: Span(op_start, self.pos()), kind, },
       greedy,
       ast,
     }),
@@ -992,7 +992,7 @@ fn ParserI::parse_counted_repetition(
     raise self.error(self.span(), RepetitionMissing)
   }
   if !self.bump_and_bump_space() {
-    raise self.error(Span::new(start, self.pos()), RepetitionCountUnclosed)
+    raise self.error(Span(start, self.pos()), RepetitionCountUnclosed)
   }
   let count_start = specialize_err(
     Ok(self.parse_decimal()) catch {
@@ -1002,11 +1002,11 @@ fn ParserI::parse_counted_repetition(
     RepetitionCountDecimalEmpty,
   )
   if self.is_eof() {
-    raise self.error(Span::new(start, self.pos()), RepetitionCountUnclosed)
+    raise self.error(Span(start, self.pos()), RepetitionCountUnclosed)
   }
   let range = if self.char() == ',' {
     if !self.bump_and_bump_space() {
-      raise self.error(Span::new(start, self.pos()), RepetitionCountUnclosed)
+      raise self.error(Span(start, self.pos()), RepetitionCountUnclosed)
     }
     if self.char() != '}' {
       let count_start = match count_start {
@@ -1034,14 +1034,14 @@ fn ParserI::parse_counted_repetition(
     Exactly(count_start.unwrap_or_error())
   }
   if self.is_eof() || self.char() != '}' {
-    raise self.error(Span::new(start, self.pos()), RepetitionCountUnclosed)
+    raise self.error(Span(start, self.pos()), RepetitionCountUnclosed)
   }
   let mut greedy = true
   if self.bump_and_bump_space() && self.char() == '?' {
     greedy = false
     ignore(self.bump())
   }
-  let op_span = Span::new(start, self.pos())
+  let op_span = Span(start, self.pos())
   if !range.is_valid() {
     raise self.error(op_span, RepetitionCountInvalid)
   }
@@ -1084,7 +1084,7 @@ fn ParserI::parse_group(
   self.bump_space()
   if self.is_lookaround_prefix() {
     raise self.error(
-      Span::new(open_span.start, self.span().end),
+      Span(open_span.start, self.span().end),
       UnsupportedLookAround,
     )
   }
@@ -1168,9 +1168,9 @@ fn ParserI::parse_capture_name(
   ignore(self.bump())
   let name = self.slice(start.offset, end.offset)
   if name.is_empty() {
-    raise self.error(Span::new(start, start), GroupNameEmpty)
+    raise self.error(Span(start, start), GroupNameEmpty)
   }
-  let capname = { span: Span::new(start, end), name, index: capture_index, }
+  let capname = { span: Span(start, end), name, index: capture_index, }
   self.add_capture_name(capname)
   capname
 }
@@ -1300,7 +1300,7 @@ fn ParserI::parse_escape(self : ParserI) -> Primitive raise AstError {
   guard! self.char() == '\\'
   let start = self.pos()
   if !self.bump() {
-    raise self.error(Span::new(start, self.pos()), EscapeUnexpectedEof)
+    raise self.error(Span(start, self.pos()), EscapeUnexpectedEof)
   }
   let c = self.char()
   // Put some of the more complicated routines into helpers.
@@ -1308,7 +1308,7 @@ fn ParserI::parse_escape(self : ParserI) -> Primitive raise AstError {
     '0'..<='7' => {
       if !self.parser.octal {
         raise self.error(
-          Span::new(start, self.span_char().end),
+          Span(start, self.span_char().end),
           UnsupportedBackreference,
         )
       }
@@ -1318,7 +1318,7 @@ fn ParserI::parse_escape(self : ParserI) -> Primitive raise AstError {
     }
     '8'..<='9' if !self.parser.octal =>
       raise self.error(
-        Span::new(start, self.span_char().end),
+        Span(start, self.span_char().end),
         UnsupportedBackreference,
       )
     'x' | 'u' | 'U' => {
@@ -1341,7 +1341,7 @@ fn ParserI::parse_escape(self : ParserI) -> Primitive raise AstError {
 
   // Handle all of the one letter sequences inline.
   ignore(self.bump())
-  let span = Span::new(start, self.pos())
+  let span = Span(start, self.pos())
   if is_meta_character(c) {
     return Literal({ span, kind: Meta, c, })
   }
@@ -1406,7 +1406,7 @@ fn ParserI::maybe_parse_special_word_boundary(
   let start = self.pos()
   if !self.bump_and_bump_space() {
     raise self.error(
-      Span::new(wb_start, self.pos()),
+      Span(wb_start, self.pos()),
       SpecialWordOrRepetitionUnexpectedEof,
     )
   }
@@ -1427,7 +1427,7 @@ fn ParserI::maybe_parse_special_word_boundary(
     ignore(self.bump_and_bump_space())
   }
   if self.is_eof() || self.char() != '}' {
-    raise self.error(Span::new(start, self.pos()), SpecialWordBoundaryUnclosed)
+    raise self.error(Span(start, self.pos()), SpecialWordBoundaryUnclosed)
   }
   let end = self.pos()
   ignore(self.bump())
@@ -1438,7 +1438,7 @@ fn ParserI::maybe_parse_special_word_boundary(
     "end-half" => WordBoundaryEndHalf
     _ =>
       raise self.error(
-        Span::new(start_contents, end),
+        Span(start_contents, end),
         SpecialWordBoundaryUnrecognized,
       )
   }
@@ -1467,7 +1467,7 @@ fn ParserI::parse_octal(self : ParserI) -> Literal {
   // The max value for 3 digit octal is 0777 = 511 and [0, 511] has no
   // invalid Unicode scalar values.
   let c = codepoint.to_char().unwrap()
-  { span: Span::new(start, self.pos()), kind: Octal, c, }
+  { span: Span(start, self.pos()), kind: Octal, c, }
 }
 
 ///|
@@ -1538,8 +1538,8 @@ fn ParserI::parse_hex_digits(
   ignore(self.bump_and_bump_space())
   let end = self.pos()
   match hex_to_char(scratch.to_string()) {
-    None => raise self.error(Span::new(start, end), EscapeHexInvalid)
-    Some(c) => { span: Span::new(start, end), kind: HexFixed(kind), c, }
+    None => raise self.error(Span(start, end), EscapeHexInvalid)
+    Some(c) => { span: Span(start, end), kind: HexFixed(kind), c, }
   }
 }
 
@@ -1561,18 +1561,18 @@ fn ParserI::parse_hex_brace(
     scratch.write_char(self.char())
   }
   if self.is_eof() {
-    raise self.error(Span::new(brace_pos, self.pos()), EscapeUnexpectedEof)
+    raise self.error(Span(brace_pos, self.pos()), EscapeUnexpectedEof)
   }
   let end = self.pos()
   let hex = scratch.to_string()
   guard! self.char() == '}'
   ignore(self.bump_and_bump_space())
   if hex.is_empty() {
-    raise self.error(Span::new(brace_pos, self.pos()), EscapeHexEmpty)
+    raise self.error(Span(brace_pos, self.pos()), EscapeHexEmpty)
   }
   match hex_to_char(hex) {
-    None => raise self.error(Span::new(start, end), EscapeHexInvalid)
-    Some(c) => { span: Span::new(start, self.pos()), kind: HexBrace(kind), c, }
+    None => raise self.error(Span(start, end), EscapeHexInvalid)
+    Some(c) => { span: Span(start, self.pos()), kind: HexBrace(kind), c, }
   }
 }
 
@@ -1596,7 +1596,7 @@ fn ParserI::parse_decimal(self : ParserI) -> UInt32 raise AstError {
     scratch.write_char(self.char())
     ignore(self.bump_and_bump_space())
   }
-  let span = Span::new(start, self.pos())
+  let span = Span(start, self.pos())
   while !self.is_eof() && is_whitespace(self.char()) {
     ignore(self.bump_and_bump_space())
   }
@@ -1701,7 +1701,7 @@ fn ParserI::parse_set_class_range(
   }
   let prim2 = self.parse_set_class_item()
   let range : ClassSetRange = {
-    span: Span::new(prim1.span().start, prim2.span().end),
+    span: Span(prim1.span().start, prim2.span().end),
     start: prim1.into_class_literal(self),
     end: prim2.into_class_literal(self),
   }
@@ -1759,13 +1759,13 @@ fn ParserI::parse_set_class_open(
   guard! self.char() == '['
   let start = self.pos()
   if !self.bump_and_bump_space() {
-    raise self.error(Span::new(start, self.pos()), ClassUnclosed)
+    raise self.error(Span(start, self.pos()), ClassUnclosed)
   }
   let negated = if self.char() != '^' {
     false
   } else {
     if !self.bump_and_bump_space() {
-      raise self.error(Span::new(start, self.pos()), ClassUnclosed)
+      raise self.error(Span(start, self.pos()), ClassUnclosed)
     }
     true
   }
@@ -1774,7 +1774,7 @@ fn ParserI::parse_set_class_open(
   while self.char() == '-' {
     union.push(Literal({ span: self.span_char(), kind: Verbatim, c: '-', }))
     if !self.bump_and_bump_space() {
-      raise self.error(Span::new(start, start), ClassUnclosed)
+      raise self.error(Span(start, start), ClassUnclosed)
     }
   }
   // If `]` is the *first* char in a set, then interpret it as a literal
@@ -1782,14 +1782,14 @@ fn ParserI::parse_set_class_open(
   if union.items.is_empty() && self.char() == ']' {
     union.push(Literal({ span: self.span_char(), kind: Verbatim, c: ']', }))
     if !self.bump_and_bump_space() {
-      raise self.error(Span::new(start, self.pos()), ClassUnclosed)
+      raise self.error(Span(start, self.pos()), ClassUnclosed)
     }
   }
   let set : ClassBracketed = {
-    span: Span::new(start, self.pos()),
+    span: Span(start, self.pos()),
     negated,
     kind: ClassSet::union({
-      span: Span::new(union.span.start, union.span.start),
+      span: Span(union.span.start, union.span.start),
       items: [],
     }),
   }
@@ -1864,7 +1864,7 @@ fn ParserI::maybe_parse_ascii_class(self : ParserI) -> ClassAscii? {
       return None
     }
   }
-  Some({ span: Span::new(start, self.pos()), kind, negated, })
+  Some({ span: Span(start, self.pos()), kind, negated, })
 }
 
 ///|
@@ -1911,7 +1911,7 @@ fn ParserI::parse_unicode_class(self : ParserI) -> ClassUnicode raise AstError {
     ignore(self.bump_and_bump_space())
     (start, OneLetter(c))
   }
-  { span: Span::new(start, self.pos()), negated, kind, }
+  { span: Span(start, self.pos()), negated, kind, }
 }
 
 ///|
@@ -1945,7 +1945,7 @@ priv struct NestLimiter {
 }
 
 ///|
-fn NestLimiter::new(p : ParserI) -> NestLimiter {
+fn NestLimiter::NestLimiter(p : ParserI) -> NestLimiter {
   { p, depth: 0, }
 }
 

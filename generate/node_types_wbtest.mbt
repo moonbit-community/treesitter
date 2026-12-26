@@ -6,7 +6,7 @@
 
 ///|
 test "test_node_types_simple" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let f1 = {
       let v2 = named(pool, "v2")
@@ -26,7 +26,7 @@ test "test_node_types_simple" {
   let f1_name = pool.intern("f1")
   let f2_name = pool.intern("f2")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("v1"), root: v1, },
       { name: pool.intern("v2"), root: v2, },
@@ -87,7 +87,7 @@ test "test_node_types_simple" {
 
 ///|
 test "test_node_types_simple_extras" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let f1 = {
       let v2 = named(pool, "v2")
@@ -109,7 +109,7 @@ test "test_node_types_simple_extras" {
   let f1_name = pool.intern("f1")
   let f2_name = pool.intern("f2")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     extra_roots: [extra],
     variables: [
       { name: pool.intern("v1"), root: v1, },
@@ -183,7 +183,7 @@ test "test_node_types_simple_extras" {
 
 ///|
 test "test_node_types_deeper_extras" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let f1 = {
       let v2 = named(pool, "v2")
@@ -212,7 +212,7 @@ test "test_node_types_deeper_extras" {
   let f1_name = pool.intern("f1")
   let f2_name = pool.intern("f2")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     extra_roots: [extra],
     variables: [
       { name: pool.intern("v1"), root: v1, },
@@ -286,7 +286,7 @@ test "test_node_types_deeper_extras" {
 
 ///|
 test "test_node_types_with_supertypes" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let inner = named(pool, "_v2")
     field(pool, "f1", inner)
@@ -304,7 +304,7 @@ test "test_node_types_with_supertypes" {
   let asterisk = pool.intern("*")
   let f1_name = pool.intern("f1")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     supertype_names: [pool.intern("_v2")],
     variables: [
       { name: pool.intern("v1"), root: v1, },
@@ -351,7 +351,7 @@ test "test_node_types_with_supertypes" {
 
 ///|
 test "test_node_types_with_aliased_supertype" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let expression = named(pool, "_expression")
   let document = alias(pool, expression, "expression_target", true)
   let expression = named(pool, "identifier")
@@ -360,7 +360,7 @@ test "test_node_types_with_aliased_supertype" {
   let expression_target_name = pool.intern("expression_target")
   let identifier_name = pool.intern("identifier")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     supertype_names: [expression_name],
     variables: [
       { name: pool.intern("document"), root: document, },
@@ -381,7 +381,7 @@ test "test_node_types_with_aliased_supertype" {
 
 ///|
 test "test_node_types_distinguish_named_and_anonymous_aliases" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let node = named(pool, "_node")
   let named_alias = alias(pool, node, "same", true)
   let anonymous_alias = alias(pool, node, "same", false)
@@ -394,7 +394,7 @@ test "test_node_types_distinguish_named_and_anonymous_aliases" {
   let value = pattern(pool, "[a-z]+")
   let same_name = pool.intern("same")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("document"), root: document, },
       { name: pool.intern("_node"), root: node, },
@@ -410,7 +410,7 @@ test "test_node_types_distinguish_named_and_anonymous_aliases" {
 
 ///|
 test "test_node_types_merge_anonymous_node_and_token_aliases" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let node = named(pool, "_node")
   let node = alias(pool, node, "same", false)
   let token = string(pool, "!")
@@ -425,7 +425,7 @@ test "test_node_types_merge_anonymous_node_and_token_aliases" {
   let same_name = pool.intern("same")
   let value_name = pool.intern("value")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("document"), root: document, },
       { name: pool.intern("_node"), root: node, },
@@ -445,7 +445,7 @@ test "test_node_types_merge_anonymous_node_and_token_aliases" {
 
 ///|
 test "test_node_types_distinguish_extra_metadata_by_namedness" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let node = named(pool, "_node")
   let node = alias(pool, node, "same", false)
   let extra = named(pool, "_extra")
@@ -465,7 +465,7 @@ test "test_node_types_distinguish_extra_metadata_by_namedness" {
   let extra_value = pattern(pool, "[A-Z]+")
   let same_name = pool.intern("same")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     extra_roots: [extra],
     variables: [
       { name: pool.intern("document"), root: document, },
@@ -487,7 +487,7 @@ test "test_node_types_distinguish_extra_metadata_by_namedness" {
 
 ///|
 test "test_node_types_distinguish_supertype_dependencies_by_namedness" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let document = named(pool, "_super")
   let supertype = {
     let item = named(pool, "item")
@@ -499,7 +499,7 @@ test "test_node_types_distinguish_supertype_dependencies_by_namedness" {
   let other = string(pool, "y")
   let super_name = pool.intern("_super")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     supertype_names: [super_name],
     variables: [
       { name: pool.intern("document"), root: document, },
@@ -518,7 +518,7 @@ test "test_node_types_distinguish_supertype_dependencies_by_namedness" {
 
 ///|
 test "test_node_types_with_alias_matching_canonical_supertype" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let document = {
     let node = named(pool, "_node")
     let node = alias(pool, node, "_super", true)
@@ -539,7 +539,7 @@ test "test_node_types_with_alias_matching_canonical_supertype" {
   let value = pattern(pool, "[a-z]+")
   let super_name = pool.intern("_super")
   let grammar = {
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     supertype_names: [super_name],
     variables: [
       { name: pool.intern("document"), root: document, },
@@ -573,7 +573,7 @@ test "test_node_types_with_alias_matching_canonical_supertype" {
 /// generation to panic. The subtype map must skip entries with empty subtypes
 /// to avoid a lookup failure in the topological sort.
 test "test_node_types_supertype_with_only_hidden_child" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let (a, b) = (named(pool, "_type_a"), named(pool, "_type_b"))
     pool.seq([a, b])
@@ -588,7 +588,7 @@ test "test_node_types_supertype_with_only_hidden_child" {
   let hidden_ext = named(pool, "_hidden_ext")
   ignore(
     get_node_types({
-      ..InputGrammar::new(),
+      ..InputGrammar(),
       supertype_names: [pool.intern("_type_a"), pool.intern("_type_b")],
       external_roots: [hidden_ext],
       variables: [
@@ -607,7 +607,7 @@ test "test_node_types_supertype_with_only_hidden_child" {
 
 ///|
 test "test_node_types_for_children_without_fields" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let a = named(pool, "v2")
     let f1 = {
@@ -635,7 +635,7 @@ test "test_node_types_for_children_without_fields" {
   let v4_name = pool.intern("v4")
   let f1_name = pool.intern("f1")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("v1"), root: v1, },
       { name: pool.intern("v2"), root: v2, },
@@ -685,7 +685,7 @@ test "test_node_types_for_children_without_fields" {
 
 ///|
 test "test_node_types_with_inlined_rules" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1 = {
     let (a, b) = (named(pool, "v2"), named(pool, "v3"))
     pool.seq([a, b])
@@ -699,7 +699,7 @@ test "test_node_types_with_inlined_rules" {
   let v3_name = pool.intern("v3")
   let x_name = pool.intern("x")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     inline_names: [pool.intern("v2")],
     variables: [
       { name: pool.intern("v1"), root: v1, },
@@ -726,7 +726,7 @@ test "test_node_types_with_inlined_rules" {
 
 ///|
 test "test_node_types_aliased_inline_unit_shape" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let source_file_name = pool.intern("source_file")
   let inlined_name = pool.intern("inlined")
   let wrapper_name = pool.intern("_wrapper")
@@ -747,7 +747,7 @@ test "test_node_types_aliased_inline_unit_shape" {
   let name_root = pattern(pool, "[a-z]+")
   let number_root = pattern(pool, "[0-9]+")
   let nodes = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     inline_names: [wrapper_name],
     variables: [
       { name: source_file_name, root: source_file, },
@@ -780,7 +780,7 @@ test "test_node_types_aliased_inline_unit_shape" {
 
 ///|
 test "test_node_types_inlined_field_overrides_inner_field" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let source_file_name = pool.intern("source_file")
   let pair_name = pool.intern("_pair")
   let name_name = pool.intern("name")
@@ -792,7 +792,7 @@ test "test_node_types_inlined_field_overrides_inner_field" {
   let source_file = field(pool, "outer", pair_symbol)
   let name_root = pattern(pool, "[a-z]+")
   let nodes = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     inline_names: [pair_name],
     variables: [
       { name: source_file_name, root: source_file, },
@@ -827,7 +827,7 @@ test "test_node_types_inlined_field_overrides_inner_field" {
 ///|
 test "test_node_types_aliased_inline_repetition" {
   for with_head_field in [false, true] {
-    let pool = RulePool::new()
+    let pool = RulePool()
     let source_file_name = pool.intern("source_file")
     let inline_name = pool.intern("_path")
     let path_name = pool.intern("path")
@@ -846,7 +846,7 @@ test "test_node_types_aliased_inline_repetition" {
     let source_file = alias(pool, path_symbol, "path", true)
     let name_root = pattern(pool, "[a-z]+")
     let nodes = get_node_types({
-      ..InputGrammar::new(),
+      ..InputGrammar(),
       inline_names: [inline_name],
       variables: [
         { name: source_file_name, root: source_file, },
@@ -911,7 +911,7 @@ test "test_node_types_aliased_inline_repetition" {
 
 ///|
 test "test_node_types_for_aliased_nodes" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let thing = {
     let (a, b) = (named(pool, "type"), named(pool, "expression"))
     pool.choice([a, b])
@@ -938,7 +938,7 @@ test "test_node_types_for_aliased_nodes" {
   let foo_identifier_name = pool.intern("foo_identifier")
   let type_identifier_name = pool.intern("type_identifier")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("thing"), root: thing, },
       { name: pool.intern("type"), root: ty, },
@@ -976,7 +976,7 @@ test "test_node_types_for_aliased_nodes" {
 
 ///|
 test "test_node_types_with_multiple_valued_fields" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let a = {
     let first = {
       let blank = pool.blank()
@@ -1002,7 +1002,7 @@ test "test_node_types_with_multiple_valued_fields" {
   let c_name = pool.intern("c")
   let f1_name = pool.intern("f1")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("a"), root: a, },
       { name: pool.intern("b"), root: b, },
@@ -1038,7 +1038,7 @@ test "test_node_types_with_multiple_valued_fields" {
 
 ///|
 test "test_node_types_with_fields_on_hidden_tokens" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let script = {
     let a = {
       let pat = pattern(pool, "hi")
@@ -1052,7 +1052,7 @@ test "test_node_types_with_fields_on_hidden_tokens" {
   }
   let script_name = pool.intern("script")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [{ name: pool.intern("script"), root: script, }],
     pool,
   })
@@ -1072,7 +1072,7 @@ test "test_node_types_with_fields_on_hidden_tokens" {
 
 ///|
 test "test_node_types_with_multiple_rules_same_alias_name" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let script = {
     let a = named(pool, "a")
     let b = {
@@ -1118,7 +1118,7 @@ test "test_node_types_with_multiple_rules_same_alias_name" {
   let f2_name = pool.intern("f2")
   let f3_name = pool.intern("f3")
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("script"), root: script, },
       { name: pool.intern("a"), root: a, },
@@ -1191,7 +1191,7 @@ test "test_node_types_with_multiple_rules_same_alias_name" {
 
 ///|
 test "test_node_types_with_tokens_aliased_to_match_rules" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let a = {
     let (b, c) = (named(pool, "b"), named(pool, "c"))
     pool.seq([b, c])
@@ -1217,7 +1217,7 @@ test "test_node_types_with_tokens_aliased_to_match_rules" {
   let name_capital_c = pool.intern("C")
   // above Alias D
   let node_types = get_node_types({
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: pool.intern("a"), root: a, },
       // Ordinarily, `b` nodes have two named `c` children.
@@ -1246,7 +1246,7 @@ test "test_node_types_with_tokens_aliased_to_match_rules" {
 
 ///|
 test "test_get_variable_info" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field1 = interner.intern("field1")
   let field2 = interner.intern("field2")
   let lexical_grammar = build_lexical_grammar(interner)
@@ -1289,7 +1289,7 @@ test "test_get_variable_info" {
     grammar,
     lexical_grammar,
     SortedMap([]),
-    InlinedProductionMap::new(),
+    InlinedProductionMap(),
     interner,
   )
   assert_eq(
@@ -1320,7 +1320,7 @@ test "test_get_variable_info" {
 
 ///|
 test "test_get_variable_info_with_repetitions_inside_fields" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field1 = interner.intern("field1")
   let lexical_grammar = build_lexical_grammar(interner)
   let grammar = build_syntax_grammar(
@@ -1346,7 +1346,7 @@ test "test_get_variable_info_with_repetitions_inside_fields" {
     grammar,
     lexical_grammar,
     SortedMap([]),
-    InlinedProductionMap::new(),
+    InlinedProductionMap(),
     interner,
   )
   assert_eq(
@@ -1365,7 +1365,7 @@ test "test_get_variable_info_with_repetitions_inside_fields" {
 
 ///|
 test "test_get_variable_info_with_inherited_fields" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field1 = interner.intern("field1")
   let dot = interner.intern(".")
   let lexical_grammar = build_lexical_grammar(interner)
@@ -1409,7 +1409,7 @@ test "test_get_variable_info_with_inherited_fields" {
     grammar,
     lexical_grammar,
     SortedMap([]),
-    InlinedProductionMap::new(),
+    InlinedProductionMap(),
     interner,
   )
   assert_eq(
@@ -1432,7 +1432,7 @@ test "test_get_variable_info_with_inherited_fields" {
 
 ///|
 test "test_get_variable_info_with_supertypes" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field1 = interner.intern("field1")
   let lexical_grammar = build_lexical_grammar(interner)
   let grammar = build_syntax_grammar(
@@ -1462,7 +1462,7 @@ test "test_get_variable_info_with_supertypes" {
     grammar,
     lexical_grammar,
     SortedMap([]),
-    InlinedProductionMap::new(),
+    InlinedProductionMap(),
     interner,
   )
   assert_eq(
@@ -1481,7 +1481,7 @@ test "test_get_variable_info_with_supertypes" {
 
 ///|
 test "test_get_variable_info_with_fields_inside_supertypes" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field = interner.intern("value")
   let lexical_grammar = build_lexical_grammar(interner)
   for parent_field in [None, Some(field)] {
@@ -1498,7 +1498,7 @@ test "test_get_variable_info_with_fields_inside_supertypes" {
       grammar,
       lexical_grammar,
       SortedMap([]),
-      InlinedProductionMap::new(),
+      InlinedProductionMap(),
       interner,
     )
     // Fields cross the supertype and hidden rule, while the supertype
@@ -1523,7 +1523,7 @@ test "test_get_variable_info_with_fields_inside_supertypes" {
 
 ///|
 test "test_get_variable_info_with_aliased_supertype_fields" {
-  let interner = StrPool::new()
+  let interner = StrPool()
   let field = interner.intern("inner")
   let lexical_grammar = build_lexical_grammar(interner)
   let child = step(Symbol::non_terminal(1), None).with_alias(
@@ -1541,7 +1541,7 @@ test "test_get_variable_info_with_aliased_supertype_fields" {
     grammar,
     lexical_grammar,
     SortedMap([]),
-    InlinedProductionMap::new(),
+    InlinedProductionMap(),
     interner,
   )
   assert_true(info[1].fields.contains(field))
@@ -1554,7 +1554,7 @@ test "test_supertype_and_inline_conflict" {
   // _v2: choice(v3, v4)
   // supertypes: [_v2]
   // inline: [_v2]
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v1_name = pool.intern("v1")
   let v2_name = pool.intern("_v2")
   let v3_name = pool.intern("v3")
@@ -1572,7 +1572,7 @@ test "test_supertype_and_inline_conflict" {
   let v3_root = string(pool, "x")
   let v4_root = string(pool, "y")
   let grammar = {
-    ..InputGrammar::new(),
+    ..InputGrammar(),
     variables: [
       { name: v1_name, root: v1_root, },
       { name: v2_name, root: v2_root, },
@@ -1716,7 +1716,7 @@ fn build_syntax_grammar(
 
 ///|
 fn build_lexical_grammar(interner : StrPool) -> LexicalGrammar {
-  let lexical_grammar = LexicalGrammar::new()
+  let lexical_grammar = LexicalGrammar()
   for i in 0..<10 {
     lexical_grammar.variables.push({
       name: interner.intern("token_\{i}"),

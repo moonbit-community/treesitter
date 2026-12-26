@@ -280,7 +280,7 @@ pub fn JsonConfigOpts::default() -> JsonConfigOpts {
     funding: None,
     scope: "",
     file_types: [],
-    version: @loader.SemverVersion::new(0, 1, 0),
+    version: SemverVersion(0, 1, 0),
     license: "",
     author: "",
     email: None,

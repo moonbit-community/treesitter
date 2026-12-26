@@ -40,7 +40,7 @@ import {
 ///|
 test "parse c" {
   let language = @tree_sitter_c.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|// this is a macro

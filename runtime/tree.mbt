@@ -41,7 +41,7 @@ pub struct Tree {
 
 ///|
 /// `ts_tree_new`.
-pub fn Tree::new(
+pub fn Tree::Tree(
   root : Subtree,
   language : @language.Language,
   included_ranges : Array[Range],
@@ -68,7 +68,7 @@ fn Tree::root_ref(self : Tree) -> SubtreeSlot {
 /// `ts_tree_copy`.
 pub fn Tree::copy(self : Tree) -> Tree {
   self.root().retain()
-  Tree::new(self.root(), self.language, self.included_ranges)
+  Tree(self.root(), self.language, self.included_ranges)
 }
 
 ///|
@@ -80,7 +80,7 @@ pub fn Tree::delete(self : Tree) -> Unit {
 ///|
 /// `ts_tree_root_node`.
 pub fn Tree::root_node(self : Tree) -> Node {
-  Node::new(Some(self), Some(self.root_ref()), self.root().padding(), 0)
+  Node(Some(self), Some(self.root_ref()), self.root().padding(), 0)
 }
 
 ///|
@@ -91,7 +91,7 @@ pub fn Tree::root_node_with_offset(
   offset_extent : Point,
 ) -> Node {
   let offset : Length = { bytes: offset_bytes, extent: offset_extent, }
-  Node::new(
+  Node(
     Some(self),
     Some(self.root_ref()),
     length_add(offset, self.root().padding()),

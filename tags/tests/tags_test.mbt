@@ -112,8 +112,8 @@ fn collect(iter : @tags.TagsIter) -> Array[@tags.Tag] raise @tags.TagsError {
 ///|
 async test "tags_python" {
   guard @fixtures.get_language("python") is Some(language) else { return }
-  let tags_config = @tags.TagsConfiguration::new(language, python_tag_query, "")
-  let tag_context = @tags.TagsContext::new()
+  let tags_config = @tags.TagsConfiguration(language, python_tag_query, "")
+  let tag_context = @tags.TagsContext()
   let source = @utf8.encode(
     (
       #|
@@ -150,7 +150,7 @@ async test "tags_python" {
 ///|
 async test "tags_javascript" {
   guard @fixtures.get_language("javascript") is Some(language) else { return }
-  let tags_config = @tags.TagsConfiguration::new(language, js_tag_query, "")
+  let tags_config = @tags.TagsConfiguration(language, js_tag_query, "")
   let source = @utf8.encode(
     (
       #|
@@ -174,7 +174,7 @@ async test "tags_javascript" {
       #|
     ),
   )
-  let tag_context = @tags.TagsContext::new()
+  let tag_context = @tags.TagsContext()
   let tags = collect(tag_context.generate_tags(tags_config, source).0)
   assert_eq(
     tags.map(t => {
@@ -185,21 +185,9 @@ async test "tags_javascript" {
       )
     }),
     [
-      (
-        "Customer",
-        (@treesitter.Point::new(5, 10), @treesitter.Point::new(5, 18)),
-        "class",
-      ),
-      (
-        "getAge",
-        (@treesitter.Point::new(9, 8), @treesitter.Point::new(9, 14)),
-        "method",
-      ),
-      (
-        "Agent",
-        (@treesitter.Point::new(15, 10), @treesitter.Point::new(15, 15)),
-        "class",
-      ),
+      ("Customer", (Point(5, 10), Point(5, 18)), "class"),
+      ("getAge", (Point(9, 8), Point(9, 14)), "method"),
+      ("Agent", (Point(15, 10), Point(15, 15)), "class"),
     ],
   )
   assert_eq(tags[0].docs, Some("Data about a customer.\nbla bla bla"))
@@ -210,17 +198,14 @@ async test "tags_javascript" {
 ///|
 async test "tags_columns_measured_in_utf16_code_units" {
   guard @fixtures.get_language("python") is Some(language) else { return }
-  let tags_config = @tags.TagsConfiguration::new(language, python_tag_query, "")
-  let tag_context = @tags.TagsContext::new()
+  let tags_config = @tags.TagsConfiguration(language, python_tag_query, "")
+  let tag_context = @tags.TagsContext()
   let source = @utf8.encode("\"❤️❤️❤️\".hello_α_ω()")
   guard tag_context.generate_tags(tags_config, source).0.next() is Some(Ok(tag)) else {
     fail("expected a tag")
   }
   assert_eq(substr(source, tag.name_range), "hello_α_ω")
-  assert_eq(
-    tag.span,
-    (@treesitter.Point::new(0, 21), @treesitter.Point::new(0, 32)),
-  )
+  assert_eq(tag.span, (Point(0, 21), Point(0, 32)))
   assert_eq(tag.utf16_column_range, (9, 18))
 }
 
@@ -230,7 +215,7 @@ async test "tags_ruby" {
   guard @fixtures.read_query("ruby", "locals.scm") is Some(locals_query) else {
     return
   }
-  let tags_config = @tags.TagsConfiguration::new(
+  let tags_config = @tags.TagsConfiguration(
     language, ruby_tag_query, locals_query,
   )
   let source = strip_whitespace(
@@ -256,7 +241,7 @@ async test "tags_ruby" {
     ),
   )
   let source = @utf8.encode(source)
-  let tag_context = @tags.TagsContext::new()
+  let tag_context = @tags.TagsContext()
   let tags = collect(tag_context.generate_tags(tags_config, source).0)
   assert_eq(
     tags.map(t => {
@@ -288,8 +273,8 @@ async test "tags_cancellation" {
   }
   let source = @utf8.encode(source.to_string())
   let cancellation_flag = Ref::{ val: 0, }
-  let tags_config = @tags.TagsConfiguration::new(language, js_tag_query, "")
-  let tag_context = @tags.TagsContext::new()
+  let tags_config = @tags.TagsConfiguration(language, js_tag_query, "")
+  let tag_context = @tags.TagsContext()
   let tags = tag_context.generate_tags(tags_config, source, cancellation_flag~)
   let mut found_cancellation_error = false
   let mut i = 0
@@ -316,7 +301,7 @@ async test "tags_cancellation" {
 ///|
 async test "invalid_capture" {
   guard @fixtures.get_language("python") is Some(language) else { return }
-  try @tags.TagsConfiguration::new(language, "(identifier) @method", "") catch {
+  try @tags.TagsConfiguration(language, "(identifier) @method", "") catch {
     e => assert_eq(e, InvalidCapture("method"))
   } noraise {
     _ => fail("expected InvalidCapture error")
@@ -326,8 +311,8 @@ async test "invalid_capture" {
 ///|
 async test "tags_with_parse_error" {
   guard @fixtures.get_language("python") is Some(language) else { return }
-  let tags_config = @tags.TagsConfiguration::new(language, python_tag_query, "")
-  let tag_context = @tags.TagsContext::new()
+  let tags_config = @tags.TagsConfiguration(language, python_tag_query, "")
+  let tag_context = @tags.TagsContext()
   let source = @utf8.encode(
     (
       #|
@@ -356,10 +341,10 @@ async test "tags_with_parse_error" {
 /// each comment (quadratic in the number of comments).
 async test "tags_long_documentation" {
   guard @fixtures.get_language("javascript") is Some(language) else { return }
-  let tags_config = @tags.TagsConfiguration::new(language, js_tag_query, "")
+  let tags_config = @tags.TagsConfiguration(language, js_tag_query, "")
   let line = "x".repeat(509)
   let source = @utf8.encode("// \{line}\n".repeat(4096) + "function f() {}\n")
-  let tag_context = @tags.TagsContext::new()
+  let tag_context = @tags.TagsContext()
   let tags = collect(tag_context.generate_tags(tags_config, source).0)
   inspect(tags.length(), content="1")
   let expected = [ for _ in 0..<4096 => line ].join("\n")

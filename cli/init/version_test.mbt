@@ -20,7 +20,7 @@ async test "Version::run bumps every versioned file" {
   for file in files {
     @fs.write_text(dir + "/" + file.0, file.1, create_mode=CreateOrTruncate)
   }
-  @init.Version::new(None, dir, Some(Minor)).run()
+  @init.Version(None, dir, Some(Minor)).run()
   let out = StringBuilder()
   for file in files {
     out.write_string("== \{file.0}\n")
@@ -61,7 +61,7 @@ async test "Version::run bumps every versioned file" {
       #|
     ),
   )
-  @init.Version::new(Some(@loader.SemverVersion::new(1, 0, 0)), dir, None).run()
+  @init.Version(Some(SemverVersion(1, 0, 0)), dir, None).run()
   inspect(
     @fs.read_text(dir + "/Cargo.toml"),
     content=(
@@ -76,7 +76,7 @@ async test "Version::run bumps every versioned file" {
 async test "Version errors" {
   let dir = @fs.tmpdir(prefix="ts-version-test")
   defer (@fs.remove(dir, recursive=true) catch { _ => () })
-  try @init.Version::new(None, dir, Some(Patch)).run() catch {
+  try @init.Version(None, dir, Some(Patch)).run() catch {
     e => inspect(e, content="No such file or directory (os error 2)")
   } noraise {
     _ => fail("expected an error")

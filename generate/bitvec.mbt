@@ -15,7 +15,7 @@ struct BitVec {
 }
 
 ///|
-pub fn BitVec::new() -> BitVec {
+pub fn BitVec::BitVec() -> BitVec {
   { words: [], len: 0, }
 }
 

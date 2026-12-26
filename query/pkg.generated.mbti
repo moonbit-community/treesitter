@@ -17,9 +17,9 @@ pub suberror QueryError {
 
 // Types and methods
 type CaptureConversionCache[T]
+pub fn[T] CaptureConversionCache::CaptureConversionCache((QueryCapture) -> T) -> Self[T]
 pub fn[T] CaptureConversionCache::clear(Self[T]) -> Unit
 pub fn[T] CaptureConversionCache::convert(Self[T], QueryMatch) -> ArrayView[T]
-pub fn[T] CaptureConversionCache::new((QueryCapture) -> T) -> Self[T]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Quantifier {
@@ -31,6 +31,7 @@ pub(all) enum Quantifier {
 }
 
 type Query
+pub fn Query::Query(@language.Language, Bytes) -> Self raise QueryError
 pub fn Query::capture_count(Self) -> Int32
 pub fn Query::capture_name_bytes_for_id(Self, Int32) -> Bytes
 pub fn Query::capture_name_for_id(Self, Int32) -> String
@@ -43,7 +44,6 @@ pub fn Query::is_pattern_guaranteed_at_step(Self, UInt32) -> Bool
 pub fn Query::is_pattern_non_local(Self, Int32) -> Bool
 pub fn Query::is_pattern_rooted(Self, Int32) -> Bool
 pub fn Query::language(Self) -> @language.Language
-pub fn Query::new(@language.Language, Bytes) -> Self raise QueryError
 pub fn Query::pattern_count(Self) -> Int32
 pub fn Query::predicates_for_pattern(Self, Int32) -> ArrayView[QueryPredicateStep]
 pub fn Query::start_byte_for_pattern(Self, Int32) -> UInt32
@@ -57,11 +57,11 @@ pub(all) struct QueryCapture {
 }
 
 type QueryCursor
+pub fn QueryCursor::QueryCursor() -> Self
 pub fn QueryCursor::did_exceed_match_limit(Self) -> Bool
 pub fn QueryCursor::exec(Self, Query, @runtime.Node) -> Unit
 pub fn QueryCursor::exec_with_options(Self, Query, @runtime.Node, QueryCursorOptions?) -> Unit
 pub fn QueryCursor::match_limit(Self) -> UInt32
-pub fn QueryCursor::new() -> Self
 pub fn QueryCursor::next_capture(Self) -> (QueryMatch, Int32)?
 pub fn QueryCursor::next_match(Self) -> QueryMatch?
 pub fn QueryCursor::remove_match(Self, UInt32) -> Unit

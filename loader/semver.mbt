@@ -13,7 +13,7 @@ pub(all) struct SemverVersion {
 }
 
 ///|
-pub fn SemverVersion::new(
+pub fn SemverVersion::SemverVersion(
   major : UInt64,
   minor : UInt64,
   patch : UInt64,
@@ -137,7 +137,7 @@ pub fn SemverVersion::parse(text : String) -> SemverVersion raise SemverError {
   pos = Patch
   let (patch, text) = numeric_identifier(input, text, pos)
   if text == input.length() {
-    return SemverVersion::new(major, minor, patch)
+    return SemverVersion(major, minor, patch)
   }
   let (pre, text) = if input[text] == '-' {
     pos = Pre

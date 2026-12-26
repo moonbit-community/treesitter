@@ -41,7 +41,7 @@ import {
 ///|
 test "parse scala" {
   let language = @tree_sitter_scala.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|@deprecated("Use D", "1.0") class C {}

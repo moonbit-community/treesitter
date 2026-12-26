@@ -1,16 +1,16 @@
 ///|
 test "sanitize_identifier" {
-  let pool = StrPool::new()
-  let generator = Generator::new(
+  let pool = StrPool()
+  let generator = Generator(
     pool.intern("x"),
     {
-      parse_table: ParseTable::new(),
-      main_lex_table: LexTable::new(),
-      keyword_lex_table: LexTable::new(),
+      parse_table: ParseTable(),
+      main_lex_table: LexTable(),
+      keyword_lex_table: LexTable(),
       large_character_sets: [],
     },
     tiny_syntax_grammar([], []),
-    LexicalGrammar::new(),
+    LexicalGrammar(),
     SortedMap([]),
     pool,
     15,
@@ -43,7 +43,7 @@ test "sanitize_str" {
 
 ///|
 test "add_character" {
-  let w = CWriter::new()
+  let w = CWriter()
   for
     c in [
       0, '\'', '\\', '\u{c}', '\n', '\t', '\r', ' ', 'a', '~', 0x7f, 0x1, 0x1234,
@@ -61,7 +61,7 @@ test "add_character" {
 
 ///|
 test "render rejects unsupported ABI versions" {
-  let pool = StrPool::new()
+  let pool = StrPool()
   let (tables, syntax_grammar, lexical_grammar, default_aliases) = tiny_grammar(
     pool,
   )
@@ -124,7 +124,7 @@ fn tiny_grammar(
     [ProductionStep::pack(a, NoPrecedence, None, Some(thing), None, 0)],
   )
   let lexical_grammar : LexicalGrammar = {
-    nfa: Nfa::new(),
+    nfa: Nfa(),
     variables: [
       {
         name: pool.intern("a"),
@@ -140,7 +140,7 @@ fn tiny_grammar(
       },
     ],
   }
-  let parse_table = ParseTable::new()
+  let parse_table = ParseTable::ParseTable()
   ignore(parse_table.action_lists.push([]))
   ignore(parse_table.action_lists.push([Shift(state=2, is_repetition=false)]))
   ignore(
@@ -160,9 +160,9 @@ fn tiny_grammar(
     nonterminals : Array[(Symbol, Int32)],
     lex_state_id : Int32,
   ) => {
-    let state = ParseState::new()
+    let state = ParseState()
     for t in terminals {
-      state.terminal_entries.push(t.0, ActionListId::new(t.1, true))
+      state.terminal_entries.push(t.0, ActionListId(t.1, true))
     }
     for n in nonterminals {
       state.nonterminal_entries.push(n.0, Goto(n.1))
@@ -189,7 +189,7 @@ fn tiny_grammar(
     accept : Symbol?,
     advance : Array[(CharacterSet, AdvanceAction)],
   ) => {
-    let state = LexState::new()
+    let state = LexState()
     state.accept_action = accept
     state.advance_actions = advance
     state
@@ -223,7 +223,7 @@ fn tiny_grammar(
     {
       parse_table,
       main_lex_table,
-      keyword_lex_table: LexTable::new(),
+      keyword_lex_table: LexTable(),
       large_character_sets: [],
     },
     syntax_grammar,
@@ -234,7 +234,7 @@ fn tiny_grammar(
 
 ///|
 test "render a tiny grammar" {
-  let pool = StrPool::new()
+  let pool = StrPool()
   let render = (abi_version : Int32) => {
     let (tables, syntax_grammar, lexical_grammar, default_aliases) = tiny_grammar(
       pool,
@@ -480,7 +480,7 @@ test "render a tiny grammar" {
 
 ///|
 test "render_language of a tiny grammar" {
-  let pool = StrPool::new()
+  let pool = StrPool()
   let (tables, syntax_grammar, lexical_grammar, default_aliases) = tiny_grammar(
     pool,
   )

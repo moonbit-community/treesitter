@@ -69,9 +69,9 @@ async test "tree_edit (c)" {
       start_byte: s,
       old_end_byte: o,
       new_end_byte: n,
-      start_position: @treesitter.Point::new(0, s),
-      old_end_position: @treesitter.Point::new(0, o),
-      new_end_position: @treesitter.Point::new(0, n),
+      start_position: Point(0, s),
+      old_end_position: Point(0, o),
+      new_end_position: Point(0, n),
     })
     out.write_string("edit \{s} \{o} \{n}\n")
     let expr = tree.root_node().child(0).unwrap().child(0).unwrap()
@@ -236,8 +236,7 @@ async test "tree_cursor_child_for_point (json)" {
     let parts = step.split(" ").to_array()
     let num = (i : Int32) => @string.parse_int(parts[i]) catch { _ => -1 }
     let r = match parts[0] {
-      "p" =>
-        "\{Repr(c.goto_first_child_for_point(@treesitter.Point::new(num(1), num(2))))}"
+      "p" => "\{Repr(c.goto_first_child_for_point(Point(num(1), num(2))))}"
       "b" => "\{Repr(c.goto_first_child_for_byte(num(1)))}"
       _ => c.goto_parent().to_string()
     }
@@ -361,14 +360,14 @@ async test "included_ranges (json)" {
     {
       start_byte: first,
       end_byte: first + 6,
-      start_point: @treesitter.Point::new(0, first),
-      end_point: @treesitter.Point::new(1, 2),
+      start_point: Point(0, first),
+      end_point: Point(1, 2),
     },
     {
       start_byte: second,
       end_byte: second + 3,
-      start_point: @treesitter.Point::new(2, 0),
-      end_point: @treesitter.Point::new(2, 3),
+      start_point: Point(2, 0),
+      end_point: Point(2, 3),
     },
   ]
   parser.set_included_ranges(ranges)
@@ -389,9 +388,9 @@ async test "included_ranges (json)" {
     start_byte: 2,
     old_end_byte: 5,
     new_end_byte: 3,
-    start_position: @treesitter.Point::new(0, 2),
-    old_end_position: @treesitter.Point::new(0, 5),
-    new_end_position: @treesitter.Point::new(0, 3),
+    start_position: Point(0, 2),
+    old_end_position: Point(0, 5),
+    new_end_position: Point(0, 3),
   })
   let edited = tree
     .included_ranges()
@@ -424,7 +423,7 @@ async test "included_ranges (json)" {
     ),
   )
   // test_parsing_error_in_invalid_included_ranges
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   assert_eq(
     Ok(
       parser.set_included_ranges([
@@ -594,7 +593,7 @@ async test "parsing_after_editing (c)" {
     let tree = parser.parse(Bytes::from_array(code)).unwrap()
     out.write_string("\{tree.root_node().to_sexp()}\n")
     ignore(perform_edit(tree, code, position, deleted, inserted))
-    let recorder = ReadRecorder::new(code)
+    let recorder = ReadRecorder(code)
     let tree2 = parser
       .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
       .unwrap()
@@ -681,7 +680,7 @@ async test "parsing_with_progress_callback (json)" {
   let mut calls = 0
   let tree = parser.parse_with_options(
     (offset, _) => if offset == 0 { b" ["[:] } else { b",0"[:] },
-    options=@treesitter.ParseOptions::new(progress_callback=_ => {
+    options=ParseOptions(progress_callback=_ => {
       calls += 1
       if calls > 100 {
         Break
@@ -713,7 +712,7 @@ async test "parsing_with_progress_callback (json)" {
     let mut calls = 0
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         calls += 1
         if calls > 1 {
           Break
@@ -735,7 +734,7 @@ async test "parsing_with_progress_callback (json)" {
   ignore(
     parser.parse_with_options(
       (offset, _) => source.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=p => {
+      options=ParseOptions(progress_callback=p => {
         offsets.push((p.current_byte_offset(), p.has_error()))
         Continue
       }),

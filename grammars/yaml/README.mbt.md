@@ -40,7 +40,7 @@ import {
 ///|
 test "parse yaml" {
   let language = @tree_sitter_yaml.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|- Mark McGwire

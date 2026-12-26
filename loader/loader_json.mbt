@@ -46,7 +46,7 @@ fn LoaderConfig::deserialize(
       { parser_directories, }
     },
     map => {
-      let parser_directories : @support.StructField[Array[String]] = @support.StructField::new(
+      let parser_directories : @support.StructField[Array[String]] = StructField(
         "parser-directories",
       )
       while map.next_key() is Some(key) {
@@ -385,51 +385,35 @@ fn Grammar::deserialize(
       }
     },
     map => {
-      let name : @support.StructField[String] = @support.StructField::new(
-        "name",
-      )
-      let camelcase : @support.StructField[String?] = @support.StructField::new(
-        "camelcase",
-      )
-      let title : @support.StructField[String?] = @support.StructField::new(
-        "title",
-      )
-      let scope : @support.StructField[String] = @support.StructField::new(
-        "scope",
-      )
-      let path : @support.StructField[String?] = @support.StructField::new(
-        "path",
-      )
-      let external_files : @support.StructField[PathsJSON] = @support.StructField::new(
+      let name : @support.StructField[String] = StructField("name")
+      let camelcase : @support.StructField[String?] = StructField("camelcase")
+      let title : @support.StructField[String?] = StructField("title")
+      let scope : @support.StructField[String] = StructField("scope")
+      let path : @support.StructField[String?] = StructField("path")
+      let external_files : @support.StructField[PathsJSON] = StructField(
         "external-files",
       )
-      let file_types : @support.StructField[Array[String]?] = @support.StructField::new(
+      let file_types : @support.StructField[Array[String]?] = StructField(
         "file-types",
       )
-      let highlights : @support.StructField[PathsJSON] = @support.StructField::new(
+      let highlights : @support.StructField[PathsJSON] = StructField(
         "highlights",
       )
-      let injections : @support.StructField[PathsJSON] = @support.StructField::new(
+      let injections : @support.StructField[PathsJSON] = StructField(
         "injections",
       )
-      let locals : @support.StructField[PathsJSON] = @support.StructField::new(
-        "locals",
-      )
-      let tags : @support.StructField[PathsJSON] = @support.StructField::new(
-        "tags",
-      )
-      let injection_regex : @support.StructField[String?] = @support.StructField::new(
+      let locals : @support.StructField[PathsJSON] = StructField("locals")
+      let tags : @support.StructField[PathsJSON] = StructField("tags")
+      let injection_regex : @support.StructField[String?] = StructField(
         "injection-regex",
       )
-      let first_line_regex : @support.StructField[String?] = @support.StructField::new(
+      let first_line_regex : @support.StructField[String?] = StructField(
         "first-line-regex",
       )
-      let content_regex : @support.StructField[String?] = @support.StructField::new(
+      let content_regex : @support.StructField[String?] = StructField(
         "content-regex",
       )
-      let class_name : @support.StructField[String?] = @support.StructField::new(
-        "class-name",
-      )
+      let class_name : @support.StructField[String?] = StructField("class-name")
       while map.next_key() is Some(key) {
         match key {
           "name" => name.next_value(map, @support.deserialize_string)
@@ -570,13 +554,9 @@ fn Author::deserialize(
       { name, email, url, }
     },
     map => {
-      let name : @support.StructField[String] = @support.StructField::new(
-        "name",
-      )
-      let email : @support.StructField[String?] = @support.StructField::new(
-        "email",
-      )
-      let url : @support.StructField[String?] = @support.StructField::new("url")
+      let name : @support.StructField[String] = StructField("name")
+      let email : @support.StructField[String?] = StructField("email")
+      let url : @support.StructField[String?] = StructField("url")
       while map.next_key() is Some(key) {
         match key {
           "name" => name.next_value(map, @support.deserialize_string)
@@ -607,12 +587,8 @@ fn Links::deserialize(
       { repository, funding, }
     },
     map => {
-      let repository : @support.StructField[String] = @support.StructField::new(
-        "repository",
-      )
-      let funding : @support.StructField[String?] = @support.StructField::new(
-        "funding",
-      )
+      let repository : @support.StructField[String] = StructField("repository")
+      let funding : @support.StructField[String?] = StructField("funding")
       while map.next_key() is Some(key) {
         match key {
           "repository" =>
@@ -660,21 +636,15 @@ fn Metadata::deserialize(
       { version, license, description, authors, links, namespace: None, }
     },
     map => {
-      let version : @support.StructField[SemverVersion] = @support.StructField::new(
-        "version",
-      )
-      let license : @support.StructField[String?] = @support.StructField::new(
-        "license",
-      )
-      let description : @support.StructField[String?] = @support.StructField::new(
+      let version : @support.StructField[SemverVersion] = StructField("version")
+      let license : @support.StructField[String?] = StructField("license")
+      let description : @support.StructField[String?] = StructField(
         "description",
       )
-      let authors : @support.StructField[Array[Author]?] = @support.StructField::new(
+      let authors : @support.StructField[Array[Author]?] = StructField(
         "authors",
       )
-      let links : @support.StructField[Links?] = @support.StructField::new(
-        "links",
-      )
+      let links : @support.StructField[Links?] = StructField("links")
       while map.next_key() is Some(key) {
         match key {
           "version" => version.next_value(map, deserialize_version)
@@ -754,18 +724,14 @@ fn Bindings::deserialize(
     },
     map => {
       let bool = @support.Deserializer::deserialize_bool
-      let c : @support.StructField[Bool] = @support.StructField::new("c")
-      let go : @support.StructField[Bool] = @support.StructField::new("go")
-      let java : @support.StructField[Bool] = @support.StructField::new("java")
-      let node : @support.StructField[Bool] = @support.StructField::new("node")
-      let python : @support.StructField[Bool] = @support.StructField::new(
-        "python",
-      )
-      let rust : @support.StructField[Bool] = @support.StructField::new("rust")
-      let swift : @support.StructField[Bool] = @support.StructField::new(
-        "swift",
-      )
-      let zig : @support.StructField[Bool] = @support.StructField::new("zig")
+      let c : @support.StructField[Bool] = StructField("c")
+      let go : @support.StructField[Bool] = StructField("go")
+      let java : @support.StructField[Bool] = StructField("java")
+      let node : @support.StructField[Bool] = StructField("node")
+      let python : @support.StructField[Bool] = StructField("python")
+      let rust : @support.StructField[Bool] = StructField("rust")
+      let swift : @support.StructField[Bool] = StructField("swift")
+      let zig : @support.StructField[Bool] = StructField("zig")
       while map.next_key() is Some(key) {
         match key {
           "c" => c.next_value(map, bool)
@@ -830,18 +796,12 @@ fn TreeSitterJSON::deserialize(
       { schema, grammars, metadata, bindings, }
     },
     map => {
-      let schema : @support.StructField[String?] = @support.StructField::new(
-        "$schema",
-      )
-      let grammars : @support.StructField[Array[Grammar]] = @support.StructField::new(
+      let schema : @support.StructField[String?] = StructField("$schema")
+      let grammars : @support.StructField[Array[Grammar]] = StructField(
         "grammars",
       )
-      let metadata : @support.StructField[Metadata] = @support.StructField::new(
-        "metadata",
-      )
-      let bindings : @support.StructField[Bindings] = @support.StructField::new(
-        "bindings",
-      )
+      let metadata : @support.StructField[Metadata] = StructField("metadata")
+      let bindings : @support.StructField[Bindings] = StructField("bindings")
       while map.next_key() is Some(key) {
         match key {
           "$schema" => schema.next_value(map, deserialize_opt_string)

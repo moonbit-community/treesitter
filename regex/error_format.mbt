@@ -41,7 +41,7 @@ fn span_compare(a : @ast.Span, b : @ast.Span) -> Int32 {
 }
 
 ///|
-fn Spans::new(
+fn Spans::Spans(
   pattern : String,
   span : @ast.Span,
   aux_span : @ast.Span?,
@@ -154,7 +154,7 @@ fn format_error(
   aux_span : @ast.Span?,
 ) -> String {
   let f = StringBuilder()
-  let spans = Spans::new(pattern, span, aux_span)
+  let spans = Spans(pattern, span, aux_span)
   if pattern.contains("\n") {
     let divider = "~".repeat(79)
     f.write_string("regex parse error:\n")

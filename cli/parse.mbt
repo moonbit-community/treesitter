@@ -255,7 +255,7 @@ fn deserialize_parse_theme_raw(
     map => {
       let fields : Array[@support.StructField[ParseRgb?]] = Array::makei(
         parse_theme_raw_fields.length(),
-        i => @support.StructField::new(parse_theme_raw_fields[i]),
+        i => StructField(parse_theme_raw_fields[i]),
       )
       while map.next_key() is Some(key) {
         match parse_theme_raw_fields.search(key) {
@@ -283,7 +283,7 @@ fn deserialize_parse_config(
       seq.next_field(deserialize_parse_theme, 0, "struct Config with 1 element")
     },
     map => {
-      let parse_theme : @support.StructField[Array[ParseRgb?]?] = @support.StructField::new(
+      let parse_theme : @support.StructField[Array[ParseRgb?]?] = StructField(
         "parse-theme",
       )
       while map.next_key() is Some(key) {
@@ -442,7 +442,7 @@ fn utf16_units(bytes : Bytes, big_endian : Bool) -> Array[UInt16] {
 }
 
 ///|
-let pretty_debug_colors : Array[Color] = [
+let pretty_debug_colors : ReadOnlyArray[Color] = [
   white, red, blue, green, cyan, yellow, magenta, bright_white, bright_red, bright_blue,
   bright_green, bright_cyan, bright_yellow, bright_magenta,
 ]
@@ -518,7 +518,7 @@ pub async fn parse_file_at_path(
       Continue
     }
   }
-  let parse_opts = @treesitter.ParseOptions::new(progress_callback~)
+  let parse_opts = @treesitter.ParseOptions(progress_callback~)
   let tree = match encoding {
     Some(Utf16LE) => {
       let units = utf16_units(source_code, false)

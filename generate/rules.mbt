@@ -80,8 +80,8 @@ pub struct RulePool {
 }
 
 ///|
-pub fn RulePool::new() -> RulePool {
-  { nodes: [], children: [], params: [], str_pool: StrPool::new(), }
+pub fn RulePool::RulePool() -> RulePool {
+  { nodes: [], children: [], params: [], str_pool: StrPool(), }
 }
 
 ///|

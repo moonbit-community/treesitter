@@ -42,7 +42,7 @@ pub(all) struct ParseOptions {
 
 ///|
 /// Create parse options.
-pub fn ParseOptions::new(
+pub fn ParseOptions::ParseOptions(
   progress_callback? : (ParseState) -> ControlFlow,
 ) -> ParseOptions {
   { progress_callback, }
@@ -90,8 +90,8 @@ struct Parser {
 
 ///|
 /// Create a new parser.
-pub fn Parser::new() -> Parser {
-  { raw: @runtime.Parser::new(), language: None, logger: None, }
+pub fn Parser::Parser() -> Parser {
+  { raw: Parser(), language: None, logger: None, }
 }
 
 ///|

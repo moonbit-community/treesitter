@@ -6,9 +6,9 @@ async test "query_errors_on_invalid_syntax" {
   guard get_language("javascript") is Some(language) else { return }
   guard get_language("c") is Some(c) else { return }
   guard get_language("python") is Some(python) else { return }
-  ignore(@treesitter.Query::new(language, "(if_statement)"))
+  ignore(@treesitter.Query(language, "(if_statement)"))
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       language, "(if_statement condition:(parenthesized_expression (identifier)))",
     ),
   )
@@ -140,9 +140,9 @@ async test "query_errors_on_anchor_at_group_edge" {
 
   // Anchors between siblings, or at the first/last position of a *node*
   // pattern, are valid.
-  ignore(@treesitter.Query::new(language, "((_) . (_))"))
-  ignore(@treesitter.Query::new(language, "(program (_) (_) .)"))
-  ignore(@treesitter.Query::new(language, "(program (_)* @x . (_))"))
+  ignore(@treesitter.Query(language, "((_) . (_))"))
+  ignore(@treesitter.Query(language, "(program (_) (_) .)"))
+  ignore(@treesitter.Query(language, "(program (_)* @x . (_))"))
 
   // A `.` at the edge of a *group* is rejected. A group is not a node, so it
   // has no last child to anchor, and there is no sibling within the group to
@@ -305,7 +305,7 @@ async test "query_errors_on_impossible_patterns" {
     ),
   )
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       js_lang, "(function_declaration name: (identifier) (statement_block))",
     ),
   )
@@ -321,7 +321,7 @@ async test "query_errors_on_impossible_patterns" {
       ].join("\n"),
     ),
   )
-  ignore(@treesitter.Query::new(rb_lang, "(call receiver:(call))"))
+  ignore(@treesitter.Query(rb_lang, "(call receiver:(call))"))
   assert_eq(
     query_error(rb_lang, "(call receiver:(binary))"),
     QueryError(
@@ -333,7 +333,7 @@ async test "query_errors_on_impossible_patterns" {
     ),
   )
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       js_lang,
       (
         #|[
@@ -386,7 +386,7 @@ async test "query_errors_on_impossible_patterns" {
     ),
   )
   ignore(
-    @treesitter.Query::new(
+    @treesitter.Query(
       js_lang,
       (
         #|(if_statement
@@ -443,9 +443,7 @@ async test "query_errors_on_impossible_patterns" {
 ///|
 async test "query_verifies_possible_patterns_with_aliased_parent_nodes" {
   guard get_language("ruby") is Some(language) else { return }
-  ignore(
-    @treesitter.Query::new(language, "(destructured_parameter (identifier))"),
-  )
+  ignore(@treesitter.Query(language, "(destructured_parameter (identifier))"))
   assert_eq(
     query_error(language, "(destructured_parameter (string))"),
     QueryError(

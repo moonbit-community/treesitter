@@ -4,17 +4,17 @@
 
 ///|
 fn pattern(s : String) -> @glob.Pattern {
-  @glob.Pattern::new(s) catch {
-    e => abort("Pattern::new(\{s}) failed: \{e}")
+  Pattern(s) catch {
+    e => abort("Pattern(\{s}) failed: \{e}")
   }
 }
 
 ///|
 fn pattern_err_pos(s : String) -> Int32 {
-  try @glob.Pattern::new(s) catch {
+  try @glob.Pattern(s) catch {
     PatternError(pos~, ..) => pos
   } noraise {
-    _ => abort("Pattern::new(\{s}) succeeded")
+    _ => abort("Pattern(\{s}) succeeded")
   }
 }
 
@@ -206,7 +206,7 @@ test "test_range_pattern" {
       assert_true(pat.matches(c.to_string()))
     }
     for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
-      let options = { ..@glob.MatchOptions::new(), case_sensitive: false, }
+      let options = { ..@glob.MatchOptions(), case_sensitive: false, }
       assert_true(pat.matches_with(c.to_string(), options))
     }
     assert_true(pat.matches("1"))
@@ -377,7 +377,7 @@ test "test_matches_path" {
 ///|
 test "test_path_join" {
   let pattern = @support.path_join("one", "**/*.rs")
-  @glob.Pattern::new(pattern) |> ignore
+  @glob.Pattern(pattern) |> ignore
 }
 
 // Traversal tests (not upstream). The expected outputs were produced by
@@ -422,7 +422,7 @@ async fn make_tree() -> String {
 
 ///|
 /// Patterns and their results (`glob` relative to the tree of `make_tree`).
-let traversal_cases : Array[(String, String)] = [
+let traversal_cases : ReadOnlyArray[(String, String)] = [
   (
     "d/*", "d/B.json d/Z.json d/_.json d/a.json d/é.json d/～.json d/😀.json",
   ),
@@ -483,7 +483,7 @@ async test "glob traversal" {
 }
 
 ///|
-let unreadable_cases : Array[(String, String)] = [
+let unreadable_cases : ReadOnlyArray[(String, String)] = [
   ("p/*", "p/locked p/ok.json"),
   (
     "p/*/*.json", "ERR attempting to read `p/locked` resulted in an error: Permission denied (os error 13)",
@@ -519,7 +519,7 @@ async test "glob unreadable directory" {
 }
 
 ///|
-let pattern_error_cases : Array[(String, String)] = [
+let pattern_error_cases : ReadOnlyArray[(String, String)] = [
   (
     "a/**b", "PatternError: Pattern syntax error near position 4: recursive wildcards must form a single path component",
   ),

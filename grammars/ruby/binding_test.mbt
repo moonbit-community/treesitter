@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping ruby: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|# anything else here should be ignored
@@ -26,9 +26,9 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_ruby.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_ruby.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ruby.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ruby.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ruby.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ruby.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ruby.tags_query))
 }
 
 ///|

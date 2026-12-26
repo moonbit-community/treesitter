@@ -15,7 +15,7 @@ fn extra_non_terminals_parser() -> Parser raise {
   let generated = @generate.generate_from_grammar_json(
     extra_non_terminals_grammar,
   )
-  let parser = Parser::new()
+  let parser = Parser()
   assert_true(parser.set_language(Some(generated.language)))
   parser
 }

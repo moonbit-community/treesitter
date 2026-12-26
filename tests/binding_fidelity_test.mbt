@@ -37,14 +37,14 @@ struct ReviewScanner {
 }
 
 ///|
-fn ReviewScanner::new() -> ReviewScanner {
+fn ReviewScanner::ReviewScanner() -> ReviewScanner {
   { state_length: 0, messages: [], destroyed: 0, }
 }
 
 ///|
 fn ReviewScanner::language(self : ReviewScanner) -> @treesitter.Language raise {
   let (_, parser) = generate_parser(review_grammar_json)
-  @treesitter.Language::new(parser.language, external_scanner=() => {
+  Language(parser.language, external_scanner=() => {
     scan: (lexer, _) => {
       for message in self.messages {
         lexer.log(message)
@@ -86,7 +86,7 @@ fn dot_repeat_depths(graph : String) -> Array[String] {
 
 ///|
 test "external scanner state overlaps repeat_depth" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language())
   // Bytes 16 and 17 of a short state are the leaf's repeat depth.
   scanner.state_length = 18
@@ -128,7 +128,7 @@ test "external scanner state overlaps repeat_depth" {
 
 ///|
 test "DOT graphs write the raw byte of an unexpected character" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language())
   let tree = parser.parse(utf8("é")).unwrap()
   let bytes = Buffer()
@@ -154,7 +154,7 @@ test "DOT graphs write the raw byte of an unexpected character" {
 
 ///|
 test "scanner log messages are C strings delivered only when valid UTF-8" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language())
   // 1,022 ASCII characters and a two-byte character: the 1,023-byte buffer
   // ends inside the character, so the Rust binding drops the message.
@@ -180,11 +180,11 @@ test "scanner log messages are C strings delivered only when valid UTF-8" {
 
 ///|
 test "deleting a parser destroys the scanner of a cancelled parse" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let language = scanner.language()
   let parser = parser_for(language)
   let text = utf8("x ".repeat(500))
-  let options = @treesitter.ParseOptions::new(progress_callback=_ => Break)
+  let options = @treesitter.ParseOptions(progress_callback=_ => Break)
   assert_true(parser.parse_with_options((i, _) => text[i:], options~) is None)
   assert_eq(scanner.destroyed, 0)
   parser.delete()
@@ -198,16 +198,14 @@ test "deleting a parser destroys the scanner of a cancelled parse" {
 
 ///|
 test "capture equality creates both text iterators before reading them" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let language = scanner.language()
   let parser = parser_for(language)
   let tree = parser.parse(b"ab ab").unwrap()
-  let query = @treesitter.Query::new(
-    language, "((word) @a (word) @b (#eq? @a @b))",
-  )
+  let query = @treesitter.Query(language, "((word) @a (word) @b (#eq? @a @b))")
   let calls = Ref(0)
   let texts : Array[String] = []
-  let provider = @treesitter.TextCallback::new(_ => {
+  let provider = @treesitter.TextCallback(_ => {
     calls.val += 1
     let mut done = false
     Iter(() => {
@@ -220,7 +218,7 @@ test "capture equality creates both text iterators before reading them" {
       }
     })
   })
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), provider)
   assert_true(matches.next() is Some(_))
   debug_inspect(texts, content="[\"2\", \"2\"]")
@@ -228,7 +226,7 @@ test "capture equality creates both text iterators before reading them" {
 
 ///|
 test "utf8_text raises Rust's Utf8Error" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language())
   let root = parser.parse(b"ab").unwrap().root_node()
   try root.utf8_text(b"a\xff") catch {
@@ -252,7 +250,7 @@ test "utf8_text raises Rust's Utf8Error" {
 
 ///|
 test "panic utf8_text outside the source" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language()) catch { _ => panic() }
   let root = parser.parse(b"ab ab").unwrap().root_node()
   // Rust's `&source[start..end]` panics.
@@ -261,7 +259,7 @@ test "panic utf8_text outside the source" {
 
 ///|
 test "panic utf16_text outside the source" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let parser = parser_for(scanner.language()) catch { _ => panic() }
   let root = parser.parse(b"ab ab").unwrap().root_node()
   let source : Array[UInt16] = ['a']
@@ -270,14 +268,14 @@ test "panic utf16_text outside the source" {
 
 ///|
 test "panic Bytes text provider outside the source" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let language = scanner.language() catch { _ => panic() }
   let parser = parser_for(language) catch { _ => panic() }
   let tree = parser.parse(b"ab ab").unwrap()
-  let query = @treesitter.Query::new(language, "((word) @a (#eq? @a \"ab\"))") catch {
+  let query = @treesitter.Query(language, "((word) @a (#eq? @a \"ab\"))") catch {
     _ => panic()
   }
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let source : Bytes = b"ab"
   let matches = cursor.matches(query, tree.root_node(), source)
   while matches.next() is Some(_) {
@@ -287,7 +285,7 @@ test "panic Bytes text provider outside the source" {
 
 ///|
 test "Language is a hash key consistent with equality" {
-  let scanner = ReviewScanner::new()
+  let scanner = ReviewScanner()
   let language = scanner.language()
   let other = scanner.language()
   let map : Map[@treesitter.Language, Int32] = Map([])
@@ -296,7 +294,7 @@ test "Language is a hash key consistent with equality" {
   assert_eq(map.get(language), Some(1))
   assert_eq(map.get(other), Some(2))
   assert_eq(map.length(), 2)
-  let copy = @treesitter.Language::new(language.raw())
+  let copy = @treesitter.Language::Language(language.raw())
   assert_eq(Hash::hash(copy), Hash::hash(language))
   assert_eq(map.get(copy), Some(1))
 }

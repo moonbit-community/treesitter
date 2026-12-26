@@ -33,9 +33,9 @@ fn get_test_language(
   let raw = parser.language
   if raw.external_token_count > 0 &&
     @scanners.scanner_for(name) is Some(scanner) {
-    @treesitter.Language::new(raw, external_scanner=scanner)
+    Language(raw, external_scanner=scanner)
   } else {
-    @treesitter.Language::new(raw)
+    Language(raw)
   }
 }
 

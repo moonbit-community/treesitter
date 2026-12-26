@@ -33,11 +33,9 @@ fn variant_by_index(
 ///|
 /// The visitor of a variant identifier.
 fn variant_visitor(variants : Array[String]) -> Visitor[Int32] {
-  Visitor::new(
-    "variant identifier",
-    visit_str=s => variant_by_name(s, variants),
-    visit_u64=u => variant_by_index(u, variants),
-  )
+  Visitor("variant identifier", visit_str=s => variant_by_name(s, variants), visit_u64=u => {
+    variant_by_index(u, variants)
+  })
 }
 
 ///|
@@ -52,7 +50,7 @@ pub fn Deserializer::deserialize_internally_tagged(
   variants : Array[String],
 ) -> (Int32, Content) raise JsonError {
   self.deserialize_any(
-    Visitor::new(
+    Visitor(
       expecting,
       visit_seq=seq => {
         let variant = match

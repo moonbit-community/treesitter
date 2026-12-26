@@ -11,7 +11,7 @@ test "language_ocaml parses a sample" {
     println("note: skipping ocaml: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|[@@@id]
@@ -42,7 +42,7 @@ test "language_ocaml_interface parses a sample" {
     )
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|val x : t
@@ -66,7 +66,7 @@ test "language_ocaml_type parses a sample" {
     println("note: skipping ocaml_type: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|'a
@@ -81,25 +81,25 @@ test "language_ocaml_type parses a sample" {
 ///|
 test "language_ocaml queries compile" {
   let language = @tree_sitter_ocaml.language_ocaml()
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.tags_query))
 }
 
 ///|
 test "language_ocaml_interface queries compile" {
   let language = @tree_sitter_ocaml.language_ocaml_interface()
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.tags_query))
 }
 
 ///|
 test "language_ocaml_type queries compile" {
   let language = @tree_sitter_ocaml.language_ocaml_type()
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_ocaml.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_ocaml.tags_query))
 }
 
 ///|

@@ -21,15 +21,15 @@ fn build_lex_table(
   str_pool : StrPool,
 ) -> LexTables {
   let keyword_lex_table = if syntax_grammar.word_token is Some(_) {
-    let builder = LexTableBuilder::new(lexical_grammar)
+    let builder = LexTableBuilder(lexical_grammar)
     ignore(builder.add_state_for_tokens(keywords, str_pool))
     builder.table
   } else {
-    LexTable::new()
+    LexTable()
   }
   let parse_state_ids_by_token_set : Array[(TokenSet, Array[Int32])] = []
   for i, state in parse_table.states {
-    let tokens = TokenSet::new()
+    let tokens = TokenSet()
     let candidates = state.terminal_entries.keys()
     for token in state.reserved_words.iter() {
       candidates.push(token)
@@ -65,7 +65,7 @@ fn build_lex_table(
       parse_state_ids_by_token_set.push((tokens, [i]))
     }
   }
-  let builder = LexTableBuilder::new(lexical_grammar)
+  let builder = LexTableBuilder(lexical_grammar)
   for entry in parse_state_ids_by_token_set {
     let (tokens, parse_state_ids) = entry
     let lex_state_id = builder.add_state_for_tokens(tokens, str_pool)
@@ -74,7 +74,7 @@ fn build_lex_table(
     }
   }
   let main_lex_table = builder.table
-  builder.table = LexTable::new()
+  builder.table = LexTable()
   minimize_lex_table(main_lex_table, parse_table)
   sort_states(main_lex_table, parse_table)
   let large_character_sets : Array[(Symbol?, CharacterSet)] = []
@@ -124,11 +124,13 @@ priv struct LexTableBuilder {
 }
 
 ///|
-fn LexTableBuilder::new(lexical_grammar : LexicalGrammar) -> LexTableBuilder {
+fn LexTableBuilder::LexTableBuilder(
+  lexical_grammar : LexicalGrammar,
+) -> LexTableBuilder {
   {
     lexical_grammar,
-    cursor: NfaCursor::new(lexical_grammar.nfa, []),
-    table: LexTable::new(),
+    cursor: NfaCursor(lexical_grammar.nfa, []),
+    table: LexTable(),
     state_queue: [],
     state_queue_head: 0,
     state_ids_by_nfa_state_set: {},
@@ -137,7 +139,7 @@ fn LexTableBuilder::new(lexical_grammar : LexicalGrammar) -> LexTableBuilder {
 
 ///|
 fn LexTableBuilder::reset(self : LexTableBuilder) -> Unit {
-  self.table = LexTable::new()
+  self.table = LexTable()
   self.state_queue.clear()
   self.state_queue_head = 0
   self.state_ids_by_nfa_state_set.clear()
@@ -183,7 +185,7 @@ fn LexTableBuilder::add_state(
     Some(id) => (id, false)
     None => {
       let state_id = self.table.states.length()
-      self.table.states.push(LexState::new())
+      self.table.states.push(LexState())
       let state_ids = self.cursor.state_ids.copy()
       self.state_queue.push({
         state_id,
@@ -398,7 +400,7 @@ fn minimize_lex_table(table : LexTable, parse_table : ParseTable) -> Unit {
   let new_states = Array(capacity=state_ids_by_group_id.length())
   for state_ids in state_ids_by_group_id {
     let new_state = table.states[state_ids[0]]
-    table.states[state_ids[0]] = LexState::new()
+    table.states[state_ids[0]] = LexState()
     new_state.renumber(group_ids_by_state_id)
     new_states.push(new_state)
   }

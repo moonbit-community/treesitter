@@ -50,8 +50,8 @@ async test "node_child" {
   assert_eq(array_node.named_child_count(), 3)
   assert_eq(array_node.start_byte(), find(json_example, "["))
   assert_eq(array_node.end_byte(), find(json_example, "]") + 1)
-  assert_eq(array_node.start_position(), @treesitter.Point::new(2, 0))
-  assert_eq(array_node.end_position(), @treesitter.Point::new(8, 1))
+  assert_eq(array_node.start_position(), Point(2, 0))
+  assert_eq(array_node.end_position(), Point(8, 1))
   assert_eq(array_node.child_count(), 7)
   let left_bracket_node = array_node.child(0).unwrap()
   let number_node = array_node.child(1).unwrap()
@@ -76,15 +76,15 @@ async test "node_child" {
   assert_false(right_bracket_node.is_named())
   assert_eq(number_node.start_byte(), find(json_example, "123"))
   assert_eq(number_node.end_byte(), find(json_example, "123") + 3)
-  assert_eq(number_node.start_position(), @treesitter.Point::new(3, 2))
-  assert_eq(number_node.end_position(), @treesitter.Point::new(3, 5))
+  assert_eq(number_node.start_position(), Point(3, 2))
+  assert_eq(number_node.end_position(), Point(3, 5))
   assert_eq(false_node.start_byte(), find(json_example, "false"))
   assert_eq(false_node.end_byte(), find(json_example, "false") + 5)
-  assert_eq(false_node.start_position(), @treesitter.Point::new(4, 2))
-  assert_eq(false_node.end_position(), @treesitter.Point::new(4, 7))
+  assert_eq(false_node.start_position(), Point(4, 2))
+  assert_eq(false_node.end_position(), Point(4, 7))
   assert_eq(object_node.start_byte(), find(json_example, "{"))
-  assert_eq(object_node.start_position(), @treesitter.Point::new(5, 2))
-  assert_eq(object_node.end_position(), @treesitter.Point::new(7, 3))
+  assert_eq(object_node.start_position(), Point(5, 2))
+  assert_eq(object_node.end_position(), Point(7, 3))
   assert_eq(object_node.child_count(), 3)
   let left_brace_node = object_node.child(0).unwrap()
   let pair_node = object_node.child(1).unwrap()
@@ -97,8 +97,8 @@ async test "node_child" {
   assert_false(right_brace_node.is_named())
   assert_eq(pair_node.start_byte(), find(json_example, "\"x\""))
   assert_eq(pair_node.end_byte(), find(json_example, "null") + 4)
-  assert_eq(pair_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(pair_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(pair_node.start_position(), Point(6, 4))
+  assert_eq(pair_node.end_position(), Point(6, 13))
   assert_eq(pair_node.child_count(), 3)
   let string_node = pair_node.child(0).unwrap()
   let colon_node = pair_node.child(1).unwrap()
@@ -111,12 +111,12 @@ async test "node_child" {
   assert_true(null_node.is_named())
   assert_eq(string_node.start_byte(), find(json_example, "\"x\""))
   assert_eq(string_node.end_byte(), find(json_example, "\"x\"") + 3)
-  assert_eq(string_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(string_node.end_position(), @treesitter.Point::new(6, 7))
+  assert_eq(string_node.start_position(), Point(6, 4))
+  assert_eq(string_node.end_position(), Point(6, 7))
   assert_eq(null_node.start_byte(), find(json_example, "null"))
   assert_eq(null_node.end_byte(), find(json_example, "null") + 4)
-  assert_eq(null_node.start_position(), @treesitter.Point::new(6, 9))
-  assert_eq(null_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(null_node.start_position(), Point(6, 9))
+  assert_eq(null_node.end_position(), Point(6, 13))
   assert_eq(string_node.parent().unwrap(), pair_node)
   assert_eq(null_node.parent().unwrap(), pair_node)
   assert_eq(pair_node.parent().unwrap(), object_node)
@@ -158,7 +158,7 @@ async test "node_children" {
 ///|
 async test "node_children_by_field_name" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = "\n        if one:\n            a()\n        elif two:\n            b()\n        elif three:\n            c()\n        elif four:\n            d()\n    "
   let bytes = utf8(source)
@@ -176,7 +176,7 @@ async test "node_children_by_field_name" {
 ///|
 async test "node_parent_of_child_by_field_name" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "foo(a().b[0].c.d.e())")
   let call_node = tree
@@ -199,7 +199,7 @@ async test "node_parent_of_child_by_field_name" {
 async test "parent_of_zero_width_node" {
   let code = "def dupa(foo):"
   guard get_parsing_language("python") is Some(python) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(python)
   let tree = parse(parser, code)
   let root = tree.root_node()
@@ -228,7 +228,7 @@ async test "parent_of_zero_width_node" {
 
 ///|
 async test "next_sibling_of_zero_width_node" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("next_sibling_from_zwt") is Some(language) else {
     return
   }
@@ -247,7 +247,7 @@ async test "next_sibling_of_zero_width_node" {
 ///|
 async test "first_child_for_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "x10 + 100")
   let sum_node = tree.root_node().child(0).unwrap().child(0).unwrap()
@@ -260,7 +260,7 @@ async test "first_child_for_offset" {
 ///|
 async test "first_named_child_for_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "x10 + 100")
   let sum_node = tree.root_node().child(0).unwrap().child(0).unwrap()
@@ -278,7 +278,7 @@ async test "first_named_child_for_offset" {
 ///|
 async test "node_field_name_for_child" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "int w = x + /* y is special! */ y;")
   let translation_unit_node = tree.root_node()
@@ -308,7 +308,7 @@ async test "node_field_name_for_child" {
 ///|
 async test "node_field_name_for_named_child" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "int w = x + /* y is special! */ y;")
   let translation_unit_node = tree.root_node()
@@ -338,7 +338,7 @@ async test "node_field_name_for_named_child" {
 ///|
 async test "node_child_by_field_name_with_extra_hidden_children" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
 
   // In the Python grammar, some fields are applied to `suite` nodes,
@@ -356,7 +356,7 @@ async test "node_child_by_field_name_with_extra_hidden_children" {
 
 ///|
 async test "node_child_by_field_name_through_hidden_nodes" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("field_lookup_through_hidden_nodes")
     is Some(language) else {
     return
@@ -398,7 +398,7 @@ async test "node_child_by_field_name_through_hidden_nodes" {
 
 ///|
 async test "node_field_name_for_child_through_hidden_extras" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("field_lookup_through_hidden_nodes")
     is Some(language) else {
     return
@@ -445,36 +445,36 @@ async test "node_named_child" {
   assert_eq(number_node.kind(), "number")
   assert_eq(number_node.start_byte(), find(json_example, "123"))
   assert_eq(number_node.end_byte(), find(json_example, "123") + 3)
-  assert_eq(number_node.start_position(), @treesitter.Point::new(3, 2))
-  assert_eq(number_node.end_position(), @treesitter.Point::new(3, 5))
+  assert_eq(number_node.start_position(), Point(3, 2))
+  assert_eq(number_node.end_position(), Point(3, 5))
   assert_eq(false_node.kind(), "false")
   assert_eq(false_node.start_byte(), find(json_example, "false"))
   assert_eq(false_node.end_byte(), find(json_example, "false") + 5)
-  assert_eq(false_node.start_position(), @treesitter.Point::new(4, 2))
-  assert_eq(false_node.end_position(), @treesitter.Point::new(4, 7))
+  assert_eq(false_node.start_position(), Point(4, 2))
+  assert_eq(false_node.end_position(), Point(4, 7))
   assert_eq(object_node.kind(), "object")
   assert_eq(object_node.start_byte(), find(json_example, "{"))
-  assert_eq(object_node.start_position(), @treesitter.Point::new(5, 2))
-  assert_eq(object_node.end_position(), @treesitter.Point::new(7, 3))
+  assert_eq(object_node.start_position(), Point(5, 2))
+  assert_eq(object_node.end_position(), Point(7, 3))
   assert_eq(object_node.named_child_count(), 1)
   let pair_node = object_node.named_child(0).unwrap()
   assert_eq(pair_node.kind(), "pair")
   assert_eq(pair_node.start_byte(), find(json_example, "\"x\""))
   assert_eq(pair_node.end_byte(), find(json_example, "null") + 4)
-  assert_eq(pair_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(pair_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(pair_node.start_position(), Point(6, 4))
+  assert_eq(pair_node.end_position(), Point(6, 13))
   let string_node = pair_node.named_child(0).unwrap()
   let null_node = pair_node.named_child(1).unwrap()
   assert_eq(string_node.kind(), "string")
   assert_eq(null_node.kind(), "null")
   assert_eq(string_node.start_byte(), find(json_example, "\"x\""))
   assert_eq(string_node.end_byte(), find(json_example, "\"x\"") + 3)
-  assert_eq(string_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(string_node.end_position(), @treesitter.Point::new(6, 7))
+  assert_eq(string_node.start_position(), Point(6, 4))
+  assert_eq(string_node.end_position(), Point(6, 7))
   assert_eq(null_node.start_byte(), find(json_example, "null"))
   assert_eq(null_node.end_byte(), find(json_example, "null") + 4)
-  assert_eq(null_node.start_position(), @treesitter.Point::new(6, 9))
-  assert_eq(null_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(null_node.start_position(), Point(6, 9))
+  assert_eq(null_node.end_position(), Point(6, 13))
   assert_eq(string_node.parent().unwrap(), pair_node)
   assert_eq(null_node.parent().unwrap(), pair_node)
   assert_eq(pair_node.parent().unwrap(), object_node)
@@ -498,7 +498,7 @@ test "node_named_child_with_aliases_and_extras" {
   let (parser_name, parser_code) = generate_parser(
     grammar_with_aliases_and_extras,
   )
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(get_test_language(parser_name, parser_code, None))
   let tree = parse(parser, "b ... b ... c")
   let root = tree.root_node()
@@ -533,7 +533,7 @@ async test "descendant_count_single_node_tree" {
   guard get_parsing_language("embedded-template") is Some(language) else {
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "hello")
   let nodes = get_all_nodes(tree)
@@ -561,21 +561,18 @@ async test "node_descendant_for_range" {
   assert_eq(colon_node.kind(), ":")
   assert_eq(colon_node.start_byte(), colon_index)
   assert_eq(colon_node.end_byte(), colon_index + 1)
-  assert_eq(colon_node.start_position(), @treesitter.Point::new(6, 7))
-  assert_eq(colon_node.end_position(), @treesitter.Point::new(6, 8))
+  assert_eq(colon_node.start_position(), Point(6, 7))
+  assert_eq(colon_node.end_position(), Point(6, 8))
 
   // Leaf node exactly matches the given bounds - point query
   let colon_node = array_node
-    .descendant_for_point_range(
-      @treesitter.Point::new(6, 7),
-      @treesitter.Point::new(6, 8),
-    )
+    .descendant_for_point_range(Point(6, 7), Point(6, 8))
     .unwrap()
   assert_eq(colon_node.kind(), ":")
   assert_eq(colon_node.start_byte(), colon_index)
   assert_eq(colon_node.end_byte(), colon_index + 1)
-  assert_eq(colon_node.start_position(), @treesitter.Point::new(6, 7))
-  assert_eq(colon_node.end_position(), @treesitter.Point::new(6, 8))
+  assert_eq(colon_node.start_position(), Point(6, 7))
+  assert_eq(colon_node.end_position(), Point(6, 8))
 
   // The given point is between two adjacent leaf nodes - byte query
   let colon_index = find(json_example, ":")
@@ -585,21 +582,18 @@ async test "node_descendant_for_range" {
   assert_eq(colon_node.kind(), ":")
   assert_eq(colon_node.start_byte(), colon_index)
   assert_eq(colon_node.end_byte(), colon_index + 1)
-  assert_eq(colon_node.start_position(), @treesitter.Point::new(6, 7))
-  assert_eq(colon_node.end_position(), @treesitter.Point::new(6, 8))
+  assert_eq(colon_node.start_position(), Point(6, 7))
+  assert_eq(colon_node.end_position(), Point(6, 8))
 
   // The given point is between two adjacent leaf nodes - point query
   let colon_node = array_node
-    .descendant_for_point_range(
-      @treesitter.Point::new(6, 7),
-      @treesitter.Point::new(6, 7),
-    )
+    .descendant_for_point_range(Point(6, 7), Point(6, 7))
     .unwrap()
   assert_eq(colon_node.kind(), ":")
   assert_eq(colon_node.start_byte(), colon_index)
   assert_eq(colon_node.end_byte(), colon_index + 1)
-  assert_eq(colon_node.start_position(), @treesitter.Point::new(6, 7))
-  assert_eq(colon_node.end_position(), @treesitter.Point::new(6, 8))
+  assert_eq(colon_node.start_position(), Point(6, 7))
+  assert_eq(colon_node.end_position(), Point(6, 8))
 
   // Leaf node starts at the lower bound, ends after the upper bound - byte query
   let string_index = find(json_example, "\"x\"")
@@ -609,21 +603,18 @@ async test "node_descendant_for_range" {
   assert_eq(string_node.kind(), "string")
   assert_eq(string_node.start_byte(), string_index)
   assert_eq(string_node.end_byte(), string_index + 3)
-  assert_eq(string_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(string_node.end_position(), @treesitter.Point::new(6, 7))
+  assert_eq(string_node.start_position(), Point(6, 4))
+  assert_eq(string_node.end_position(), Point(6, 7))
 
   // Leaf node starts at the lower bound, ends after the upper bound - point query
   let string_node = array_node
-    .descendant_for_point_range(
-      @treesitter.Point::new(6, 4),
-      @treesitter.Point::new(6, 6),
-    )
+    .descendant_for_point_range(Point(6, 4), Point(6, 6))
     .unwrap()
   assert_eq(string_node.kind(), "string")
   assert_eq(string_node.start_byte(), string_index)
   assert_eq(string_node.end_byte(), string_index + 3)
-  assert_eq(string_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(string_node.end_position(), @treesitter.Point::new(6, 7))
+  assert_eq(string_node.start_position(), Point(6, 4))
+  assert_eq(string_node.end_position(), Point(6, 7))
 
   // Leaf node starts before the lower bound, ends at the upper bound - byte query
   let null_index = find(json_example, "null")
@@ -633,21 +624,18 @@ async test "node_descendant_for_range" {
   assert_eq(null_node.kind(), "null")
   assert_eq(null_node.start_byte(), null_index)
   assert_eq(null_node.end_byte(), null_index + 4)
-  assert_eq(null_node.start_position(), @treesitter.Point::new(6, 9))
-  assert_eq(null_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(null_node.start_position(), Point(6, 9))
+  assert_eq(null_node.end_position(), Point(6, 13))
 
   // Leaf node starts before the lower bound, ends at the upper bound - point query
   let null_node = array_node
-    .descendant_for_point_range(
-      @treesitter.Point::new(6, 11),
-      @treesitter.Point::new(6, 13),
-    )
+    .descendant_for_point_range(Point(6, 11), Point(6, 13))
     .unwrap()
   assert_eq(null_node.kind(), "null")
   assert_eq(null_node.start_byte(), null_index)
   assert_eq(null_node.end_byte(), null_index + 4)
-  assert_eq(null_node.start_position(), @treesitter.Point::new(6, 9))
-  assert_eq(null_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(null_node.start_position(), Point(6, 9))
+  assert_eq(null_node.end_position(), Point(6, 13))
 
   // The bounds span multiple leaf nodes - return the smallest node that does span it.
   let pair_node = array_node
@@ -656,36 +644,30 @@ async test "node_descendant_for_range" {
   assert_eq(pair_node.kind(), "pair")
   assert_eq(pair_node.start_byte(), string_index)
   assert_eq(pair_node.end_byte(), string_index + 9)
-  assert_eq(pair_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(pair_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(pair_node.start_position(), Point(6, 4))
+  assert_eq(pair_node.end_position(), Point(6, 13))
   assert_eq(colon_node.parent(), Some(pair_node))
 
   // no leaf spans the given range - return the smallest node that does span it.
   let pair_node = array_node
-    .named_descendant_for_point_range(
-      @treesitter.Point::new(6, 6),
-      @treesitter.Point::new(6, 8),
-    )
+    .named_descendant_for_point_range(Point(6, 6), Point(6, 8))
     .unwrap()
   assert_eq(pair_node.kind(), "pair")
   assert_eq(pair_node.start_byte(), string_index)
   assert_eq(pair_node.end_byte(), string_index + 9)
-  assert_eq(pair_node.start_position(), @treesitter.Point::new(6, 4))
-  assert_eq(pair_node.end_position(), @treesitter.Point::new(6, 13))
+  assert_eq(pair_node.start_position(), Point(6, 4))
+  assert_eq(pair_node.end_position(), Point(6, 13))
 
   // Zero-width token
   {
     let code = "<script></script>"
     guard get_parsing_language("html") is Some(html) else { return }
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(html)
     let tree = parse(parser, code)
     let root = tree.root_node()
     let child = root
-      .named_descendant_for_point_range(
-        @treesitter.Point::new(0, 8),
-        @treesitter.Point::new(0, 8),
-      )
+      .named_descendant_for_point_range(Point(0, 8), Point(0, 8))
       .unwrap()
     assert_eq(child.kind(), "raw_text")
     let child2 = root.named_descendant_for_byte_range(8, 8).unwrap()
@@ -696,10 +678,7 @@ async test "node_descendant_for_range" {
   // Negative test, start > end
   assert_eq(array_node.descendant_for_byte_range(1, 0), None)
   assert_eq(
-    array_node.descendant_for_point_range(
-      @treesitter.Point::new(6, 8),
-      @treesitter.Point::new(6, 7),
-    ),
+    array_node.descendant_for_point_range(Point(6, 8), Point(6, 7)),
     None,
   )
 }
@@ -734,18 +713,18 @@ async test "node_edit" {
 ///|
 async test "root_node_with_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "  if (a) b")
-  let node = tree.root_node_with_offset(6, @treesitter.Point::new(2, 2))
+  let node = tree.root_node_with_offset(6, Point(2, 2))
   assert_eq(node.byte_range(), (8, 16))
-  assert_eq(node.start_position(), @treesitter.Point::new(2, 4))
-  assert_eq(node.end_position(), @treesitter.Point::new(2, 12))
+  assert_eq(node.start_position(), Point(2, 4))
+  assert_eq(node.end_position(), Point(2, 12))
   let child = node.child(0).unwrap().child(2).unwrap()
   assert_eq(child.kind(), "expression_statement")
   assert_eq(child.byte_range(), (15, 16))
-  assert_eq(child.start_position(), @treesitter.Point::new(2, 11))
-  assert_eq(child.end_position(), @treesitter.Point::new(2, 12))
+  assert_eq(child.start_position(), Point(2, 11))
+  assert_eq(child.end_position(), Point(2, 12))
   let cursor = node.walk()
   ignore(cursor.goto_first_child())
   ignore(cursor.goto_first_child())
@@ -753,14 +732,14 @@ async test "root_node_with_offset" {
   let child = cursor.node()
   assert_eq(child.kind(), "parenthesized_expression")
   assert_eq(child.byte_range(), (11, 14))
-  assert_eq(child.start_position(), @treesitter.Point::new(2, 7))
-  assert_eq(child.end_position(), @treesitter.Point::new(2, 10))
+  assert_eq(child.start_position(), Point(2, 7))
+  assert_eq(child.end_position(), Point(2, 10))
 }
 
 ///|
 async test "node_is_extra" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "foo(/* hi */);")
   let root_node = tree.root_node()
@@ -774,7 +753,7 @@ async test "node_is_extra" {
 ///|
 async test "node_is_error" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "foo(")
   let root_node = tree.root_node()
@@ -788,7 +767,7 @@ async test "node_is_error" {
 ///|
 async test "node_has_error" {
   guard get_parsing_language("json") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "!")
   let root = tree.root_node()
@@ -808,24 +787,24 @@ test "edit_point" {
     start_byte: 5,
     old_end_byte: 5,
     new_end_byte: 10,
-    start_position: @treesitter.Point::new(0, 5),
-    old_end_position: @treesitter.Point::new(0, 5),
-    new_end_position: @treesitter.Point::new(0, 10),
+    start_position: Point(0, 5),
+    old_end_position: Point(0, 5),
+    new_end_position: Point(0, 10),
   }
 
   // Point after edit
-  let (point, byte) = edit.edit_point(@treesitter.Point::new(0, 8), 8)
-  assert_eq(point, @treesitter.Point::new(0, 13))
+  let (point, byte) = edit.edit_point(Point(0, 8), 8)
+  assert_eq(point, Point(0, 13))
   assert_eq(byte, 13)
 
   // Point before edit
-  let (point, byte) = edit.edit_point(@treesitter.Point::new(0, 2), 2)
-  assert_eq(point, @treesitter.Point::new(0, 2))
+  let (point, byte) = edit.edit_point(Point(0, 2), 2)
+  assert_eq(point, Point(0, 2))
   assert_eq(byte, 2)
 
   // Point at edit start
-  let (point, byte) = edit.edit_point(@treesitter.Point::new(0, 5), 5)
-  assert_eq(point, @treesitter.Point::new(0, 10))
+  let (point, byte) = edit.edit_point(Point(0, 5), 5)
+  assert_eq(point, Point(0, 10))
   assert_eq(byte, 10)
 }
 
@@ -835,52 +814,52 @@ test "edit_range" {
     start_byte: 10,
     old_end_byte: 15,
     new_end_byte: 20,
-    start_position: @treesitter.Point::new(1, 0),
-    old_end_position: @treesitter.Point::new(1, 5),
-    new_end_position: @treesitter.Point::new(2, 0),
+    start_position: Point(1, 0),
+    old_end_position: Point(1, 5),
+    new_end_position: Point(2, 0),
   }
 
   // Range after edit
   let range = edit.edit_range({
     start_byte: 20,
     end_byte: 25,
-    start_point: @treesitter.Point::new(2, 0),
-    end_point: @treesitter.Point::new(2, 5),
+    start_point: Point(2, 0),
+    end_point: Point(2, 5),
   })
   assert_eq(range.start_byte, 25)
   assert_eq(range.end_byte, 30)
-  assert_eq(range.start_point, @treesitter.Point::new(3, 0))
-  assert_eq(range.end_point, @treesitter.Point::new(3, 5))
+  assert_eq(range.start_point, Point(3, 0))
+  assert_eq(range.end_point, Point(3, 5))
 
   // Range before edit
   let range = edit.edit_range({
     start_byte: 5,
     end_byte: 8,
-    start_point: @treesitter.Point::new(0, 5),
-    end_point: @treesitter.Point::new(0, 8),
+    start_point: Point(0, 5),
+    end_point: Point(0, 8),
   })
   assert_eq(range.start_byte, 5)
   assert_eq(range.end_byte, 8)
-  assert_eq(range.start_point, @treesitter.Point::new(0, 5))
-  assert_eq(range.end_point, @treesitter.Point::new(0, 8))
+  assert_eq(range.start_point, Point(0, 5))
+  assert_eq(range.end_point, Point(0, 8))
 
   // Range overlapping edit
   let range = edit.edit_range({
     start_byte: 8,
     end_byte: 12,
-    start_point: @treesitter.Point::new(0, 8),
-    end_point: @treesitter.Point::new(1, 2),
+    start_point: Point(0, 8),
+    end_point: Point(1, 2),
   })
   assert_eq(range.start_byte, 8)
   assert_eq(range.end_byte, 10)
-  assert_eq(range.start_point, @treesitter.Point::new(0, 8))
-  assert_eq(range.end_point, @treesitter.Point::new(1, 0))
+  assert_eq(range.start_point, Point(0, 8))
+  assert_eq(range.end_point, Point(1, 0))
 }
 
 ///|
 async test "node_sexp" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, "if (a) b")
   let root_node = tree.root_node()
@@ -968,7 +947,7 @@ test "node_field_names" {
       #|
     ),
   )
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
   parser.set_language(language)
   let tree = parse(parser, "child-0 child-1 child-2 child-3 child-4")
@@ -1030,7 +1009,7 @@ test "node_field_calls_in_language_without_fields" {
       #|
     ),
   )
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
   parser.set_language(language)
   let tree = parse(parser, "b c d")
@@ -1050,7 +1029,7 @@ async test "node_is_named_but_aliased_as_anonymous" {
     return
   }
   let (parser_name, parser_code) = generate_parser(grammar_json)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
   parser.set_language(language)
   let tree = parse(parser, "B C B")
@@ -1067,7 +1046,7 @@ async test "node_is_named_but_aliased_as_anonymous" {
 ///|
 async test "node_numeric_symbols_respect_simple_aliases" {
   guard get_parsing_language("python") is Some(python) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(python)
 
   // Example 1:
@@ -1130,7 +1109,7 @@ async test "hidden_zero_width_node_with_visible_child" {
     #|};
     #|
   guard get_parsing_language("cpp") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, code)
   let root = tree.root_node()
@@ -1169,7 +1148,7 @@ fn parse_deeply_nested_tree(depth : Int32) -> @treesitter.Tree raise {
   )
   let language = get_test_language(parser_name, parser_code, None)
   let source = "(".repeat(depth) + "x" + ")".repeat(depth)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   parse(parser, source)
 }
@@ -1181,9 +1160,9 @@ fn collapse_deeply_nested_tree(tree : @treesitter.Tree, depth : Int32) -> Unit {
     start_byte: 0,
     old_end_byte,
     new_end_byte: 0,
-    start_position: @treesitter.Point::new(0, 0),
-    old_end_position: @treesitter.Point::new(0, old_end_byte),
-    new_end_position: @treesitter.Point::new(0, 0),
+    start_position: Point(0, 0),
+    old_end_position: Point(0, old_end_byte),
+    new_end_position: Point(0, 0),
   })
 }
 
@@ -1247,7 +1226,7 @@ test "previous_sibling_of_zero_width_nodes_in_hidden_rules" {
     ),
   )
   let language = get_test_language(parser_name, parser_code, None)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   for depth in [3, 63, 64, 65, 66, 128] {
     let source = "(".repeat(depth) + "x" + ")".repeat(depth)
@@ -1337,7 +1316,7 @@ test "deeply_nested_trailing_empty_descendant_search" {
     ),
   )
   let language = get_test_language(parser_name, parser_code, None)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   for depth in [63, 64, 65, 100_000] {
     let source = "(".repeat(depth) + "x" + ")".repeat(depth) + "ab"
@@ -1346,9 +1325,9 @@ test "deeply_nested_trailing_empty_descendant_search" {
       start_byte: 0,
       old_end_byte: source.length(),
       new_end_byte: 0,
-      start_position: @treesitter.Point::new(0, 0),
-      old_end_position: @treesitter.Point::new(0, source.length()),
-      new_end_position: @treesitter.Point::new(0, 0),
+      start_position: Point(0, 0),
+      old_end_position: Point(0, source.length()),
+      new_end_position: Point(0, 0),
     })
     let root = tree.root_node()
     let expression = root.named_child(0).unwrap()
@@ -1398,7 +1377,7 @@ test "deeply_nested_field_search_does_not_overflow_stack" {
   let language = get_test_language(parser_name, parser_code, None)
   let depth = 100_000
   let source = utf8("(".repeat(depth) + "x" + ")z".repeat(depth))
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(source).unwrap()
   let target = tree.root_node().child_by_field_name("target").unwrap()

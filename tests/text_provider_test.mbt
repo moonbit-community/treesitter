@@ -29,10 +29,10 @@ fn[T : @treesitter.TextProvider] tree_query(
   text : T,
   language : @treesitter.Language,
 ) -> Unit raise {
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "((comment) @c (#eq? @c \"// comment\"))",
   )
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), text)
   let (match_, idx) = captures.next().unwrap()
   let capture = match_.captures()[idx]
@@ -82,18 +82,18 @@ async test "text_provider_callback_with_chunks" {
   let text = utf8(comment_text)
   check_parsing_callback(
     comment_reader(),
-    @treesitter.TextCallback::new(_ => [text[0:3], text[3:4], text[4:]].iter()),
+    @treesitter.TextCallback(_ => [text[0:3], text[3:4], text[4:]].iter()),
   )
   // An empty chunk sequence is the empty text, which does not match.
   guard parse_text(text) is Some((tree, language)) else { return }
-  let query = @treesitter.Query::new(
+  let query = @treesitter.Query(
     language, "((comment) @c (#eq? @c \"// comment\"))",
   )
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(
     query,
     tree.root_node(),
-    @treesitter.TextCallback::new(_ => Iter::empty()),
+    @treesitter.TextCallback(_ => Iter::empty()),
   )
   assert_true(captures.next() is None)
 }

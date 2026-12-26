@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping cpp: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|T1 a = b < c > d;
@@ -34,8 +34,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_cpp.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_cpp.highlight_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_cpp.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_cpp.highlight_query))
+  ignore(@treesitter.Query(language, @tree_sitter_cpp.tags_query))
 }
 
 ///|

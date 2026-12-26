@@ -14,7 +14,7 @@ priv struct SymbolIndexer {
 }
 
 ///|
-fn SymbolIndexer::new(
+fn SymbolIndexer::SymbolIndexer(
   syntax_grammar : SyntaxGrammar,
   lexical_grammar : LexicalGrammar,
 ) -> SymbolIndexer {
@@ -96,8 +96,8 @@ pub fn build_tables(
   optimizations : OptLevel,
   diagnostics : Array[Diagnostic],
 ) -> Tables raise {
-  let item_key_map = ItemKeyMap::new(syntax_grammar, str_pool)
-  let item_set_builder = ParseItemSetBuilder::new(
+  let item_key_map = ItemKeyMap(syntax_grammar, str_pool)
+  let item_set_builder = ParseItemSetBuilder(
     syntax_grammar, lexical_grammar, inlines, item_key_map,
   )
   let following_tokens = get_following_tokens(
@@ -106,10 +106,8 @@ pub fn build_tables(
   let (parse_table, parse_state_info) = build_parse_table(
     syntax_grammar, lexical_grammar, item_set_builder, variable_info, str_pool, diagnostics,
   )
-  let token_conflict_map = TokenConflictMap::new(
-    lexical_grammar, following_tokens,
-  )
-  let coincident_token_index = CoincidentTokenIndex::new(
+  let token_conflict_map = TokenConflictMap(lexical_grammar, following_tokens)
+  let coincident_token_index = CoincidentTokenIndex(
     parse_table,
     lexical_grammar,
     syntax_grammar.word_token,
@@ -160,8 +158,8 @@ fn get_following_tokens(
   builder : ParseItemSetBuilder,
 ) -> Array[TokenSet] {
   let n_terminals = lexical_grammar.variables.length()
-  let result = Array::makei(n_terminals, _ => TokenSet::new())
-  let all_tokens = TokenSet::new()
+  let result = Array::makei(n_terminals, _ => TokenSet())
+  let all_tokens = TokenSet()
   for i in 0..<result.length() {
     all_tokens.insert(Symbol::terminal(i))
   }
@@ -206,7 +204,7 @@ fn populate_error_state(
 
   // First identify the *conflict-free tokens*: tokens that do not overlap with
   // any other token in any way, besides matching exactly the same string.
-  let conflict_free_tokens = TokenSet::new()
+  let conflict_free_tokens = TokenSet()
   for i in 0..<n {
     for j in 0..<n {
       if j != i &&
@@ -219,7 +217,7 @@ fn populate_error_state(
       conflict_free_tokens.insert(Symbol::terminal(i))
     }
   }
-  let recover_entry = ActionListId::new(
+  let recover_entry = ActionListId(
     parse_table.action_lists.push([Recover]),
     false,
   )
@@ -330,9 +328,9 @@ fn populate_external_lex_states(
 
   // Ensure that external lex state 0 represents the absence of any
   // external tokens.
-  parse_table.external_lex_states.push(TokenSet::new())
+  parse_table.external_lex_states.push(TokenSet())
   for state in parse_table.states {
-    let external_tokens = TokenSet::new()
+    let external_tokens = TokenSet()
     for k in 0..<state.terminal_entries.len() {
       let token = state.terminal_entries.symbol_at(k)
       match token.kind {
@@ -369,15 +367,15 @@ fn identify_keywords(
   let word_token_index = match word_token {
     Some({ kind: Terminal, index, }) => index
     // An external token has no lexical rule to compare with keywords.
-    None | Some({ kind: External, .. }) => return TokenSet::new()
+    None | Some({ kind: External, .. }) => return TokenSet()
     // INVARIANT: Token extraction rejects a non-terminal word token.
     Some(_) => abort("unreachable")
   }
-  let cursor = NfaCursor::new(lexical_grammar.nfa, [])
+  let cursor = NfaCursor(lexical_grammar.nfa, [])
 
   // First find all of the candidate keyword tokens: tokens that start with
   // letters or underscore and can match the same string as a word token.
-  let keyword_candidates = TokenSet::new()
+  let keyword_candidates = TokenSet()
   for i, variable in lexical_grammar.variables {
     cursor.reset([variable.start_state])
     if all_chars_are_alphabetical(cursor) &&
@@ -390,7 +388,7 @@ fn identify_keywords(
 
   // Exclude keyword candidates that shadow another keyword candidate.
   let candidate_terminals = keyword_candidates.terminals()
-  let keywords = TokenSet::new()
+  let keywords = TokenSet()
   for token in candidate_terminals {
     for other in candidate_terminals {
       if other != token &&
@@ -405,7 +403,7 @@ fn identify_keywords(
 
   // Exclude keyword candidates for which substituting the keyword capture
   // token would introduce new lexical conflicts with other tokens.
-  let result = TokenSet::new()
+  let result = TokenSet()
   for token in keywords.terminals() {
     for other_index in 0..<lexical_grammar.variables.length() {
       if keyword_candidates.contains(Symbol::terminal(other_index)) {

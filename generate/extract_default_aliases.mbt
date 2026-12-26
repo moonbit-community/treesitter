@@ -7,13 +7,13 @@ priv struct SymbolStatus {
 }
 
 ///|
-fn SymbolStatus::new() -> SymbolStatus {
+fn SymbolStatus::SymbolStatus() -> SymbolStatus {
   { aliases: [], appears_unaliased: false, }
 }
 
 ///|
 fn symbol_status_list(len : Int32) -> Array[SymbolStatus] {
-  Array::makei(len, _ => SymbolStatus::new())
+  Array::makei(len, _ => SymbolStatus())
 }
 
 ///|

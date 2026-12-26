@@ -293,10 +293,10 @@ pub struct TestResultHierarchy {
   root_group : Array[TestResult]
   traversal_idxs : Array[Int32]
 }
+pub fn TestResultHierarchy::TestResultHierarchy() -> Self
 pub fn TestResultHierarchy::add_case(Self, TestResult) -> Unit
 pub fn TestResultHierarchy::add_group(Self, String) -> Unit
 pub fn TestResultHierarchy::iter(Self) -> Array[(Int32, TestResult)]
-pub fn TestResultHierarchy::new() -> Self
 pub fn TestResultHierarchy::pop_traversal(Self) -> Unit
 
 #derive(Eq)
@@ -321,7 +321,7 @@ pub struct TestSummary {
   update : Bool
   json : Bool
 }
-pub fn TestSummary::new(TestStats, Bool, Bool, Bool) -> Self
+pub fn TestSummary::TestSummary(TestStats, Bool, Bool, Bool) -> Self
 pub fn TestSummary::to_json(Self) -> @json.Json
 pub impl Show for TestSummary
 

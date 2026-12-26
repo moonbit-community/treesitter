@@ -585,7 +585,7 @@ fn[P] Stack::iter(
 
 ///|
 /// `ts_stack_new`.
-pub fn Stack::new() -> Stack {
+pub fn Stack::Stack() -> Stack {
   let self : Stack = {
     heads: [],
     slices: [],

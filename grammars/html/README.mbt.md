@@ -41,7 +41,7 @@ import {
 ///|
 test "parse html" {
   let language = @tree_sitter_html.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|<span>Hello</span>

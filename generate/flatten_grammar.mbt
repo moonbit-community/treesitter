@@ -119,7 +119,7 @@ priv struct FlattenState {
 }
 
 ///|
-fn FlattenState::new() -> FlattenState {
+fn FlattenState::FlattenState() -> FlattenState {
   {
     steps: [],
     choices: { decisions: [], arities: [], depth: 0, },
@@ -424,7 +424,7 @@ fn assemble_syntax_grammar(
     TokenSet::from_array(set.1)
   })
   if reserved_word_sets.is_empty() {
-    reserved_word_sets.push(TokenSet::new())
+    reserved_word_sets.push(TokenSet())
   }
   // `zip`: as long as the shorter of the two.
   let variables : Array[SyntaxVariable] = []

@@ -227,18 +227,18 @@ pub(all) struct ActionListId {
   index : Int32
   reusable : Bool
 }
-pub fn ActionListId::new(Int32, Bool) -> Self
+pub fn ActionListId::ActionListId(Int32, Bool) -> Self
 pub fn ActionListId::with_reusable(Self, Bool) -> Self
 
 pub struct ActionListPool {
   mut lists : Array[Array[ParseAction]]
 }
+pub fn ActionListPool::ActionListPool() -> Self
 pub fn ActionListPool::canonicalize(Self, Array[ParseState]) -> Unit
 pub fn ActionListPool::get(Self, ActionListId) -> Array[ParseAction]
 pub fn ActionListPool::get_index(Self, Int32) -> Array[ParseAction]
 pub fn ActionListPool::intern(Self, Map[Array[ParseAction], Int32], Array[ParseAction]) -> Int32
 pub fn ActionListPool::len(Self) -> Int32
-pub fn ActionListPool::new() -> Self
 pub fn ActionListPool::push(Self, Array[ParseAction]) -> Int32
 
 #derive(Compare, Eq, Hash, @debug.Debug)
@@ -267,13 +267,13 @@ pub(all) enum Associativity {
 }
 
 type BitVec
+pub fn BitVec::BitVec() -> Self
 pub fn BitVec::at(Self, Int32) -> Bool
 pub fn BitVec::copy(Self) -> Self
 pub fn BitVec::get(Self, Int32) -> Bool?
 pub fn BitVec::insert_all(Self, Self) -> Bool
 pub fn BitVec::last(Self) -> Bool?
 pub fn BitVec::len(Self) -> Int32
-pub fn BitVec::new() -> Self
 pub fn BitVec::pop(Self) -> Bool?
 pub fn BitVec::resize(Self, Int32, Bool) -> Unit
 pub fn BitVec::set(Self, Int32, Bool) -> Unit
@@ -398,10 +398,10 @@ pub(all) struct InlinedProductionMap {
   mut fully_inlined : Map[Int32, InlinedProductionRange]
   mut fully_inlined_ids : Array[Int32]
 }
+pub fn InlinedProductionMap::InlinedProductionMap() -> Self
 pub fn InlinedProductionMap::discard_fully_inlined(Self) -> Unit
 pub fn InlinedProductionMap::fully_inlined_prod_ids(Self, Int32) -> ArrayView[Int32]?
 pub fn InlinedProductionMap::inlined_prod_ids(Self, Int32, Int32) -> Array[Int32]?
-pub fn InlinedProductionMap::new() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct InlinedProductionRange {
@@ -422,7 +422,7 @@ pub(all) struct InputGrammar {
   mut word_name : StrId?
   mut precedence_orderings : Array[Array[PrecedenceEntry]]
 }
-pub fn InputGrammar::new() -> Self
+pub fn InputGrammar::InputGrammar() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Interpretation {
@@ -451,20 +451,20 @@ pub(all) struct LexState {
   mut eof_action : AdvanceAction?
   mut advance_actions : Array[(CharacterSet, AdvanceAction)]
 }
-pub fn LexState::new() -> Self
+pub fn LexState::LexState() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct LexTable {
   mut states : Array[LexState]
 }
-pub fn LexTable::new() -> Self
+pub fn LexTable::LexTable() -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct LexicalGrammar {
   nfa : Nfa
   variables : Array[LexicalVariable]
 }
-pub fn LexicalGrammar::new() -> Self
+pub fn LexicalGrammar::LexicalGrammar() -> Self
 pub fn LexicalGrammar::variable_index_for_nfa_state(Self, Int32) -> Int32
 pub fn LexicalGrammar::variable_indices_for_nfa_states(Self, ArrayView[Int32]) -> Array[Int32]
 
@@ -498,17 +498,17 @@ pub(all) struct MetadataParams {
 pub(all) struct Nfa {
   states : Array[NfaState]
 }
+pub fn Nfa::Nfa() -> Self
 pub fn Nfa::last_state_id(Self) -> Int32
-pub fn Nfa::new() -> Self
 
 pub struct NfaCursor {
   mut state_ids : Array[Int32]
   // private fields
 }
+pub fn NfaCursor::NfaCursor(Nfa, Array[Int32]) -> Self
 pub fn NfaCursor::add_states(Self, Array[Int32]) -> Unit
 pub fn NfaCursor::completions(Self) -> Array[(Int32, Int32)]
 pub fn NfaCursor::force_reset(Self, Array[Int32]) -> Unit
-pub fn NfaCursor::new(Nfa, Array[Int32]) -> Self
 pub fn NfaCursor::reset(Self, Array[Int32]) -> Unit
 pub fn NfaCursor::state_ids(Self) -> Array[Int32]
 pub fn NfaCursor::transition_chars(Self) -> Array[(CharacterSet, Bool)]
@@ -571,12 +571,13 @@ pub(all) struct ParseState {
   mut core_id : Int32
   mut has_eof_gated_reduce : Bool
 }
+pub fn ParseState::ParseState() -> Self
 pub fn ParseState::is_end_of_non_terminal_extra(Self) -> Bool
-pub fn ParseState::new() -> Self
 pub fn ParseState::referenced_states(Self, ActionListPool) -> Array[Int32]
 pub fn ParseState::update_nonterminal_references(Self, (Int32, Self) -> Int32) -> Unit
 
 type ParseStateEntries[V]
+pub fn[V] ParseStateEntries::ParseStateEntries() -> Self[V]
 pub fn[V] ParseStateEntries::clear(Self[V]) -> Unit
 pub fn[V] ParseStateEntries::contains_key(Self[V], Symbol) -> Bool
 pub fn[V] ParseStateEntries::copy(Self[V]) -> Self[V]
@@ -587,7 +588,6 @@ pub fn[V] ParseStateEntries::insert_if_missing(Self[V], Symbol, V) -> Unit
 pub fn[V] ParseStateEntries::items(Self[V]) -> Array[(Symbol, V)]
 pub fn[V] ParseStateEntries::keys(Self[V]) -> Array[Symbol]
 pub fn[V] ParseStateEntries::len(Self[V]) -> Int32
-pub fn[V] ParseStateEntries::new() -> Self[V]
 pub fn[V] ParseStateEntries::push(Self[V], Symbol, V) -> Unit
 pub fn[V] ParseStateEntries::retain(Self[V], (Symbol, V) -> Bool) -> Unit
 pub fn[V] ParseStateEntries::set_index(Self[V], Int32, Symbol, V) -> Unit
@@ -604,7 +604,7 @@ pub(all) struct ParseTable {
   mut max_aliased_production_length : Int32
   mut external_lex_states : Array[TokenSet]
 }
-pub fn ParseTable::new() -> Self
+pub fn ParseTable::ParseTable() -> Self
 pub fn ParseTable::remap_terminal_references(Self, (Int32) -> Int32) -> Unit
 
 #derive(Compare, Eq, @debug.Debug)
@@ -682,7 +682,7 @@ pub(all) struct ProductionStore {
   productions : Array[Production]
   var_prods : Array[(Int32, Int32)]
 }
-pub fn ProductionStore::new() -> Self
+pub fn ProductionStore::ProductionStore() -> Self
 pub fn ProductionStore::production(Self, Int32) -> ProdRef
 
 #derive(Eq, @debug.Debug)
@@ -779,6 +779,7 @@ pub struct RulePool {
   str_pool : StrPool
   // private fields
 }
+pub fn RulePool::RulePool() -> Self
 pub fn RulePool::alias(Self, RuleId, StrId, Bool) -> RuleId
 pub fn RulePool::blank(Self) -> RuleId
 pub fn RulePool::child_slice(Self, RuleIdRange) -> ArrayView[RuleId]
@@ -789,7 +790,6 @@ pub fn RulePool::field(Self, StrId, RuleId) -> RuleId
 pub fn RulePool::immediate_token(Self, RuleId) -> RuleId
 pub fn RulePool::intern(Self, StringView) -> StrId
 pub fn RulePool::named_symbol(Self, StrId) -> RuleId
-pub fn RulePool::new() -> Self
 pub fn RulePool::node(Self, RuleId) -> Rule
 pub fn RulePool::node_count(Self) -> Int32
 pub fn RulePool::params(Self, ParamsId) -> MetadataParams
@@ -830,9 +830,9 @@ pub fn StrId::index(Self) -> Int32
 pub fn StrId::raw(Self) -> Int32
 
 type StrPool
+pub fn StrPool::StrPool() -> Self
 pub fn StrPool::get(Self, String) -> StrId?
 pub fn StrPool::intern(Self, StringView) -> StrId
-pub fn StrPool::new() -> Self
 pub fn StrPool::resolve(Self, StrId) -> String
 
 #derive(Compare, Eq, @debug.Debug)
@@ -894,6 +894,7 @@ pub(all) struct Tables {
 }
 
 type TokenSet
+pub fn TokenSet::TokenSet() -> Self
 pub fn TokenSet::contains(Self, Symbol) -> Bool
 pub fn TokenSet::contains_terminal(Self, Int32) -> Bool
 pub fn TokenSet::copy(Self) -> Self
@@ -905,7 +906,6 @@ pub fn TokenSet::insert_all_terminals(Self, Self) -> Bool
 pub fn TokenSet::is_empty(Self) -> Bool
 pub fn TokenSet::iter(Self) -> Array[Symbol]
 pub fn TokenSet::len(Self) -> Int32
-pub fn TokenSet::new() -> Self
 pub fn TokenSet::remove(Self, Symbol) -> Bool
 pub fn TokenSet::terminal_bits_words(Self) -> Array[UInt64]
 pub fn TokenSet::terminals(Self) -> Array[Int32]

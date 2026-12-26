@@ -28,13 +28,10 @@ fn load(
   let raw = @language.Language::from_compact_base64(tables) catch {
     e => abort(Show::to_string(e))
   }
-  let language = if raw.external_token_count > 0 {
-    @treesitter.Language::new(
-      raw,
-      external_scanner?=@scanners.scanner_for(raw.name),
-    )
+  let language : @treesitter.Language = if raw.external_token_count > 0 {
+    Language(raw, external_scanner?=@scanners.scanner_for(raw.name))
   } else {
-    @treesitter.Language::new(raw)
+    Language(raw)
   }
   cache.val = Some(language)
   language

@@ -1,6 +1,6 @@
 ///|
 test "StrPool tracks its UTF-8 size" {
-  let pool = StrPool::new()
+  let pool = StrPool()
   inspect(pool.buf_len, content="3")
   ignore(pool.intern("é😀"))
   inspect(pool.buf_len, content="9")
@@ -15,7 +15,7 @@ test "StrPool tracks its UTF-8 size" {
 
 ///|
 test "panic StrPool rejects more than u32::MAX bytes" {
-  let pool = StrPool::new()
+  let pool = StrPool()
   pool.buf_len = 0xFFFFFFFEL
   ignore(pool.intern("ab"))
 }

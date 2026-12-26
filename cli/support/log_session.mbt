@@ -23,7 +23,7 @@ pub async fn print_tree_graph(
   path : String,
   open_log : Bool,
 ) -> Unit {
-  let session = LogSession::new(path, open_log)
+  let session = LogSession(path, open_log)
   defer @async.protect_from_cancel(() => session.close())
   let graph = StringBuilder()
   tree.print_dot_graph(graph)
@@ -36,7 +36,7 @@ pub async fn log_graphs(
   path : String,
   open_log : Bool,
 ) -> LogSession {
-  let session = LogSession::new(path, open_log)
+  let session = LogSession(path, open_log)
   parser.print_dot_graphs(s => session.write_graph(s))
   session
 }
@@ -49,7 +49,7 @@ pub(all) suberror DotSpawnError {
 }
 
 ///|
-async fn LogSession::new(path : String, open_log : Bool) -> LogSession {
+async fn LogSession::LogSession(path : String, open_log : Bool) -> LogSession {
   // `File::create(path)` and `write_all(HTML_HEADER)`: the file becomes
   // dot's standard output, after the header.
   let dot_file = @fs.open(

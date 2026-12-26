@@ -11,7 +11,7 @@ test "language_php parses a sample" {
     println("note: skipping php: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|<?php
@@ -36,7 +36,7 @@ test "language_php_only parses a sample" {
     println("note: skipping php_only: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|if ($a==0) {
@@ -57,17 +57,17 @@ test "language_php_only parses a sample" {
 ///|
 test "language_php queries compile" {
   let language = @tree_sitter_php.language_php()
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.injections_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.tags_query))
 }
 
 ///|
 test "language_php_only queries compile" {
   let language = @tree_sitter_php.language_php_only()
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.injections_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_php.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_php.tags_query))
 }
 
 ///|

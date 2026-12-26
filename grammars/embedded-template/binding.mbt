@@ -26,7 +26,7 @@ fn load(
   let raw = @language.Language::from_compact_base64(tables) catch {
     e => abort(Show::to_string(e))
   }
-  let language = @treesitter.Language::new(raw)
+  let language : @treesitter.Language = Language(raw)
   cache.val = Some(language)
   language
 }

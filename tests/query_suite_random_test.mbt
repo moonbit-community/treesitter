@@ -4,9 +4,9 @@
 ///|
 async test "query_random" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   cursor.set_match_limit(64)
 
   // include_str!("helpers/query_helpers.rs")
@@ -26,7 +26,7 @@ async test "query_random" {
     let (pattern_ast, _) = Pattern::random_pattern_in_tree(pattern_tree, rand)
     let pattern = Show::to_string(pattern_ast)
     let expected_matches = pattern_ast.matches_in_tree(test_tree)
-    let query = @treesitter.Query::new(language, pattern) catch {
+    let query = @treesitter.Query(language, pattern) catch {
       e =>
         fail(
           "failed to build query for pattern \{pattern}. seed: \{seed}\n\{e}",

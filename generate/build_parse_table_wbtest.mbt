@@ -34,7 +34,7 @@ test "auxiliary context lookup" {
   //   source_file: • repeat('x') block
   //   block: '{' • repeat('y') '}' repeat('x')
   //   block: '{' repeat('y') '}' • repeat('x')
-  let contexts = AuxiliarySymbolContexts::new()
+  let contexts = AuxiliarySymbolContexts()
   let first = contexts.push(grammar, None, [
     auxiliary_use(x_repeat, source_file),
   ])

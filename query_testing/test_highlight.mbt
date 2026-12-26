@@ -118,10 +118,10 @@ pub fn get_highlight_positions(
       Ok(HighlightStart(h)) => highlight_stack.push(h)
       Ok(HighlightEnd) => ignore(highlight_stack.pop())
       Ok(Source(start~, end~)) => {
-        let mut start_position = @treesitter.Point::new(row, column)
+        let mut start_position = @treesitter.Point(row, column)
         while byte_offset < end {
           if byte_offset <= start {
-            start_position = @treesitter.Point::new(row, column)
+            start_position = Point(row, column)
           }
           if char_indices.get(next_char) is Some((i, c)) {
             next_char += 1
@@ -139,10 +139,7 @@ pub fn get_highlight_positions(
         }
         if highlight_stack.last() is Some(highlight) {
           let utf8_start_position = to_utf8_point(start_position, source)
-          let utf8_end_position = to_utf8_point(
-            @treesitter.Point::new(row, column),
-            source,
-          )
+          let utf8_end_position = to_utf8_point(Point(row, column), source)
           result.push((utf8_start_position, utf8_end_position, highlight))
         }
       }

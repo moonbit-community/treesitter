@@ -44,9 +44,9 @@ pub(all) struct Grammar {
   word : String?
   reserved : Map[String, Array[Rule]]
 }
+pub fn Grammar::Grammar(String, Array[(String, Rule)], extras? : Array[Rule], externals? : Array[Rule], conflicts? : Array[Array[String]], precedences? : Array[Array[Rule]], inline_rules? : Array[String], supertypes? : Array[String], word? : String, reserved? : Map[String, Array[Rule]]) -> Self
 pub fn Grammar::equal(Self, Self) -> Bool
 pub fn Grammar::from_json(@json.Json) -> Self raise GrammarError
-pub fn Grammar::new(String, Array[(String, Rule)], extras? : Array[Rule], externals? : Array[Rule], conflicts? : Array[Array[String]], precedences? : Array[Array[Rule]], inline_rules? : Array[String], supertypes? : Array[String], word? : String, reserved? : Map[String, Array[Rule]]) -> Self
 pub fn Grammar::not_equal(Self, Self) -> Bool
 pub fn Grammar::parse(StringView) -> Self raise
 #deprecated

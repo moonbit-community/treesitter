@@ -37,7 +37,7 @@ async fn main {
       is { "p": String(pattern), "t": Array(texts), .. } else {
       abort("bad corpus line")
     }
-    let regex = @regex.Regex::new(pattern, utf8=mode == "find-utf8") catch {
+    let regex = @regex.Regex(pattern, utf8=mode == "find-utf8") catch {
       _ => {
         println("ERR")
         continue

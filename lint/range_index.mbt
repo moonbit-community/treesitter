@@ -17,7 +17,7 @@ priv struct RangeIndex {
 }
 
 ///|
-fn RangeIndex::new(ranges : Array[Range]) -> RangeIndex {
+fn RangeIndex::RangeIndex(ranges : Array[Range]) -> RangeIndex {
   let order = Array::makei(ranges.length(), i => i)
   order.sort_by((a, b) => ranges[a].start.compare(ranges[b].start))
   let last_ends = Array::make(ranges.length(), 0)

@@ -100,7 +100,7 @@ test "extraction" {
 test "start_rule_is_token" {
   // The start rule is a bare token. The token is extracted, but the start
   // rule is never absorbed. It stays as a reference to terminal 0.
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = str(pool, "hello")
   let grammar = pool_grammar(pool, [{ name: pool.intern("rule_0"), root: r0, }])
   let (_, lexical_grammar) = extract(grammar)
@@ -117,7 +117,7 @@ test "start_rule_is_token" {
 
 ///|
 test "extracting_extra_symbols" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = str(pool, "x")
   let comment = pat(pool, "//.*")
   let sep = str(pool, " ")
@@ -133,7 +133,7 @@ test "extracting_extra_symbols" {
 
 ///|
 test "extract_externals" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   // rule_0: seq(external_0, "a", rule_1, rule_2)
   let r0 = {
     let e = n_sym(pool, "external_0")
@@ -175,7 +175,7 @@ test "extract_externals" {
 
 ///|
 test "extraction_on_hidden_terminal" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = n_sym(pool, "_rule_1")
   let r1 = str(pool, "a")
   let grammar = pool_grammar(pool, [
@@ -517,7 +517,7 @@ test "token_body_shared_with_syntax_reversed" {
 
 ///|
 test "separator_body_shared_with_syntax" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let a = leaf(pool, "a")
   let b = leaf(pool, "b")
   let shared = pool.seq([a, b])
@@ -535,7 +535,7 @@ test "separator_body_shared_with_syntax" {
 
 ///|
 test "shared_extra_symbol_is_renumbered_once" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let target_ref = named(pool, "target")
   let program = {
     let kw = named(pool, "kw")

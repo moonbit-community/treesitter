@@ -44,7 +44,7 @@ import {
 ///|
 test "parse javascript" {
   let language = @tree_sitter_javascript.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|({a, b: c.d, ...e[f]} = object);

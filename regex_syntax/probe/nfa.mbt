@@ -101,7 +101,7 @@ fn nfa_run(text : String) -> String raise {
       collect(rule, candidates)
     }
   }
-  let pool = @generate.RulePool::new()
+  let pool = @generate.RulePool()
   let vars : Array[@generate.LexicalToken] = []
   for c in candidates {
     if convert(pool, c) is Some(root) {

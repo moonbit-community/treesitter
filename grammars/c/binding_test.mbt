@@ -7,7 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_c.language())
   assert_eq(language.name(), Some("c"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|// this is a macro
@@ -23,8 +23,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_c.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_c.highlight_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_c.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_c.highlight_query))
+  ignore(@treesitter.Query(language, @tree_sitter_c.tags_query))
 }
 
 ///|

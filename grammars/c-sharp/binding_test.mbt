@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping c-sharp: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|[assembly: Single]
@@ -27,10 +27,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_c_sharp.language()
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_c_sharp.highlights_query),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_c_sharp.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_c_sharp.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_c_sharp.tags_query))
 }
 
 ///|

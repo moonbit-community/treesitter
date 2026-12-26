@@ -15,7 +15,7 @@ let buffer_html_reserve_capacity : Int32 = 10 * 1024
 let buffer_lines_reserve_capacity : Int32 = 1000
 
 ///|
-let standard_capture_names : Array[String] = [
+let standard_capture_names : ReadOnlyArray[String] = [
   "attribute", "boolean", "carriage-return", "comment", "comment.documentation",
   "constant", "constant.builtin", "constructor", "constructor.builtin", "embedded",
   "error", "escape", "function", "function.builtin", "keyword", "markup", "markup.bold",
@@ -192,14 +192,14 @@ fn unbounded_range() -> @treesitter.Range {
   {
     start_byte: 0,
     end_byte: usize_max,
-    start_point: @treesitter.Point::new(0, 0),
-    end_point: @treesitter.Point::new(usize_max, usize_max),
+    start_point: Point(0, 0),
+    end_point: Point(usize_max, usize_max),
   }
 }
 
 ///|
-pub fn Highlighter::new() -> Highlighter {
-  { parser: @treesitter.Parser::new(), cursors: [], }
+pub fn Highlighter::Highlighter() -> Highlighter {
+  { parser: Parser(), cursors: [], }
 }
 
 ///|
@@ -284,7 +284,7 @@ fn utf8_len(s : String) -> Int32 {
 ///
 /// Returns a `HighlightConfiguration` that can then be used with the
 /// `highlight` method.
-pub fn HighlightConfiguration::new(
+pub fn HighlightConfiguration::HighlightConfiguration(
   language : @treesitter.Language,
   name : String,
   highlights_query : String,
@@ -298,7 +298,7 @@ pub fn HighlightConfiguration::new(
 
   // Construct a single query by concatenating the three query strings, but record the
   // range of pattern indices that belong to each individual string.
-  let query = @treesitter.Query::new(language, query_source)
+  let query = @treesitter.Query(language, query_source)
   let mut locals_pattern_index = 0
   let mut highlights_pattern_index = 0
   for i in 0..<query.pattern_count() {
@@ -313,9 +313,7 @@ pub fn HighlightConfiguration::new(
 
   // Construct a separate query just for dealing with the 'combined injections'.
   // Disable the combined injection patterns in the main query.
-  let combined_injections_query = @treesitter.Query::new(
-    language, injection_query,
-  )
+  let combined_injections_query = @treesitter.Query(language, injection_query)
   let mut has_combined_queries = false
   for pattern_index in 0..<locals_pattern_index {
     let settings = query.property_settings(pattern_index)
@@ -494,7 +492,7 @@ fn HighlightIterLayer::new(
           Continue
         }
       }
-      let parse_opts = @treesitter.ParseOptions::new(progress_callback~)
+      let parse_opts = @treesitter.ParseOptions(progress_callback~)
       let tree = match encoding {
         Some(encoding) if encoding == input_encoding_utf16le => {
           let source_code_utf16 = utf16_units(source, little_endian=true)
@@ -531,7 +529,7 @@ fn HighlightIterLayer::new(
       guard tree is Some(tree) else { raise Cancelled }
       let cursor = match highlighter.cursors.pop() {
         Some(cursor) => cursor
-        None => @treesitter.QueryCursor::new()
+        None => QueryCursor()
       }
 
       // Process combined injections.
@@ -642,7 +640,7 @@ fn HighlightIterLayer::intersect_ranges(
   for node in nodes {
     let mut preceding_range : @treesitter.Range = {
       start_byte: 0,
-      start_point: @treesitter.Point::new(0, 0),
+      start_point: Point(0, 0),
       end_byte: node.start_byte(),
       end_point: node.start_position(),
     }
@@ -650,7 +648,7 @@ fn HighlightIterLayer::intersect_ranges(
       start_byte: node.end_byte(),
       start_point: node.end_position(),
       end_byte: usize_max,
-      end_point: @treesitter.Point::new(usize_max, usize_max),
+      end_point: Point(usize_max, usize_max),
     }
     let excluded_ranges = if includes_children {
       [following_range]
@@ -1072,7 +1070,7 @@ pub fn HighlightIter::iter(
 }
 
 ///|
-pub fn HtmlRenderer::new() -> HtmlRenderer {
+pub fn HtmlRenderer::HtmlRenderer() -> HtmlRenderer {
   let result = {
     html: Array(capacity=buffer_html_reserve_capacity),
     line_offsets: Array(capacity=buffer_lines_reserve_capacity),
@@ -1245,7 +1243,7 @@ fn HtmlRenderer::add_text(
   highlights : Array[Highlight],
   attribute_callback : (Highlight, Array[Byte]) -> Unit,
 ) -> Unit {
-  let chunks = @treesitter.LossyUtf8::new(src)
+  let chunks = @treesitter.LossyUtf8(src)
   while chunks.next() is Some(chunk) {
     for c in @utf8.encode(chunk) {
       // Don't render carriage return characters, but allow lone carriage returns (not

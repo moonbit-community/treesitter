@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping python: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|ψ1 = β_γ + Ψ_5
@@ -26,8 +26,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_python.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_python.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_python.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_python.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_python.tags_query))
 }
 
 ///|

@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping moonbit: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|traitalias @quickcheck.Arbitrary
@@ -26,14 +26,10 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_moonbit.language()
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_moonbit.highlights_query),
-  )
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_moonbit.injections_query),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_moonbit.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_moonbit.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_moonbit.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_moonbit.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_moonbit.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_moonbit.tags_query))
 }
 
 ///|

@@ -42,7 +42,7 @@ import {
 ///|
 test "parse verilog" {
   let language = @tree_sitter_verilog.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|module identifiers();

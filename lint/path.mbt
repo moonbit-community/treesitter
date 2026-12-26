@@ -82,7 +82,7 @@ fn write_literal(regex : StringBuilder, c : Char) -> Unit {
 
 ///|
 /// The names in `[[:digit:]]`.
-let posix_classes : Array[String] = [
+let posix_classes : ReadOnlyArray[String] = [
   "alnum", "alpha", "blank", "cntrl", "digit", "graph", "lower", "print", "punct",
   "space", "upper", "xdigit",
 ]
@@ -171,7 +171,7 @@ pub fn PathGlob::new(source : String) -> Result[PathGlob, String] {
     return Err("the path pattern `\{source}` is empty")
   }
   let start = if glob.has_prefix("/") { "" } else { "(?:.*/)?" }
-  let regex = @regex.Regex::new("(?s)^\{start}\{glob_regex(body)}(?:/.*)?$") catch {
+  let regex = @regex.Regex("(?s)^\{start}\{glob_regex(body)}(?:/.*)?$") catch {
     _ => return Err("invalid path pattern `\{source}`")
   }
   Ok({ source, regex, })
@@ -235,7 +235,7 @@ fn IgnorePattern::parse(line : StringView) -> IgnorePattern? {
   if body.is_empty() {
     return None
   }
-  let regex = @regex.Regex::new("(?s)^\{start}\{glob_regex(body)}$") catch {
+  let regex = @regex.Regex("(?s)^\{start}\{glob_regex(body)}$") catch {
     _ => return None
   }
   Some({ regex, negated, directory_only, })
@@ -249,7 +249,7 @@ struct IgnoreRules {
 }
 
 ///|
-pub fn IgnoreRules::new() -> IgnoreRules {
+pub fn IgnoreRules::IgnoreRules() -> IgnoreRules {
   { files: [], }
 }
 
