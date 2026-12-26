@@ -18,7 +18,7 @@ fn whole_source_events(
 ///|
 test "panic html lines with invalid utf-8" {
   // `str::from_utf8(..).unwrap()` panics on the byte the callback writes.
-  let renderer = @highlight.HtmlRenderer::new()
+  let renderer = @highlight.HtmlRenderer()
   renderer.render(whole_source_events(b"a"), b"a", (_, attrs) => {
     attrs.push(0xFF)
   })
@@ -27,7 +27,7 @@ test "panic html lines with invalid utf-8" {
 
 ///|
 test "html lines" {
-  let renderer = @highlight.HtmlRenderer::new()
+  let renderer = @highlight.HtmlRenderer()
   renderer.render(whole_source_events(b"a\nb"), b"a\nb", (_, attrs) => {
     for b in b"class=x" {
       attrs.push(b)
@@ -44,7 +44,7 @@ test "html lines" {
 ///|
 #cfg(not(target="js"))
 test "reset shrinks the buffers to their reserve capacity" {
-  let renderer = @highlight.HtmlRenderer::new()
+  let renderer = @highlight.HtmlRenderer()
   let source = "x\n".repeat(5000)
   let source = @utf8.encode(source)
   renderer.render(whole_source_events(source), source, (_, _) => ())

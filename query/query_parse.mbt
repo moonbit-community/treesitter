@@ -341,7 +341,7 @@ fn Query::parse_pattern(
         )
       }
       branch_step_indices.push(start_index)
-      self.steps.push(QueryStep::new(0, depth, false))
+      self.steps.push(QueryStep(0, depth, false))
       branch_capture_quantifiers.clear()
     }
     ignore(self.steps.pop())
@@ -469,7 +469,7 @@ fn Query::parse_pattern(
         return err_syntax
       }
       // Add a step for the node.
-      self.steps.push(QueryStep::new(symbol, depth, is_immediate))
+      self.steps.push(QueryStep(symbol, depth, is_immediate))
       let step = self.steps[self.steps.length() - 1]
       if self.language.symbol_metadata_of(symbol).supertype {
         step.supertype_symbol = step.symbol
@@ -626,7 +626,7 @@ fn Query::parse_pattern(
     ignore(stream.advance())
     stream.skip_whitespace()
     // Add a step that matches any kind of node
-    self.steps.push(QueryStep::new(wildcard_symbol, depth, is_immediate))
+    self.steps.push(QueryStep(wildcard_symbol, depth, is_immediate))
   } else if stream.next == '"' {
     // Parse a double-quoted anonymous leaf node expression
     let string_start = stream.input
@@ -644,7 +644,7 @@ fn Query::parse_pattern(
       stream.reset(string_start + 1)
       return err_node_type
     }
-    self.steps.push(QueryStep::new(symbol, depth, is_immediate))
+    self.steps.push(QueryStep(symbol, depth, is_immediate))
   } else if stream.is_ident_start() {
     // Parse a field-prefixed pattern
     let field_name = stream.input
@@ -750,14 +750,14 @@ fn Query::parse_pattern(
   }
   match quantifier {
     OneOrMore => {
-      let repeat_step = QueryStep::new(wildcard_symbol, depth, false)
+      let repeat_step = QueryStep(wildcard_symbol, depth, false)
       repeat_step.is_inside_alternation = is_inside_alternation
       repeat_step.alternative_index = starting_step_index & 0xFFFF
       repeat_step.is_pass_through = true
       self.steps.push(repeat_step)
     }
     ZeroOrMore => {
-      let repeat_step = QueryStep::new(wildcard_symbol, depth, false)
+      let repeat_step = QueryStep(wildcard_symbol, depth, false)
       repeat_step.is_inside_alternation = is_inside_alternation
       repeat_step.alternative_index = starting_step_index & 0xFFFF
       repeat_step.is_pass_through = true
@@ -802,7 +802,7 @@ fn query_error_kind(code : Int32) -> QueryErrorKind {
 
 ///|
 /// `ts_query_new`: compile a query from its source (UTF-8 bytes).
-pub fn Query::new(
+pub fn Query::Query(
   language : @language.Language,
   source : Bytes,
 ) -> Query raise QueryError {
@@ -813,9 +813,9 @@ pub fn Query::new(
   let self : Query = {
     steps: [],
     pattern_map: [],
-    captures: SymbolTable::new(),
+    captures: SymbolTable(),
     capture_quantifiers: [],
-    predicate_values: SymbolTable::new(),
+    predicate_values: SymbolTable(),
     predicate_steps: [],
     patterns: [],
     step_offsets: [],
@@ -826,7 +826,7 @@ pub fn Query::new(
     language,
   }
   // Parse all of the S-expressions in the given string.
-  let stream = Stream::new(source)
+  let stream = Stream(source)
   stream.skip_whitespace()
   while stream.input < stream.end {
     let pattern_index = self.patterns.length()
@@ -843,7 +843,7 @@ pub fn Query::new(
     let mut error_type = self.parse_pattern(
       stream, 0, 0, false, false, capture_quantifiers,
     )
-    self.steps.push(QueryStep::new(0, pattern_done_marker, false))
+    self.steps.push(QueryStep(0, pattern_done_marker, false))
     let pattern = self.patterns[self.patterns.length() - 1]
     self.patterns[self.patterns.length() - 1] = {
       ..pattern,
@@ -967,7 +967,7 @@ pub fn Query::new(
       // Add a dead_end that redirects to the pass through step after the
       // target, so the pattern continues correctly after the cleaned copy
       // matches.
-      let redirect = QueryStep::new(0, target_depth, false)
+      let redirect = QueryStep(0, target_depth, false)
       redirect.is_dead_end = true
       redirect.alternative_index = (target_idx + 1) & 0xFFFF
       self.steps.push(redirect)

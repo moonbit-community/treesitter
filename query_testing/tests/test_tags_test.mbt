@@ -10,7 +10,7 @@ async test "tags_test_with_basic_test" {
     "",
   ].join("\n")
   let assertions = @query_testing.parse_position_comments(
-    @treesitter.Parser::new(),
+    Parser(),
     language,
     utf8(source),
   )
@@ -20,7 +20,7 @@ async test "tags_test_with_basic_test" {
     assertion(5, 11, 1, false, "reference.call"),
     assertion(5, 13, 1, true, "variable.parameter"),
   ])
-  let tags_context = @tags.TagsContext::new()
+  let tags_context = @tags.TagsContext()
   let tag_positions = @query_testing.get_tag_positions(
     tags_context,
     config,
@@ -87,7 +87,7 @@ async test "fixture grammar assertion tests" {
         return
       }
       @query_testing.test_highlight(
-        @highlight.Highlighter::new(),
+        Highlighter(),
         config,
         names,
         _ => None,
@@ -97,7 +97,7 @@ async test "fixture grammar assertion tests" {
       }
     } else {
       guard @fixtures.get_tags_config(name) is Some(config) else { return }
-      @query_testing.test_tag(@tags.TagsContext::new(), config, source).to_string() catch {
+      @query_testing.test_tag(TagsContext(), config, source).to_string() catch {
         e => Show::to_string(e)
       }
     }

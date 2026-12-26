@@ -33,7 +33,10 @@ pub(all) struct ActionListId {
 }
 
 ///|
-pub fn ActionListId::new(index : Int32, reusable : Bool) -> ActionListId {
+pub fn ActionListId::ActionListId(
+  index : Int32,
+  reusable : Bool,
+) -> ActionListId {
   { index, reusable, }
 }
 
@@ -51,7 +54,7 @@ pub struct ActionListPool {
 }
 
 ///|
-pub fn ActionListPool::new() -> ActionListPool {
+pub fn ActionListPool::ActionListPool() -> ActionListPool {
   { lists: [], }
 }
 
@@ -124,7 +127,7 @@ pub fn ActionListPool::canonicalize(
         new_index = self.intern(ids, old_lists[old_index])
         old_to_new[old_index] = new_index
       }
-      entries.set_value_at(i, ActionListId::new(new_index, id.reusable))
+      entries.set_value_at(i, ActionListId(new_index, id.reusable))
     }
   }
 }
@@ -138,7 +141,7 @@ struct ParseStateEntries[V] {
 }
 
 ///|
-pub fn[V] ParseStateEntries::new() -> ParseStateEntries[V] {
+pub fn[V] ParseStateEntries::ParseStateEntries() -> ParseStateEntries[V] {
   { syms: [], vals: [], }
 }
 
@@ -326,12 +329,12 @@ pub(all) struct ParseState {
 }
 
 ///|
-pub fn ParseState::new() -> ParseState {
+pub fn ParseState::ParseState() -> ParseState {
   {
     id: 0,
-    terminal_entries: ParseStateEntries::new(),
-    nonterminal_entries: ParseStateEntries::new(),
-    reserved_words: TokenSet::new(),
+    terminal_entries: ParseStateEntries(),
+    nonterminal_entries: ParseStateEntries(),
+    reserved_words: TokenSet(),
     lex_state_id: 0,
     external_lex_state_id: 0,
     core_id: 0,
@@ -416,10 +419,10 @@ pub(all) struct ParseTable {
 }
 
 ///|
-pub fn ParseTable::new() -> ParseTable {
+pub fn ParseTable::ParseTable() -> ParseTable {
   {
     states: [],
-    action_lists: ActionListPool::new(),
+    action_lists: ActionListPool(),
     symbols: [],
     production_infos: [],
     max_aliased_production_length: 0,
@@ -468,7 +471,7 @@ pub(all) struct LexState {
 }
 
 ///|
-pub fn LexState::new() -> LexState {
+pub fn LexState::LexState() -> LexState {
   { accept_action: None, eof_action: None, advance_actions: [], }
 }
 
@@ -479,6 +482,6 @@ pub(all) struct LexTable {
 }
 
 ///|
-pub fn LexTable::new() -> LexTable {
+pub fn LexTable::LexTable() -> LexTable {
   { states: [], }
 }

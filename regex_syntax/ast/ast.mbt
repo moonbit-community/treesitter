@@ -231,14 +231,14 @@ pub impl Compare for Span with fn compare(self, other) {
 
 ///|
 /// Create a new span with the given positions.
-pub fn Span::new(start : Position, end : Position) -> Span {
+pub fn Span::Span(start : Position, end : Position) -> Span {
   { start, end, }
 }
 
 ///|
 /// Create a new span using the given position as the start and end.
 pub fn Span::splat(pos : Position) -> Span {
-  Span::new(pos, pos)
+  Span(pos, pos)
 }
 
 ///|
@@ -269,7 +269,11 @@ pub fn Span::is_empty(self : Span) -> Bool {
 
 ///|
 /// Create a new position with the given information.
-pub fn Position::new(offset : Int32, line : Int32, column : Int32) -> Position {
+pub fn Position::Position(
+  offset : Int32,
+  line : Int32,
+  column : Int32,
+) -> Position {
   { offset, line, column, }
 }
 

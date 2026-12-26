@@ -45,15 +45,15 @@ pub struct TagsConfiguration {
   query : @treesitter.Query
   // private fields
 }
-pub fn TagsConfiguration::new(@treesitter.Language, String, String) -> Self raise TagsError
+pub fn TagsConfiguration::TagsConfiguration(@treesitter.Language, String, String) -> Self raise TagsError
 pub fn TagsConfiguration::syntax_type_name(Self, Int32) -> String
 
 pub struct TagsContext {
   parser : @treesitter.Parser
   // private fields
 }
+pub fn TagsContext::TagsContext() -> Self
 pub fn TagsContext::generate_tags(Self, TagsConfiguration, Bytes, cancellation_flag? : @ref.Ref[Int32]) -> (TagsIter, Bool) raise TagsError
-pub fn TagsContext::new() -> Self
 pub fn TagsContext::parser(Self) -> @treesitter.Parser
 
 type TagsIter

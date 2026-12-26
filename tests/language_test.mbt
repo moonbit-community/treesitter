@@ -74,16 +74,16 @@ async test "language accessors" {
   assert_true(language.metadata() is Some(_))
   // A language with external tokens but no scanner cannot be used to parse.
   guard get_language("javascript") is Some(javascript) else { return }
-  let unparseable = @treesitter.Language::new(javascript.raw())
+  let unparseable = @treesitter.Language::Language(javascript.raw())
   assert_false(unparseable.is_parseable())
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   try parser.set_language(unparseable) catch {
     e => inspect(e, content="Language cannot be used for parsing.")
   } noraise {
     _ => fail("expected an error")
   }
   let old : @language.Language = { ..language.raw(), abi_version: 12, }
-  try parser.set_language(@treesitter.Language::new(old)) catch {
+  try parser.set_language(Language(old)) catch {
     e =>
       inspect(
         e,

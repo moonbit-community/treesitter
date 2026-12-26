@@ -88,7 +88,7 @@ pub(all) struct Style {
 }
 
 ///|
-pub fn Style::new() -> Style {
+pub fn Style::Style() -> Style {
   {
     fg: None,
     bg: None,
@@ -106,7 +106,7 @@ pub fn Style::fg_color(self : Style, color : Color?) -> Style {
 
 ///|
 pub fn Style::is_plain(self : Style) -> Bool {
-  self == Style::new()
+  self == Style()
 }
 
 ///|
@@ -145,10 +145,10 @@ pub fn Style::render_reset(self : Style) -> String {
 }
 
 ///|
-pub let style_red : Style = Style::new().fg_color(Some(red))
+pub let style_red : Style = Style().fg_color(Some(red))
 
 ///|
-pub let style_yellow : Style = Style::new().fg_color(Some(yellow))
+pub let style_yellow : Style = Style().fg_color(Some(yellow))
 
 ///|
 let color_enabled_cache : Ref[Bool?] = Ref(None)
@@ -182,5 +182,5 @@ pub fn paint_style(style : Style, text : String) -> String {
 ///|
 /// `paint(color, text)`.
 pub fn paint(color : Color?, text : String) -> String {
-  paint_style(Style::new().fg_color(color), text)
+  paint_style(Style().fg_color(color), text)
 }

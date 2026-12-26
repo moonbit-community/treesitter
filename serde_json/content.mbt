@@ -36,7 +36,7 @@ pub fn Content::unexpected(self : Content) -> Unexpected {
 ///|
 /// `ContentVisitor`.
 fn content_visitor() -> Visitor[Content] {
-  Visitor::new(
+  Visitor(
     "any value",
     visit_bool=b => Bool(b),
     visit_i64=i => I64(i),

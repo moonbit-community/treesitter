@@ -64,7 +64,7 @@ priv struct AuxiliaryContext {
 }
 
 ///|
-fn AuxiliarySymbolContexts::new() -> AuxiliarySymbolContexts {
+fn AuxiliarySymbolContexts::AuxiliarySymbolContexts() -> AuxiliarySymbolContexts {
   {
     contexts: [],
     entries: [],
@@ -213,7 +213,7 @@ priv struct ReductionInfos {
 }
 
 ///|
-fn ReductionInfos::new(indexer : SymbolIndexer) -> ReductionInfos {
+fn ReductionInfos::ReductionInfos(indexer : SymbolIndexer) -> ReductionInfos {
   {
     indexer,
     infos: Array::makei(indexer.token_count(), _ => ReductionInfo::default()),
@@ -245,7 +245,7 @@ priv struct SuccessorSets {
 }
 
 ///|
-fn SuccessorSets::new(indexer : SymbolIndexer) -> SuccessorSets {
+fn SuccessorSets::SuccessorSets(indexer : SymbolIndexer) -> SuccessorSets {
   {
     indexer,
     sets: Array::make(indexer.symbol_count(), None),
@@ -269,7 +269,7 @@ fn SuccessorSets::item_set(
         (1UL << (index % 64))
       let set = match self.pool.pop() {
         Some(set) => set
-        None => ParseItemSet::new()
+        None => ParseItemSet()
       }
       self.sets[index] = Some(set)
       set
@@ -325,7 +325,7 @@ priv struct ParseTableEntry {
 }
 
 ///|
-fn ParseTableEntry::new() -> ParseTableEntry {
+fn ParseTableEntry::ParseTableEntry() -> ParseTableEntry {
   { reusable: true, actions: [], }
 }
 
@@ -344,7 +344,9 @@ priv struct TerminalEntryMap {
 }
 
 ///|
-fn TerminalEntryMap::new(indexer : SymbolIndexer) -> TerminalEntryMap {
+fn TerminalEntryMap::TerminalEntryMap(
+  indexer : SymbolIndexer,
+) -> TerminalEntryMap {
   {
     indexer,
     positions: FixedArray::make(indexer.token_count(), -1),
@@ -394,7 +396,7 @@ fn TerminalEntryMap::get_or_insert_new(
     // A spare from an earlier state: `clear` emptied its actions.
     self.values[position]
   } else {
-    let entry = ParseTableEntry::new()
+    let entry = ParseTableEntry()
     self.values.push(entry)
     entry
   }
@@ -671,19 +673,19 @@ pub impl Show for AmbiguousExtraError with fn output(self, f) {
 }
 
 ///|
-fn ParseTableBuilder::new(
+fn ParseTableBuilder::ParseTableBuilder(
   syntax_grammar : SyntaxGrammar,
   lexical_grammar : LexicalGrammar,
   item_set_builder : ParseItemSetBuilder,
   variable_info : Array[VariableInfo],
   str_pool : StrPool,
 ) -> ParseTableBuilder {
-  let symbol_indexer = SymbolIndexer::new(syntax_grammar, lexical_grammar)
+  let symbol_indexer = SymbolIndexer(syntax_grammar, lexical_grammar)
   let actual_conflicts = Map([])
   for conflict in syntax_grammar.expected_conflicts {
     actual_conflicts[conflict.copy()] = ()
   }
-  let parse_table = ParseTable::new()
+  let parse_table = ParseTable::ParseTable()
   parse_table.max_aliased_production_length = 1
   {
     syntax_grammar,
@@ -691,9 +693,9 @@ fn ParseTableBuilder::new(
     item_set_builder,
     variable_info,
     non_terminal_extra_states: [],
-    state_ids_by_item_set: HashIndex::new(),
+    state_ids_by_item_set: HashIndex(),
     item_sets_by_id: [],
-    core_ids_by_core: HashIndex::new(),
+    core_ids_by_core: HashIndex(),
     states_by_core_id: [],
     preceding_symbols_by_id: [],
     production_info_ids_by_prod_id: Array::make(
@@ -702,22 +704,22 @@ fn ParseTableBuilder::new(
     ),
     parse_state_queue: [],
     parse_state_queue_head: 0,
-    auxiliary_contexts: AuxiliarySymbolContexts::new(),
+    auxiliary_contexts: AuxiliarySymbolContexts(),
     actual_conflicts,
     parse_table,
     action_list_ids: {},
     reusable_action_list_ids: [],
     gotos: [],
     shifts: [],
-    lookaheads_with_conflicts: TokenSet::new(),
+    lookaheads_with_conflicts: TokenSet(),
     reduce_symbols: [symbol_end],
     preceding_symbols: [],
     conflicting_items: [],
     conflict_candidates: [],
     str_pool,
-    terminal_entries: TerminalEntryMap::new(symbol_indexer),
-    successor_sets: SuccessorSets::new(symbol_indexer),
-    reduction_infos: ReductionInfos::new(symbol_indexer),
+    terminal_entries: TerminalEntryMap(symbol_indexer),
+    successor_sets: SuccessorSets(symbol_indexer),
+    reduction_infos: ReductionInfos(symbol_indexer),
   }
 }
 
@@ -733,7 +735,7 @@ fn ParseTableBuilder::build(
   })
 
   // Add the error state at index 0.
-  ignore(self.add_parse_state([], None, ParseItemSet::new()))
+  ignore(self.add_parse_state([], None, ParseItemSet()))
 
   // Add the starting state at index 1.
   let end_lookaheads = self.item_set_builder.lookaheads.singleton(symbol_end)
@@ -761,10 +763,10 @@ fn ParseTableBuilder::build(
       let production = self.syntax_grammar.production(prod_id)
       let item_set = non_terminal_extra_item_sets_by_first_terminal.get_or_init(
         production.first_symbol().unwrap(),
-        ParseItemSet::new,
+        () => ParseItemSet(),
       )
       let entry = item_set.insert(
-        ParseItem::new(
+        ParseItem(
           variable_index=extra_index,
           prod_id~,
           step_index=1,
@@ -893,18 +895,18 @@ fn parse_action_hash_mix(acc : UInt32, action : ParseAction) -> UInt32 {
 }
 
 ///|
-/// `ActionListId::new(index, reusable)`.
+/// `ActionListId(index, reusable)`.
 fn ParseTableBuilder::action_list_id(
   self : ParseTableBuilder,
   index : Int32,
   reusable : Bool,
 ) -> ActionListId {
   if !reusable {
-    return ActionListId::new(index, reusable)
+    return ActionListId(index, reusable)
   }
   while self.reusable_action_list_ids.length() <= index {
     self.reusable_action_list_ids.push(
-      ActionListId::new(self.reusable_action_list_ids.length(), true),
+      ActionListId(self.reusable_action_list_ids.length(), true),
     )
   }
   self.reusable_action_list_ids[index]
@@ -968,7 +970,7 @@ fn ParseTableBuilder::add_parse_state(
       let state_id = self.parse_table.states.length()
       let core_id = self.core_id(item_set, state_id)
       self.preceding_symbols_by_id.push(preceding_symbols.copy())
-      let state = ParseState::new()
+      let state = ParseState()
       state.id = state_id
       state.core_id = core_id
       self.parse_table.states.push(state)
@@ -1840,7 +1842,7 @@ fn build_parse_table(
   str_pool : StrPool,
   diagnostics : Array[Diagnostic],
 ) -> (ParseTable, ParseStateInfo) raise ParseTableBuilderError {
-  ParseTableBuilder::new(
+  ParseTableBuilder(
     syntax_grammar, lexical_grammar, item_set_builder, variable_info, str_pool,
   ).build(diagnostics)
 }

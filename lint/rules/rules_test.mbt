@@ -209,7 +209,7 @@ test "nosemgrep" {
 
 ///|
 test "annotations" {
-  let source = @lint.Source::new(
+  let source = @lint.Source(
     @utf8.encode(
       (
         #|(* ruleid: r *)
@@ -451,7 +451,7 @@ test "metadata has valid numbers" {
 
 ///|
 test "forms of annotations" {
-  let source = @lint.Source::new(
+  let source = @lint.Source(
     b"(* ruleid: a*) (* todoruleid: b *) (* ok: c, d *)\nx\n(* ruleid: e *)",
   )
   @debug.assert_eq(@lint.annotations(source).map(a => (a.rule_id, a.line)), [
@@ -502,7 +502,7 @@ test "a fix does not depend on longer names" {
 
 ///|
 test "annotations are at the start of comments" {
-  let source = @lint.Source::new(
+  let source = @lint.Source(
     @utf8.encode(
       "(* ruleid: a *)\nlet x = fold ~ok:bad \"ruleid: b\"\nlet y = 1\n",
     ),

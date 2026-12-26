@@ -498,7 +498,7 @@ fn Generator::parse_tables(
   // `canonicalize` guarantees pool index 0 is the empty list.
   ignore(
     self.get_parse_action_list_id(
-      ActionListId::new(0, false),
+      ActionListId(0, false),
       parse_table_entries,
       next_parse_action_list_index,
     ),

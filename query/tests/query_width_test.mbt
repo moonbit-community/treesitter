@@ -17,7 +17,7 @@ fn compile(
   language : @treesitter.Language,
   source : String,
 ) -> @query.Query raise @query.QueryError {
-  @query.Query::new(language.raw(), @utf8.encode(source))
+  Query(language.raw(), @utf8.encode(source))
 }
 
 ///|
@@ -27,10 +27,10 @@ fn matches(
   query : @query.Query,
   source : String,
 ) -> Array[String] raise {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(@utf8.encode(source)).unwrap()
-  let cursor = @query.QueryCursor::new()
+  let cursor = @query.QueryCursor()
   cursor.exec(query, tree.root_node().raw())
   let result = []
   while cursor.next_match() is Some(m) {

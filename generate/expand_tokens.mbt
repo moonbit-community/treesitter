@@ -80,7 +80,7 @@ pub fn expand_tokens(
   separator_roots : ArrayView[RuleId],
 ) -> LexicalGrammar raise {
   let builder : NfaBuilder = {
-    nfa: Nfa::new(),
+    nfa: Nfa(),
     is_sep: true,
     precedence_stack: [0],
   }

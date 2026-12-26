@@ -79,8 +79,8 @@ pub fn prepare_grammar(
   let pending_tokens = extract_tokens(g, interned_meta)
   let (ext_meta, lexical_grammar) = pending_tokens.expand_and_commit()
   expand_repeats(g, ext_meta)
-  let state = FlattenState::new()
-  let out = ProductionStore::new()
+  let state = FlattenState()
+  let out = ProductionStore()
   flatten_grammar(g, ext_meta, state, out)
   validate_indirect_recursion(g, out)
   validate_extras(g, ext_meta.extra_symbols, lexical_grammar, out)
@@ -179,7 +179,7 @@ fn validate_extras(
   lexical_grammar : LexicalGrammar,
   productions : ProductionStore,
 ) -> Unit raise EmptyStringExtraError {
-  let empty = EmptyMatches::new(lexical_grammar, productions)
+  let empty = EmptyMatches(lexical_grammar, productions)
   for symbol in extra_symbols {
     let (matches_empty, name) = match symbol.kind {
       Terminal =>
@@ -220,7 +220,7 @@ priv struct EmptyMatches {
 }
 
 ///|
-fn EmptyMatches::new(
+fn EmptyMatches::EmptyMatches(
   lexical_grammar : LexicalGrammar,
   productions : ProductionStore,
 ) -> EmptyMatches {
@@ -228,8 +228,8 @@ fn EmptyMatches::new(
     lexical_grammar,
     productions,
     reached: [],
-    checked_rules: BitVec::new(),
-    empty_rules: BitVec::new(),
+    checked_rules: BitVec(),
+    empty_rules: BitVec(),
     provisional: [],
     depth: 0,
   }

@@ -45,7 +45,7 @@ import {
 ///|
 test "parse markdown" {
   let language = @tree_sitter_markdown.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|| foo | bar |

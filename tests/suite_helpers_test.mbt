@@ -12,7 +12,7 @@
 ///|
 /// Prefixes under which the files of the module root are found: tests run
 /// either from the module root or from this package's directory.
-let root_prefixes : Array[String] = ["", "../../../"]
+let root_prefixes : ReadOnlyArray[String] = ["", "../../../"]
 
 ///|
 /// The directory of the pinned upstream checkout, if present.
@@ -144,7 +144,7 @@ struct ReadRecorder {
 }
 
 ///|
-fn ReadRecorder::new(content : ArrayView[Byte]) -> ReadRecorder {
+fn ReadRecorder::ReadRecorder(content : ArrayView[Byte]) -> ReadRecorder {
   { content: Bytes::from_array(content), indices_read: [], }
 }
 
@@ -207,8 +207,8 @@ fn simple_range(start : Int32, end : Int32) -> @treesitter.Range {
   {
     start_byte: start,
     end_byte: end,
-    start_point: @treesitter.Point::new(0, start),
-    end_point: @treesitter.Point::new(0, end),
+    start_point: Point(0, start),
+    end_point: Point(0, end),
   }
 }
 

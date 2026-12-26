@@ -87,7 +87,7 @@ fn AhoCorasick::follow(self : AhoCorasick, sid : Int32, byte : Int32) -> Int32 {
 ///|
 /// Build the automaton for `patterns` in priority order (`Compiler::compile`
 /// with leftmost-first match semantics).
-fn AhoCorasick::new(patterns : Array[Bytes]) -> AhoCorasick {
+fn AhoCorasick::AhoCorasick(patterns : Array[Bytes]) -> AhoCorasick {
   let ac : AhoCorasick = {
     start: FixedArray::make(256, AC_FAIL),
     trans: Map([]),

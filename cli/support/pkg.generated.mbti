@@ -339,7 +339,7 @@ pub fn[T] SeqAccess::next_element(Self, (Deserializer) -> T raise SerdeJsonError
 pub fn[T] SeqAccess::next_field(Self, (Deserializer) -> T raise SerdeJsonError, Int32, String) -> T raise SerdeJsonError
 
 type StructField[T]
-pub fn[T] StructField::new(String) -> Self[T]
+pub fn[T] StructField::StructField(String) -> Self[T]
 pub fn[T] StructField::next_value(Self[T], MapAccess, (Deserializer) -> T raise SerdeJsonError) -> Unit raise SerdeJsonError
 pub fn[T] StructField::optional(Self[T?]) -> T?
 pub fn[T] StructField::or_default(Self[T], T) -> T
@@ -354,9 +354,9 @@ pub(all) struct Style {
   underline : Bool
   dimmed : Bool
 }
+pub fn Style::Style() -> Self
 pub fn Style::fg_color(Self, Color?) -> Self
 pub fn Style::is_plain(Self) -> Bool
-pub fn Style::new() -> Self
 pub fn Style::render(Self) -> String
 pub fn Style::render_reset(Self) -> String
 

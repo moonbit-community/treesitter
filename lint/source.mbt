@@ -21,7 +21,7 @@ pub struct Source {
 let column_step = 1024
 
 ///|
-pub fn Source::new(bytes : Bytes) -> Source {
+pub fn Source::Source(bytes : Bytes) -> Source {
   let line_starts = [0]
   let characters = []
   let mut count = 0

@@ -43,7 +43,7 @@ fn index_of_var(
 ///|
 test "starting characters" {
   // token_0: /[a-f]1|0x\d/, token_1: /d*ef/
-  let pool = StrPool::new()
+  let pool = StrPool()
   let names = ["token_0", "token_1"]
   let states : Array[NfaState] = [
     Accept(variable_index=0, precedence=0),
@@ -84,7 +84,7 @@ test "starting characters" {
     (0, 0, 6),
     (1, 0, 12),
   ])
-  let token_map = TokenConflictMap::new(grammar, [])
+  let token_map = TokenConflictMap(grammar, [])
   assert_eq(
     token_map.starting_chars_by_index[0],
     CharacterSet::empty()
@@ -100,7 +100,7 @@ test "starting characters" {
 ///|
 test "token conflicts" {
   // in: "in", identifier: /\w+/, instanceof: "instanceof"
-  let pool = StrPool::new()
+  let pool = StrPool()
   let names = ["in", "identifier", "instanceof"]
   let states : Array[NfaState] = [
     Accept(variable_index=0, precedence=0),
@@ -182,7 +182,7 @@ test "token conflicts" {
     (2, 2, 16),
   ])
   let var_index = name => index_of_var(pool, grammar, name)
-  let token_map = TokenConflictMap::new(grammar, [
+  let token_map = TokenConflictMap(grammar, [
     TokenSet::from_array([Symbol::terminal(var_index("identifier"))]),
     TokenSet::from_array([Symbol::terminal(var_index("in"))]),
     TokenSet::from_array([Symbol::terminal(var_index("identifier"))]),
@@ -211,7 +211,7 @@ test "token conflicts" {
 ///|
 test "token conflicts with separators" {
   // x: "x", newline: "\n", separators: [/\s/]
-  let pool = StrPool::new()
+  let pool = StrPool()
   let names = ["x", "newline"]
   let states : Array[NfaState] = [
     Accept(variable_index=0, precedence=0),
@@ -242,10 +242,7 @@ test "token conflicts with separators" {
   ]
   let grammar = test_lexical_grammar(pool, names, states, [(0, 2, 4), (1, 2, 9)])
   let var_index = name => index_of_var(pool, grammar, name)
-  let token_map = TokenConflictMap::new(
-    grammar,
-    Array::makei(4, _ => TokenSet::new()),
-  )
+  let token_map = TokenConflictMap(grammar, Array::makei(4, _ => TokenSet()))
   assert_true(token_map.does_conflict(var_index("newline"), var_index("x")))
   assert_false(token_map.does_conflict(var_index("x"), var_index("newline")))
 }
@@ -253,7 +250,7 @@ test "token conflicts with separators" {
 ///|
 test "token conflicts with open ended tokens" {
   // x: "x", anything: prec(-1, /.*/), separators: [/\s/]
-  let pool = StrPool::new()
+  let pool = StrPool()
   let names = ["x", "anything"]
   let states : Array[NfaState] = [
     Accept(variable_index=0, precedence=0),
@@ -294,10 +291,7 @@ test "token conflicts with open ended tokens" {
     (1, 0, 11),
   ])
   let var_index = name => index_of_var(pool, grammar, name)
-  let token_map = TokenConflictMap::new(
-    grammar,
-    Array::makei(4, _ => TokenSet::new()),
-  )
+  let token_map = TokenConflictMap(grammar, Array::makei(4, _ => TokenSet()))
   assert_true(
     token_map.does_match_shorter_or_longer(
       var_index("anything"),

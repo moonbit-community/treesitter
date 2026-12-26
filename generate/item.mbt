@@ -1,7 +1,7 @@
 // Port of tree-sitter crates/generate/src/build_tables/item.rs.
 
 ///|
-let start_steps : Array[ProductionStep] = [
+let start_steps : ReadOnlyArray[ProductionStep] = [
   ProductionStep::pack(
     Symbol::non_terminal(0),
     NoPrecedence,
@@ -60,7 +60,10 @@ priv struct ItemKeyMap {
 }
 
 ///|
-fn ItemKeyMap::new(grammar : SyntaxGrammar, str_pool : StrPool) -> ItemKeyMap {
+fn ItemKeyMap::ItemKeyMap(
+  grammar : SyntaxGrammar,
+  str_pool : StrPool,
+) -> ItemKeyMap {
   let slot_count = grammar.productions.length() + 1
   let prods = Array::makei(slot_count, slot => {
     if slot == 0 {
@@ -106,7 +109,7 @@ fn ItemKeyMap::new(grammar : SyntaxGrammar, str_pool : StrPool) -> ItemKeyMap {
   // `has_preceding_inherited_fields`. Classes are numbered in order of their first
   // pair, as the keys `(cmp, symbols before the dot)` first appear: a key is found by
   // its hash and compared with its class's first pair.
-  let sym_classes = HashIndex::new()
+  let sym_classes = HashIndex()
   let class_slots : Array[Int32] = []
   let class_dots : Array[Int32] = []
   for pair in contents {
@@ -418,7 +421,7 @@ priv struct ParseItem {
 }
 
 ///|
-fn ParseItem::new(
+fn ParseItem::ParseItem(
   variable_index~ : Int32,
   prod_id~ : Int32,
   keys~ : FixedArray[DotKeys],
@@ -459,16 +462,16 @@ priv struct LookaheadSetPool {
 }
 
 ///|
-fn LookaheadSetPool::new() -> LookaheadSetPool {
+fn LookaheadSetPool::LookaheadSetPool() -> LookaheadSetPool {
   let pool = {
     sets: [],
     ids: {},
-    union_memo: Int64Map::new(),
+    union_memo: Int64Map(),
     insert_memo: {},
     insert_memo_wide: {},
     symbol_lists: [],
   }
-  ignore(pool.intern(TokenSet::new()))
+  ignore(pool.intern(TokenSet()))
   pool
 }
 
@@ -625,7 +628,7 @@ priv struct ParseItemSetEntry {
 }
 
 ///|
-fn ParseItemSet::new() -> ParseItemSet {
+fn ParseItemSet::ParseItemSet() -> ParseItemSet {
   { items: [], lookaheads: [], following_reserved_word_sets: [], }
 }
 
@@ -691,7 +694,7 @@ fn ParseItemSet::clear(self : ParseItemSet) -> Unit {
 
 ///|
 fn ParseItem::start(key_map : ItemKeyMap) -> ParseItem {
-  ParseItem::new(
+  ParseItem(
     variable_index=augmented_variable_index,
     prod_id=start_production_id,
     keys=key_map.start_keys(),
@@ -853,7 +856,7 @@ fn ParseItem::substitute_production(
   prod_id : Int32,
   keys : FixedArray[DotKeys],
 ) -> ParseItem {
-  ParseItem::new(
+  ParseItem(
     variable_index=self.variable_index,
     prod_id~,
     keys~,

@@ -21,7 +21,7 @@ pub(all) struct HlStyle {
 
 ///|
 pub fn HlStyle::default() -> HlStyle {
-  { ansi: Style::new(), css: None, }
+  { ansi: Style(), css: None, }
 }
 
 ///|
@@ -166,9 +166,7 @@ pub fn theme_config_from_json(
         .unwrap_or(Theme::default())
       },
       map => {
-        let theme : @support.StructField[Theme] = @support.StructField::new(
-          "theme",
-        )
+        let theme : @support.StructField[Theme] = StructField("theme")
         while map.next_key() is Some(key) {
           match key {
             "theme" => theme.next_value(map, de => Theme::deserialize(de))
@@ -183,7 +181,7 @@ pub fn theme_config_from_json(
 
 ///|
 fn parse_style(json : @support.Value) -> HlStyle {
-  let mut ansi = Style::new()
+  let mut ansi = Style()
   let mut css = None
   match json {
     Object(entries) => {
@@ -403,7 +401,7 @@ pub async fn load_injected_languages(
     return
   }
   for ;; {
-    let highlighter = @highlight.Highlighter::new()
+    let highlighter = @highlight.Highlighter()
     let events = highlighter.highlight(
       config,
       source,
@@ -468,7 +466,7 @@ pub async fn highlight(
   }
   let stdout = @support.stdout_lock()
   let time = @support.now_ns()
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let encoding = encoding.map(encoding_flag)
   load_injected_languages(loader, config, source, encoding)
   let events = highlighter.highlight(
@@ -501,7 +499,7 @@ pub async fn highlight(
         stdout.write_string("  </style>\n")
         stdout.write_string("\{html_body_header}\n")
       }
-      let renderer = @highlight.HtmlRenderer::new()
+      let renderer = @highlight.HtmlRenderer()
       renderer.render(events.iter(), source, (highlight, output) => {
         let index = highlight.0
         if style == Inline {
@@ -668,7 +666,7 @@ let ansi_colours : Array[Int32] = [
 
 ///|
 fn ansi_cube() -> Array[Int32] {
-  let levels = [0, 0x5f, 0x87, 0xaf, 0xd7, 0xff]
+  let levels : ReadOnlyArray[Int32] = [0, 0x5f, 0x87, 0xaf, 0xd7, 0xff]
   let result = []
   for r in levels {
     for g in levels {
@@ -681,7 +679,7 @@ fn ansi_cube() -> Array[Int32] {
 }
 
 ///|
-let ansi256_from_grey : Array[Int32] = [
+let ansi256_from_grey : ReadOnlyArray[Int32] = [
   16, 16, 16, 16, 16, 232, 232, 232, 232, 232, 232, 232, 232, 232, 233, 233, 233,
   233, 233, 233, 233, 233, 233, 233, 234, 234, 234, 234, 234, 234, 234, 234, 234,
   234, 235, 235, 235, 235, 235, 235, 235, 235, 235, 235, 236, 236, 236, 236, 236,

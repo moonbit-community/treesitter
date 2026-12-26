@@ -32,7 +32,7 @@ test "symbol and field lookups read the name arrays like C" {
 
 ///|
 test "capture and string ids are uint16_t" {
-  let table = SymbolTable::new()
+  let table = SymbolTable()
   for i in 0..<=65536 {
     table.names.push(@utf8.encode("c\{i}"))
   }
@@ -47,7 +47,7 @@ test "capture and string ids are uint16_t" {
   )
   capture_quantifiers_add_for_id(quantifiers, 65537, One)
   debug_inspect(quantifiers, content="[OneOrMore, OneOrMore]")
-  let step = QueryStep::new(1, 0, false)
+  let step = QueryStep(1, 0, false)
   step.add_capture(0)
   step.add_capture(65537)
   step.add_capture(2)
@@ -59,7 +59,7 @@ test "capture and string ids are uint16_t" {
 ///|
 test "predicate capture ids are uint16_t in the analysis" {
   let source = b"(assignment (identifier) @a \"=\" @b (#is? @a))"
-  let query = Query::new(basic_cst(), source)
+  let query = Query(basic_cst(), source)
   // `=` is at byte 28; its step is guaranteed because the predicate only
   // uses `@a`.
   inspect(query.is_pattern_guaranteed_at_step(28), content="true")
@@ -77,7 +77,7 @@ test "predicate capture ids are uint16_t in the analysis" {
 ///|
 test "query compilation releases its string buffer" {
   let source = b"((identifier) @a (#eq? @a \"a long predicate string literal\"))"
-  let query = Query::new(basic_cst(), source)
+  let query = Query(basic_cst(), source)
   inspect(query.string_buffer.length(), content="0")
   inspect(query.string_buffer.capacity(), content="0")
 }
@@ -85,13 +85,13 @@ test "query compilation releases its string buffer" {
 ///|
 /// A capture whose node is distinguishable from `null_capture`.
 fn test_capture(index : Int32) -> QueryCapture {
-  { node: @runtime.Node::new(None, None, @runtime.length_zero(), 1), index, }
+  { node: Node(None, None, @runtime.length_zero(), 1), index, }
 }
 
 ///|
 test "released capture lists do not keep their nodes" {
   let capture = test_capture(7)
-  let pool = CaptureListPool::new()
+  let pool = CaptureListPool()
   let id = pool.acquire()
   let list = pool.get_list(id)
   list.push(capture)
@@ -119,7 +119,7 @@ test "released capture lists do not keep their nodes" {
 
 ///|
 test "handed-out capture lists keep their elements" {
-  let pool = CaptureListPool::new()
+  let pool = CaptureListPool()
   let id = pool.acquire()
   let list = pool.get_list(id)
   list.push(test_capture(0))
@@ -163,11 +163,11 @@ fn QueryCursor::holds_tree(self : QueryCursor) -> Bool {
 ///|
 test "exhausted cursors do not keep their tree" {
   let language = basic_cst()
-  let parser = @runtime.Parser::new()
+  let parser = @runtime.Parser()
   inspect(parser.set_language(Some(language)), content="true")
   let tree = parser.parse_string(None, b"a = 1").unwrap()
-  let query = Query::new(language, b"(assignment (identifier) @name)")
-  let cursor = QueryCursor::new()
+  let query = Query(language, b"(assignment (identifier) @name)")
+  let cursor = QueryCursor()
   for use_captures in [false, true] {
     cursor.exec(query, tree.root_node())
     let mut count = 0

@@ -14,7 +14,7 @@ async fn adapted_config(
     return None
   }
   let locals = @fixtures.read_query(name, "locals.scm").unwrap_or("")
-  let config = @highlight.HighlightConfiguration::new(
+  let config = @highlight.HighlightConfiguration(
     language, name, highlights, injections, locals,
   )
   config.configure(highlight_names)
@@ -27,8 +27,8 @@ fn adapted_html(
   config : @highlight.HighlightConfiguration,
   callback : (String) -> @highlight.HighlightConfiguration?,
 ) -> Array[String] raise @highlight.HighlightError {
-  let renderer = @highlight.HtmlRenderer::new()
-  let highlighter = @highlight.Highlighter::new()
+  let renderer = @highlight.HtmlRenderer()
+  let highlighter = @highlight.Highlighter()
   let events = highlighter.highlight(config, src, callback)
   renderer.set_carriage_return_highlight(
     highlight_names.search("carriage-return").map(i => Highlight(i)),
@@ -129,7 +129,7 @@ async test "adapted: cancellation" {
   let source = utf8("def f(a):\n  return a + 1\n".repeat(200))
 
   // A flag that is already set makes the initial parse fail.
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let flag = Ref::{ val: 1, }
   try
     highlighter.highlight(python, source, cancellation_flag=flag, _ => None)

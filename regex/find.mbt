@@ -348,7 +348,7 @@ priv struct Threads {
 }
 
 ///|
-fn Threads::new(n : Int32) -> Threads {
+fn Threads::Threads(n : Int32) -> Threads {
   { states: [], starts: [], stamps: FixedArray::make(n, -1), generation: 0, }
 }
 
@@ -401,8 +401,8 @@ fn FindProgram::search(
   from : Int32,
 ) -> (Int32, Int32)? {
   let n = self.states.length()
-  let mut clist = Threads::new(n)
-  let mut nlist = Threads::new(n)
+  let mut clist = Threads(n)
+  let mut nlist = Threads(n)
   let stack = []
   let len = hay.length()
   let mut matched : (Int32, Int32)? = None

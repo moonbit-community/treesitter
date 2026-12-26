@@ -236,7 +236,7 @@ fn load_severity(node : Node) -> @lint.Severity raise LoadError {
 
 ///|
 /// The keys of Semgrep rules that this linter knows it does not support.
-let unsupported_keys : Array[String] = [
+let unsupported_keys : ReadOnlyArray[String] = [
   "pattern-regex", "pattern-not-regex", "pattern-sources", "pattern-sinks", "pattern-sanitizers",
   "pattern-propagators", "pattern-where-python", "focus-metavariable", "metavariable-pattern",
   "metavariable-comparison", "metavariable-type", "metavariable-analysis", "metavariable-name",

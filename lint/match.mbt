@@ -16,7 +16,7 @@ struct Budget {
 }
 
 ///|
-pub fn Budget::new(steps : Int32) -> Budget {
+pub fn Budget::Budget(steps : Int32) -> Budget {
   { steps, }
 }
 

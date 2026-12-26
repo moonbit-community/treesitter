@@ -188,7 +188,7 @@ fn Evaluation::intersect(
   ys : Array[Range],
 ) -> Array[Range] raise BudgetExceeded {
   let result = []
-  let index = RangeIndex::new(ys)
+  let index = RangeIndex(ys)
   for x in xs {
     for i in index.nested(x, self.budget) {
       let y = ys[i]
@@ -289,7 +289,7 @@ fn Evaluation::formula(
         if ranges.is_empty() {
           return []
         }
-        let excluded = RangeIndex::new(self.formula(formula))
+        let excluded = RangeIndex(self.formula(formula))
         let kept = []
         for range in ranges {
           if !self.is_excluded(range, excluded) {
@@ -401,7 +401,7 @@ pub fn Rule::check(
   }
   let ranges = evaluation.formula(self.formula)
   let source = tree.source
-  let suppressions = Suppressions::new(source)
+  let suppressions = Suppressions(source)
   let seen : Map[(Int32, Int32, String), Unit] = Map([])
   let findings = []
   for range in ranges {

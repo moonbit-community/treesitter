@@ -7,7 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_make.language())
   assert_eq(language.name(), Some("make"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|ifeq ("string $(sort 1 2 3)", 'string ${VAR}')
@@ -32,7 +32,7 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_make.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_make.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_make.highlights_query))
 }
 
 ///|

@@ -199,7 +199,7 @@ pub struct Visitor[T] {
   visit_seq : ((SeqAccess) -> T raise JsonError)?
   visit_map : ((MapAccess) -> T raise JsonError)?
 }
-pub fn[T] Visitor::new(String, visit_bool? : (Bool) -> T raise JsonError, visit_i64? : (Int64) -> T raise JsonError, visit_u64? : (UInt64) -> T raise JsonError, visit_f64? : (Double) -> T raise JsonError, visit_str? : (String) -> T raise JsonError, visit_unit? : () -> T raise JsonError, visit_none? : () -> T raise JsonError, visit_some? : (Deserializer) -> T raise JsonError, visit_seq? : (SeqAccess) -> T raise JsonError, visit_map? : (MapAccess) -> T raise JsonError) -> Self[T]
+pub fn[T] Visitor::Visitor(String, visit_bool? : (Bool) -> T raise JsonError, visit_i64? : (Int64) -> T raise JsonError, visit_u64? : (UInt64) -> T raise JsonError, visit_f64? : (Double) -> T raise JsonError, visit_str? : (String) -> T raise JsonError, visit_unit? : () -> T raise JsonError, visit_none? : () -> T raise JsonError, visit_some? : (Deserializer) -> T raise JsonError, visit_seq? : (SeqAccess) -> T raise JsonError, visit_map? : (MapAccess) -> T raise JsonError) -> Self[T]
 
 // Type aliases
 

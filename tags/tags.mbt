@@ -125,12 +125,12 @@ priv struct LineInfo {
 }
 
 ///|
-pub fn TagsConfiguration::new(
+pub fn TagsConfiguration::TagsConfiguration(
   language : @treesitter.Language,
   tags_query : String,
   locals_query : String,
 ) -> TagsConfiguration raise TagsError {
-  let query = @treesitter.Query::new(language, "\{locals_query}\{tags_query}") catch {
+  let query = @treesitter.Query(language, "\{locals_query}\{tags_query}") catch {
     e => raise Query(e)
   }
   let tags_query_offset = @utf8.encode(locals_query).length()
@@ -206,7 +206,7 @@ pub fn TagsConfiguration::new(
             ("select-adjacent!", Some(Capture(index))) =>
               docs_adjacent_capture = Some(index)
             ("strip!", Some(String(pattern))) => {
-              let regex = @regex.Regex::new(pattern, utf8=true) catch {
+              let regex = @regex.Regex(pattern, utf8=true) catch {
                 e => raise Regex(e)
               }
               doc_strip_regex = Some(regex)
@@ -257,8 +257,8 @@ pub fn TagsConfiguration::syntax_type_name(
 }
 
 ///|
-pub fn TagsContext::new() -> TagsContext {
-  { parser: @treesitter.Parser::new(), cursor: @treesitter.QueryCursor::new(), }
+pub fn TagsContext::TagsContext() -> TagsContext {
+  { parser: Parser(), cursor: QueryCursor(), }
 }
 
 ///|
@@ -281,7 +281,7 @@ pub fn TagsContext::generate_tags(
   self.parser.reset()
   let tree = self.parser.parse_with_options(
     (i, _) => if i < source.length() { source[i:] } else { b""[:] },
-    options=@treesitter.ParseOptions::new(progress_callback=_ => {
+    options=ParseOptions(progress_callback=_ => {
       if cancellation_flag is Some(cancellation_flag) {
         if cancellation_flag.val != 0 {
           Break
@@ -565,7 +565,7 @@ fn Tag::ignored(name_range : (Int32, Int32)) -> Tag {
   {
     name_range,
     line_range: (0, 0),
-    span: (@treesitter.Point::new(0, 0), @treesitter.Point::new(0, 0)),
+    span: (Point(0, 0), Point(0, 0)),
     utf16_column_range: (0, 0),
     range: (usize_max, usize_max),
     docs: None,
@@ -624,7 +624,7 @@ fn line_range(
 ///|
 /// The number of UTF-16 code units of the lossily decoded bytes.
 fn utf16_len(bytes : BytesView) -> Int32 {
-  let chunks = @treesitter.LossyUtf8::new(bytes)
+  let chunks = @treesitter.LossyUtf8(bytes)
   let mut len = 0
   while chunks.next() is Some(chunk) {
     // MoonBit strings are UTF-16.

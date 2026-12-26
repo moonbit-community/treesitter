@@ -148,7 +148,10 @@ priv struct ZeroWidth {
 /// changes nothing. Starting there prevents a cycle from marking itself. A rule
 /// that reaches itself reads back  "matches nothing", so flags are only set by
 /// a path that truly matches zero width.
-fn ZeroWidth::new(pool : RulePool, variables : Array[Variable]) -> ZeroWidth {
+fn ZeroWidth::ZeroWidth(
+  pool : RulePool,
+  variables : Array[Variable],
+) -> ZeroWidth {
   let this : ZeroWidth = {
     by_variable: Array::make(variables.length(), width_default),
     stack: [],
@@ -320,7 +323,7 @@ fn expand_repeats(
 ) -> Unit raise ExpandRepeatsError {
   let expander : Expander = {
     preceding: grammar.variables.length(),
-    zero_width: ZeroWidth::new(grammar.pool, grammar.variables),
+    zero_width: ZeroWidth(grammar.pool, grammar.variables),
     aux: [],
     memo: Map([]),
     stack: [],

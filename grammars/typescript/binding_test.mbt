@@ -11,7 +11,7 @@ test "language_typescript parses a sample" {
     println("note: skipping typescript: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|try {}
@@ -36,7 +36,7 @@ test "language_tsx parses a sample" {
     println("note: skipping tsx: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|<Element<T>>hi</Element>;
@@ -53,21 +53,17 @@ test "language_tsx parses a sample" {
 ///|
 test "language_typescript queries compile" {
   let language = @tree_sitter_typescript.language_typescript()
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_typescript.highlights_query),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_typescript.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_typescript.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.tags_query))
 }
 
 ///|
 test "language_tsx queries compile" {
   let language = @tree_sitter_typescript.language_tsx()
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_typescript.highlights_query),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_typescript.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_typescript.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_typescript.tags_query))
 }
 
 ///|

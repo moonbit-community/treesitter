@@ -90,7 +90,7 @@ priv struct TokenExtractor {
 }
 
 ///|
-fn TokenExtractor::new() -> TokenExtractor {
+fn TokenExtractor::TokenExtractor() -> TokenExtractor {
   { lexical: [], usage_counts: [], memo: Map([]), rewrites: [], }
 }
 
@@ -353,7 +353,7 @@ fn extract_tokens(
   g : InputGrammar,
   interned : InternedGrammarMeta,
 ) -> PendingTokenExtraction raise ExtractTokensError {
-  let extractor = TokenExtractor::new()
+  let extractor = TokenExtractor()
   let stack = []
   for i, v in g.variables {
     extractor.extract_in_root(g.pool, v.root, Some(v.name), i == 0, stack)

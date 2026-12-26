@@ -447,7 +447,7 @@ pub fn Lexer::log(self : Lexer, message : String) -> Unit {
 
 ///|
 /// `ts_lexer_init`.
-pub fn Lexer::new() -> Lexer {
+pub fn Lexer::Lexer() -> Lexer {
   let self = {
     lookahead: 0,
     result_symbol: 0,
@@ -482,7 +482,7 @@ pub fn Lexer::set_input(self : Lexer, input : Input) -> Unit {
 }
 
 ///|
-/// The input of a lexer that has none (`Lexer::new`, `release_input`).
+/// The input of a lexer that has none (`Lexer()`, `release_input`).
 let no_input : Input = { read: (_, _) => b"", encoding: UTF8, decode: None, }
 
 ///|

@@ -95,7 +95,7 @@ impl Visitor with fn visit_class_set_binary_op_in(_self, _ast) {
 /// If the visitor returns an error at any point, then visiting is stopped and
 /// the error is returned.
 pub fn[V : Visitor] visit(ast : Ast, visitor : V) -> Unit raise {
-  HeapVisitor::new().visit(ast, visitor)
+  HeapVisitor().visit(ast, visitor)
 }
 
 ///|
@@ -156,7 +156,7 @@ priv enum ClassInduct {
 }
 
 ///|
-fn HeapVisitor::new() -> HeapVisitor {
+fn HeapVisitor::HeapVisitor() -> HeapVisitor {
   { stack: [], stack_class: [], }
 }
 

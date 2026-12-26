@@ -2,7 +2,7 @@
 /// Released stack records kept for reuse must not keep the released graph
 /// alive: upstream frees everything past its bounded pools.
 test "stack pools drop references to released nodes" {
-  let stack = Stack::new()
+  let stack = Stack()
   for i in 0..<100 {
     stack.push(0, Subtree::null(), false, i + 2)
   }

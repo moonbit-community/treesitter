@@ -196,7 +196,7 @@ async fn generate_run(m : @clap.ArgMatches, current_dir : String) -> Unit {
     @support.log_warn("--build is deprecated, use the `build` command")
     let loader = match m.get_one("libdir") {
       Some(path) => @loader.Loader::with_parser_lib_path(path)
-      None => @loader.Loader::new()
+      None => Loader()
     }
     loader.debug_build(m.get_flag("debug_build"))
     ignore(loader.languages_at_path(current_dir))
@@ -336,7 +336,7 @@ async fn parse_run(
   let encoding = parse_encoding(m.get_one("encoding"))
   let time = m.get_flag("time")
   let edits = m.get_many("edits").unwrap_or([])
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   loader.debug_build(m.get_flag("debug_build"))
   loader.force_rebuild(m.get_flag("rebuild") || m.contains_id("grammar_path"))
   if m.get_flag("wasm") {
@@ -566,7 +566,7 @@ async fn check_test(
 ///|
 fn compile_regex(pattern : String?) -> @regex.Regex? {
   match pattern {
-    Some(p) => Some(@regex.Regex::new(p, utf8=true)) catch { _ => None }
+    Some(p) => Some(Regex(p, utf8=true)) catch { _ => None }
     None => None
   }
 }
@@ -585,7 +585,7 @@ async fn test_run(
   }
   loader.debug_build(m.get_flag("debug_build"))
   loader.force_rebuild(m.get_flag("rebuild") || m.contains_id("grammar_path"))
-  let mut parser = @treesitter.Parser::new()
+  let mut parser = @treesitter.Parser()
   if m.get_flag("wasm") {
     raise wasm_unsupported()
   }
@@ -615,7 +615,7 @@ async fn test_run(
   let test_dir = @support.path_join(current_dir, "test")
   let update = m.get_flag("update")
   let json_summary = m.get_flag("json_summary")
-  let test_summary = TestSummary::new(
+  let test_summary = TestSummary(
     stat,
     update,
     m.get_flag("overview_only"),
@@ -656,7 +656,7 @@ async fn test_run(
   // Run the syntax highlighting tests.
   let test_highlight_dir = @support.path_join(test_dir, "highlight")
   if is_dir(test_highlight_dir) {
-    let highlighter = @highlight.Highlighter::new()
+    let highlighter = @highlight.Highlighter()
     move_parser(parser, highlighter.parser)
     let loader_config = load_loader_config(config)
     check_test(test_summary, json_summary, () => {
@@ -669,7 +669,7 @@ async fn test_run(
   }
   let test_tag_dir = @support.path_join(test_dir, "tags")
   if is_dir(test_tag_dir) {
-    let tags_context = @tags.TagsContext::new()
+    let tags_context = @tags.TagsContext()
     move_parser(parser, tags_context.parser)
     let loader_config = load_loader_config(config)
     check_test(test_summary, json_summary, () => {
@@ -814,11 +814,11 @@ async fn query_run(
   let query_path = m.get_one("query_path").unwrap()
   let byte_range = parse_range(m.get_one("byte_range"))
   let point_range = parse_range(m.get_one("row_range")).map(r => {
-    (@treesitter.Point::new(r.0, 0), @treesitter.Point::new(r.1, 0))
+    (@treesitter.Point(r.0, 0), @treesitter.Point(r.1, 0))
   })
   let containing_byte_range = parse_range(m.get_one("containing_byte_range"))
   let containing_point_range = parse_range(m.get_one("containing_row_range")).map(r => {
-      (@treesitter.Point::new(r.0, 0), @treesitter.Point::new(r.1, 0))
+      (@treesitter.Point(r.0, 0), @treesitter.Point(r.1, 0))
     },
   )
   let input = get_input(
@@ -1184,7 +1184,7 @@ fn complete_run(m : @clap.ArgMatches) -> Unit {
 ///|
 fn make_cli() -> @clap.Command {
   @commands.regex_validator.val = pattern => {
-    try @regex.Regex::new(pattern, utf8=true) catch {
+    try @regex.Regex(pattern, utf8=true) catch {
       e => Some(Show::to_string(e))
     } noraise {
       _ => None
@@ -1284,7 +1284,7 @@ async fn run_command(
   current_dir : String,
   scanners : @loader.ScannerRegistry,
 ) -> Unit {
-  let loader = @loader.Loader::new()
+  let loader = @loader.Loader()
   loader.set_scanners(scanners)
   match command {
     "init-config" => init_config_run()
@@ -1304,7 +1304,7 @@ async fn run_command(
         Some("major") => Some(Major)
         _ => None
       }
-      @init.Version::new(version, current_dir, bump).run()
+      @init.Version(version, current_dir, bump).run()
     }
     "fuzz" => fuzz_run(m, loader, current_dir)
     "query" => query_run(m, loader, current_dir)

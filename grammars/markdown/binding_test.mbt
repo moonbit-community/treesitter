@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping markdown: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|| foo | bar |
@@ -38,7 +38,7 @@ test "inline_language parses a sample" {
     )
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|$$This$$ has $$an odd$$ number of instances of $$.
@@ -54,14 +54,10 @@ test "inline_language parses a sample" {
 test "language queries compile" {
   let language = @tree_sitter_markdown.language()
   ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_markdown.highlight_query_block,
-    ),
+    @treesitter.Query(language, @tree_sitter_markdown.highlight_query_block),
   )
   ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_markdown.injection_query_block,
-    ),
+    @treesitter.Query(language, @tree_sitter_markdown.injection_query_block),
   )
 }
 
@@ -69,14 +65,10 @@ test "language queries compile" {
 test "inline_language queries compile" {
   let language = @tree_sitter_markdown.inline_language()
   ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_markdown.highlight_query_inline,
-    ),
+    @treesitter.Query(language, @tree_sitter_markdown.highlight_query_inline),
   )
   ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_markdown.injection_query_inline,
-    ),
+    @treesitter.Query(language, @tree_sitter_markdown.injection_query_inline),
   )
 }
 

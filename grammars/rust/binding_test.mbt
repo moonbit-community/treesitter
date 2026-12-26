@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping rust: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|async fn abc() {}
@@ -30,9 +30,9 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_rust.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_rust.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_rust.injections_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_rust.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_rust.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_rust.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_rust.tags_query))
 }
 
 ///|

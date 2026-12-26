@@ -27,7 +27,7 @@ priv struct NodeChildIterator {
 
 ///|
 /// `ts_node_new`.
-pub fn Node::new(
+pub fn Node::Node(
   tree : Tree?,
   subtree : SubtreeSlot?,
   position : Length,
@@ -45,7 +45,7 @@ pub fn Node::new(
 
 ///|
 fn node_null() -> Node {
-  Node::new(None, None, length_zero(), 0)
+  Node(None, None, length_zero(), 0)
 }
 
 ///|
@@ -154,7 +154,7 @@ fn NodeChildIterator::next(self : NodeChildIterator) -> Node? {
   if self.child_index > 0 {
     self.position = length_add(self.position, child.padding())
   }
-  let result = Node::new(self.tree, Some(slot), self.position, alias_symbol)
+  let result = Node(self.tree, Some(slot), self.position, alias_symbol)
   self.position = length_add(self.position, child.size())
   self.child_index += 1
   Some(result)
@@ -1098,7 +1098,7 @@ pub fn Node::child_by_field_id(self : Node, field_id : Int32) -> Node {
                 continue
               }
               None => {
-                let cursor = TreeCursor::new(node)
+                let cursor = TreeCursor(node)
                 let mut result = node_null()
                 if cursor.goto_first_child() {
                   for ;; {

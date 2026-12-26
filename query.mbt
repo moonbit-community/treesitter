@@ -53,7 +53,7 @@ pub impl Debug for QueryProperty with fn to_repr(self) {
 
 ///|
 /// Create a query property.
-pub fn QueryProperty::new(
+pub fn QueryProperty::QueryProperty(
   key : String,
   value : String?,
   capture_id : Int32?,
@@ -249,7 +249,7 @@ pub impl Eq for Query with fn equal(self, other) {
 ///
 /// The query is associated with a particular language, and can only be run
 /// on syntax nodes parsed with that language.
-pub fn Query::new(
+pub fn Query::Query(
   language : Language,
   source : String,
 ) -> Query raise QueryError {
@@ -267,7 +267,7 @@ pub fn Query::new_raw(
   source : Bytes,
 ) -> @query.Query raise QueryError {
   let (error_type, error_offset) = try
-    @query.Query::new(language.raw, source)
+    @query.Query(language.raw, source)
   catch {
     QueryError(kind~, offset~) => (kind, offset)
   } noraise {
@@ -517,7 +517,7 @@ fn Query::from_raw_parts(
             operator_name == "any-match?"
           let match_all = operator_name is ("match?" | "not-match?")
           let regex = string_values[p[2].value_id]
-          let compiled = @regex.Regex::new(regex) catch {
+          let compiled = @regex.Regex(regex) catch {
             _ => raise predicate_error(row, "Invalid regex '\{regex}'")
           }
           text_predicates.push(
@@ -658,7 +658,7 @@ fn parse_property(
     }
   }
   match key {
-    Some(key) => QueryProperty::new(key, value, capture_id)
+    Some(key) => QueryProperty(key, value, capture_id)
     None =>
       raise predicate_error(
         row,

@@ -157,11 +157,11 @@ fn run(
   }
   let text = @fs.read_file_to_bytes(path)
   println("\{name} \{path} (\{text.length()} bytes)")
-  let parser = @ts.Parser::new()
+  let parser = @ts.Parser()
   parser.set_language(language)
   let tree = parser.parse(text).unwrap()
-  let query = @ts.Query::new(language, highlights)
-  let tags = @ts.Query::new(language, tags)
+  let query = @ts.Query(language, highlights)
+  let tags = @ts.Query(language, tags)
   let measure = (operation : String, label : String, f : () -> Int32) => {
     if only == "all" || only == operation {
       measure("  \{label}", rounds, f)
@@ -181,13 +181,13 @@ fn run(
     walk(tree, cursor => if cursor.field_name() is Some(_) { 1 } else { 0 })
   })
   measure("matches", "query matches", () => {
-    @ts.QueryCursor::new().matches(query, tree.root_node(), text).iter().count()
+    @ts.QueryCursor().matches(query, tree.root_node(), text).iter().count()
   })
   measure("tags", "sparse query matches", () => {
-    @ts.QueryCursor::new().matches(tags, tree.root_node(), text).iter().count()
+    @ts.QueryCursor().matches(tags, tree.root_node(), text).iter().count()
   })
   measure("captures", "query captures", () => {
-    @ts.QueryCursor::new()
+    @ts.QueryCursor()
     .captures(query, tree.root_node(), text)
     .iter()
     .count()

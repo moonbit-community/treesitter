@@ -44,7 +44,7 @@ import {
 ///|
 test "parse zig" {
   let language = @tree_sitter_zig.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|const std = @import("std");

@@ -26,7 +26,7 @@ pub(all) enum Value {
 ///|
 /// `ValueVisitor`.
 fn value_visitor() -> Visitor[Value] {
-  Visitor::new(
+  Visitor(
     "any valid JSON value",
     visit_bool=b => Bool(b),
     visit_i64=i => {
@@ -76,7 +76,7 @@ pub fn Deserializer::deserialize_value_map(
   self : Deserializer,
 ) -> Map[String, Value] raise JsonError {
   self.deserialize_map(
-    Visitor::new("a map", visit_unit=() => Map([]), visit_map=map => {
+    Visitor("a map", visit_unit=() => Map([]), visit_map=map => {
       let values : Map[String, Value] = Map([])
       while map.next_key(key => key) is Some(key) {
         values[key] = map.next_value(de => de.deserialize_value())

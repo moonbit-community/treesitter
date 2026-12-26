@@ -19,12 +19,12 @@ fn assertion(
   negative : Bool,
   name : String,
 ) -> @query_testing.Assertion {
-  @query_testing.Assertion::new(row, col, length, negative, name)
+  Assertion(row, col, length, negative, name)
 }
 
 ///|
 fn point(row : Int32, column : Int32) -> @query_testing.Utf8Point {
-  @query_testing.Utf8Point::new(row, column)
+  Utf8Point(row, column)
 }
 
 ///|
@@ -47,7 +47,7 @@ async test "highlight_test_with_basic_test" {
     "  // ^ function", "  //       ^ keyword",
   ].join("\n")
   let assertions = @query_testing.parse_position_comments(
-    @treesitter.Parser::new(),
+    Parser(),
     language,
     utf8(source),
   )
@@ -59,7 +59,7 @@ async test "highlight_test_with_basic_test" {
     assertion(8, 5, 1, false, "function"),
     assertion(8, 11, 1, false, "keyword"),
   ])
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let highlight_positions = @query_testing.get_highlight_positions(
     highlighter,
     config,
@@ -329,7 +329,7 @@ async test "highlight_positions_of_source_with_incomplete_utf8" {
     is Some(config) else {
     return
   }
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let positions = @query_testing.get_highlight_positions(
     highlighter,
     config,

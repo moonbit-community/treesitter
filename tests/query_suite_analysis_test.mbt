@@ -357,7 +357,7 @@ async test "query_is_pattern_guaranteed_at_step" {
     if m4_filtered_out(row.description) {
       continue
     }
-    let query = @treesitter.Query::new(row.language, row.pattern)
+    let query = @treesitter.Query(row.language, row.pattern)
     for result in row.results_by_substring {
       let (substring, is_definite) = result
       guard row.pattern.find(substring) is Some(offset) else {
@@ -440,7 +440,7 @@ async test "query_is_pattern_rooted" {
     if m4_filtered_out(row.description) {
       continue
     }
-    let query = @treesitter.Query::new(language, row.pattern)
+    let query = @treesitter.Query(language, row.pattern)
     assert_eq(
       query.is_pattern_rooted(0),
       row.is_rooted,
@@ -527,7 +527,7 @@ async test "query_is_pattern_non_local" {
     if m4_filtered_out(row.description) {
       continue
     }
-    let query = @treesitter.Query::new(row.language, row.pattern)
+    let query = @treesitter.Query(row.language, row.pattern)
     assert_eq(
       query.is_pattern_non_local(0),
       row.is_non_local,
@@ -757,7 +757,7 @@ async test "capture_quantifiers" {
     if m4_filtered_out(row.description) {
       continue
     }
-    let query = @treesitter.Query::new(row.language, row.pattern)
+    let query = @treesitter.Query(row.language, row.pattern)
     for expected in row.capture_quantifiers {
       let (pattern, capture, expected_quantifier) = expected
       guard query.capture_index_for_name(capture) is Some(index) else {
@@ -877,11 +877,11 @@ async test "query_quantified_captures" {
     },
   ]
   for row in rows {
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(row.language)
     let tree = parse(parser, row.code)
-    let query = @treesitter.Query::new(row.language, row.pattern)
-    let cursor = @treesitter.QueryCursor::new()
+    let query = @treesitter.Query(row.language, row.pattern)
+    let cursor = @treesitter.QueryCursor()
     let matches = cursor.captures(query, tree.root_node(), utf8(row.code))
     assert_eq(
       collect_captures(matches, query, row.code),
@@ -1015,12 +1015,12 @@ async test "query_max_start_depth" {
     },
   ]
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, source)
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   for row in rows {
-    let query = @treesitter.Query::new(language, row.pattern)
+    let query = @treesitter.Query(language, row.pattern)
     ignore(cursor.set_max_start_depth(Some(row.depth)))
     let matches = cursor.matches(query, tree.root_node(), utf8(source))
     assert_eq(
@@ -1043,7 +1043,7 @@ async test "query_error_does_not_oob" {
 ///|
 async test "consecutive_zero_or_modifiers" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let zero_source = ""
   let three_source = "/**/ /**/ /**/"
@@ -1053,15 +1053,15 @@ async test "consecutive_zero_or_modifiers" {
     "(comment)*** @capture", "(comment)??? @capture", "(comment)*?* @capture", "(comment)?*? @capture",
   ]
   for test_ in tests {
-    let query = @treesitter.Query::new(language, test_)
-    let cursor = @treesitter.QueryCursor::new()
+    let query = @treesitter.Query(language, test_)
+    let cursor = @treesitter.QueryCursor()
     let matches = cursor.matches(
       query,
       zero_tree.root_node(),
       utf8(zero_source),
     )
     assert_true(matches.next() is Some(_))
-    let cursor = @treesitter.QueryCursor::new()
+    let cursor = @treesitter.QueryCursor()
     let matches = cursor.matches(
       query,
       three_tree.root_node(),
@@ -1126,11 +1126,11 @@ async test "query_max_start_depth_more" {
     },
   ]
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, source)
-  let cursor = @treesitter.QueryCursor::new()
-  let query = @treesitter.Query::new(language, "(compound_statement) @capture")
+  let cursor = @treesitter.QueryCursor()
+  let query = @treesitter.Query(language, "(compound_statement) @capture")
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
   guard matches.next() is Some(first) else { fail("expected a match") }
   let node = first.captures()[0].node

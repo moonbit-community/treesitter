@@ -74,7 +74,7 @@ pub struct Version {
   current_dir : String
   bump : BumpLevel?
 }
-pub fn Version::new(@loader.SemverVersion?, String, BumpLevel?) -> Self
+pub fn Version::Version(@loader.SemverVersion?, String, BumpLevel?) -> Self
 pub async fn Version::run(Self) -> Unit
 
 // Type aliases

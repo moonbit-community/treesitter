@@ -4,7 +4,7 @@
 ///|
 fn simulate_nfa(grammar : LexicalGrammar, s : String) -> (Int32, String)? {
   let start_states = grammar.variables.map(v => v.start_state)
-  let cursor = NfaCursor::new(grammar.nfa, start_states)
+  let cursor = NfaCursor(grammar.nfa, start_states)
   let chars = s.to_array()
   let mut result : (Int32, String)? = None
   let mut result_precedence = -2147483648
@@ -46,7 +46,7 @@ fn check(
   build : (RulePool) -> (Array[RuleId], Array[RuleId]),
   examples : Array[(String, (Int32, String)?)],
 ) -> Unit raise {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let (roots, separators) = build(pool)
   let vars = roots.mapi((i, root) => LexicalToken::{
     name: pool.intern("tok\{i}"),
@@ -488,10 +488,10 @@ test "rule expansion: class set operations" {
 
 ///|
 test "non ascii byte class is rejected" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let root = et_pat(pool, "(?-u:[\\xc3\\xa9])", "")
-  let vars = [
-    LexicalToken::{ name: pool.intern("tok"), kind: Anonymous, root, },
+  let vars : ReadOnlyArray[LexicalToken] = [
+    { name: pool.intern("tok"), kind: Anonymous, root, },
   ]
   try expand_tokens(pool, vars, []) |> ignore catch {
     ExpandTokensError::Processing(err) => {
@@ -528,7 +528,7 @@ test "repeat of empty choice does not leave an accept state" {
 
 ///|
 test "expand_tokens error messages" {
-  let cases : Array[(String, String)] = [
+  let cases : ReadOnlyArray[(String, String)] = [
     ("(?-u:\\xff)", "invalid utf-8 sequence of 1 bytes from index 0"),
     ("a\\b", "Regex error: Assertions are not supported"),
     ("(?-u:[\\x80-\\xff])", "The non-ASCII byte class \\x80-\\xff"),
@@ -536,10 +536,10 @@ test "expand_tokens error messages" {
   ]
   for case in cases {
     let (value, expected) = case
-    let pool = RulePool::new()
+    let pool = RulePool()
     let root = et_pat(pool, value, "")
-    let vars = [
-      LexicalToken::{ name: pool.intern("tok"), kind: Anonymous, root, },
+    let vars : ReadOnlyArray[LexicalToken] = [
+      { name: pool.intern("tok"), kind: Anonymous, root, },
     ]
     let message = try expand_tokens(pool, vars, []) catch {
       e => e.to_string()
@@ -551,10 +551,10 @@ test "expand_tokens error messages" {
     }
   }
   // An empty token.
-  let pool = RulePool::new()
+  let pool = RulePool()
   let root = et_str(pool, "")
-  let vars = [
-    LexicalToken::{ name: pool.intern("empty"), kind: Anonymous, root, },
+  let vars : ReadOnlyArray[LexicalToken] = [
+    { name: pool.intern("empty"), kind: Anonymous, root, },
   ]
   let message = try expand_tokens(pool, vars, []) catch {
     e => e.to_string()
@@ -584,13 +584,13 @@ test "rule expansion: class with many separated ranges" {
     pattern.write_string("\\u{\{(0x10000 + 2 * i).to_string(radix=16)}}")
   }
   pattern.write_char(']')
-  let pool = RulePool::new()
+  let pool = RulePool()
   let root = et_pat(pool, pattern.to_string(), "")
-  let vars = [
-    LexicalToken::{ name: pool.intern("tok"), kind: Anonymous, root, },
+  let vars : ReadOnlyArray[LexicalToken] = [
+    { name: pool.intern("tok"), kind: Anonymous, root, },
   ]
   let grammar = expand_tokens(pool, vars, [])
-  let cursor = NfaCursor::new(grammar.nfa, [grammar.variables[0].start_state])
+  let cursor = NfaCursor(grammar.nfa, [grammar.variables[0].start_state])
   let transitions = cursor.transitions()
   inspect(transitions.length(), content="1")
   let chars = transitions[0].characters

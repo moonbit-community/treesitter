@@ -332,16 +332,16 @@ pub(all) enum LiteralKind {
 }
 
 type Parser
-pub fn Parser::new() -> Self
+pub fn Parser::Parser() -> Self
 pub fn Parser::parse(Self, String) -> Ast raise AstError
 pub fn Parser::parse_with_comments(Self, String) -> WithComments raise AstError
 
 type ParserBuilder
+pub fn ParserBuilder::ParserBuilder() -> Self
 pub fn ParserBuilder::build(Self) -> Parser
 pub fn ParserBuilder::empty_min_range(Self, Bool) -> Self
 pub fn ParserBuilder::ignore_whitespace(Self, Bool) -> Self
 pub fn ParserBuilder::nest_limit(Self, UInt32) -> Self
-pub fn ParserBuilder::new() -> Self
 pub fn ParserBuilder::octal(Self, Bool) -> Self
 
 #derive(Eq, @debug.Debug)
@@ -350,7 +350,7 @@ pub(all) struct Position {
   line : Int32
   column : Int32
 }
-pub fn Position::new(Int32, Int32, Int32) -> Self
+pub fn Position::Position(Int32, Int32, Int32) -> Self
 pub impl Compare for Position
 
 #derive(Eq, @debug.Debug)
@@ -394,9 +394,9 @@ pub(all) struct Span {
   start : Position
   end : Position
 }
+pub fn Span::Span(Position, Position) -> Self
 pub fn Span::is_empty(Self) -> Bool
 pub fn Span::is_one_line(Self) -> Bool
-pub fn Span::new(Position, Position) -> Self
 pub fn Span::splat(Position) -> Self
 pub fn Span::with_end(Self, Position) -> Self
 pub fn Span::with_start(Self, Position) -> Self

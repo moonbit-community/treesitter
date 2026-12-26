@@ -7,7 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_regex.language())
   assert_eq(language.name(), Some("regex"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|hello
@@ -22,7 +22,7 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_regex.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_regex.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_regex.highlights_query))
 }
 
 ///|

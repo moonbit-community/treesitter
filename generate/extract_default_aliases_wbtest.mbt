@@ -31,7 +31,7 @@ fn aliased(pool : RulePool, symbol : Symbol, name : String) -> ProductionStep {
 
 ///|
 test "extract_simple_aliases" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let dummy = pool.intern("_")
   let root = pool.blank()
   let lexical_variables = []
@@ -55,7 +55,7 @@ test "extract_simple_aliases" {
     aliased(pool, t3, "a6"),
     aliased(pool, t3, "a6"),
   ]
-  let out = ProductionStore::new()
+  let out = ProductionStore()
   for steps in [v1, v2] {
     let ps = out.productions.length()
     let steps_start = out.steps.length()

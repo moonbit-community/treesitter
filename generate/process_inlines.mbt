@@ -261,7 +261,7 @@ fn process_inlines(
   out : ProductionStore,
 ) -> InlinedProductionMap raise ProcessInlinesError {
   if meta.inline.is_empty() {
-    return InlinedProductionMap::new()
+    return InlinedProductionMap()
   }
   for symbol in meta.inline {
     match symbol.kind {

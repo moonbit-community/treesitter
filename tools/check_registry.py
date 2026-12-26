@@ -18,15 +18,15 @@ from pathlib import Path
 
 TEST_CORE = '''///|
 test "core" {
-  let grammar = @grammar.Grammar::new("words", [
+  let grammar = @grammar.Grammar("words", [
     ("document", Repeat(Symbol("word"))),
     ("word", @grammar.pattern("[a-z]+")),
   ])
   let generated = @generate.generate_from_grammar_json(
     grammar.to_json().stringify(),
   )
-  let language = @treesitter.Language::new(generated.language)
-  let parser = @treesitter.Parser::new()
+  let language = @treesitter.Language::Language(generated.language)
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = @utf8.encode("hello moonbit")
   guard parser.parse(source) is Some(tree) else { fail("parse failed") }
@@ -36,7 +36,7 @@ test "core" {
 
 TEST_GRAMMAR = '''///|
 test "{alias}.{function}" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(@{alias}.{function}())
   guard parser.parse(@utf8.encode("")) is Some(tree) else { fail("parse failed") }
   ignore(tree.root_node().to_sexp())

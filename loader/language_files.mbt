@@ -32,5 +32,5 @@ pub async fn Loader::load_language_file(
       None => @scanners.scanner_for(language_name)
     }
   }
-  @treesitter.Language::new(raw, external_scanner?=scanner)
+  Language(raw, external_scanner?=scanner)
 }

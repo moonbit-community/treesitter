@@ -287,7 +287,7 @@ async fn set_choice(opts : JsonConfigOpts, choice : String) -> Bool {
 ///|
 /// `Input::<SemverVersion>` with the default `0.1.0`.
 async fn initial_version() -> @loader.SemverVersion {
-  let default = @loader.SemverVersion::new(0, 1, 0)
+  let default = @loader.SemverVersion(0, 1, 0)
   ensure_term()
   for ;; {
     @support.print_err("Version [\{default}]: ")

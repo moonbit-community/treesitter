@@ -358,7 +358,7 @@ priv struct HsNewline {
 
 ///|
 /// A zeroed `Newline` (`memset(&newline, 0, sizeof(Newline))`).
-fn HsNewline::new() -> HsNewline {
+fn HsNewline::HsNewline() -> HsNewline {
   {
     state: 0,
     end: 0,
@@ -1018,7 +1018,7 @@ fn HsEnv::token(self : HsEnv, s : String) -> Bool {
 /// position `offset + start`, followed by a non-id character.
 fn HsEnv::any_token_from(
   self : HsEnv,
-  tokens : Array[String],
+  tokens : ArrayView[String],
   start : Int32,
 ) -> Bool {
   for i in 0..<tokens.length() {
@@ -1142,7 +1142,7 @@ const HS_CPP_END : Int32 = 3
 const HS_CPP_OTHER : Int32 = 4
 
 ///|
-let hs_cpp_tokens_start : Array[String] = ["if", "ifdef", "ifndef"]
+let hs_cpp_tokens_start : ReadOnlyArray[String] = ["if", "ifdef", "ifndef"]
 
 ///|
 fn HsEnv::cpp_cond_start(self : HsEnv, start : Int32) -> Bool {
@@ -1150,7 +1150,9 @@ fn HsEnv::cpp_cond_start(self : HsEnv, start : Int32) -> Bool {
 }
 
 ///|
-let hs_cpp_tokens_else : Array[String] = ["else", "elif", "elifdef", "elifndef"]
+let hs_cpp_tokens_else : ReadOnlyArray[String] = [
+  "else", "elif", "elifdef", "elifndef",
+]
 
 ///|
 fn HsEnv::cpp_cond_else(self : HsEnv, start : Int32) -> Bool {
@@ -1163,7 +1165,7 @@ fn HsEnv::cpp_cond_end(self : HsEnv, start : Int32) -> Bool {
 }
 
 ///|
-let hs_cpp_tokens_other : Array[String] = [
+let hs_cpp_tokens_other : ReadOnlyArray[String] = [
   "define", "undef", "include", "pragma", "error", "warning", "line",
 ]
 
@@ -2561,7 +2563,7 @@ fn HsEnv::constraint_lookahead(self : HsEnv) -> Int32 {
   let mut done = false
   while !done && self.not_eof() {
     // Setting indent to 99999 only to not trigger the following termination condition when no newline was advanced over
-    let newline = HsNewline::new()
+    let newline = HsNewline()
     newline.indent = 99999
     self.newline_lookahead(newline)
     if newline.indent <= self.current_indent() &&
@@ -2848,7 +2850,7 @@ fn HsState::deserialize(self : HsState, buffer : BytesView) -> Unit {
 fn haskell_scanner() -> @runtime.ExternalScanner {
   let state : HsState = {
     contexts: [],
-    newline: HsNewline::new(),
+    newline: HsNewline(),
     lookahead: { contents: [], offset: 0, },
   }
   {

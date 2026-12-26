@@ -91,7 +91,7 @@ fn to_token_vector(
   language_config : @highlight.HighlightConfiguration,
 ) -> Array[Array[(String, Array[String])]] raise @highlight.HighlightError {
   let src = utf8(src)
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let lines = []
   let highlights = []
   let mut line = []
@@ -470,7 +470,7 @@ async test "highlighting_cancellation" {
   }
 
   // The initial `highlight` call, which eagerly parses the outer document, should not fail.
-  let highlighter = @highlight.Highlighter::new()
+  let highlighter = @highlight.Highlighter()
   let events = highlighter.highlight(
     html,
     source,
@@ -513,7 +513,7 @@ async test "highlighting_with_all_captures_applied" {
     #|[ "->" ":" ";" ] @punctuation.delimiter
     #|[ "{" "}" "(" ")" ] @punctuation.bracket
     #|
-  let rust_highlight_reverse = @highlight.HighlightConfiguration::new(
+  let rust_highlight_reverse = @highlight.HighlightConfiguration(
     language, "rust", highlights_query, "", "",
   )
   rust_highlight_reverse.configure(highlight_names)
@@ -556,12 +556,12 @@ async test "highlighting_with_all_captures_applied" {
 
 ///|
 test "decode_utf8_lossy" {
-  let parts = @treesitter.LossyUtf8::new(b"hi").iter().to_array()
+  let parts = @treesitter.LossyUtf8(b"hi").iter().to_array()
   assert_eq(parts, ["hi"])
-  let parts = @treesitter.LossyUtf8::new(b"hi\xc0\xc1bye").iter().to_array()
+  let parts = @treesitter.LossyUtf8(b"hi\xc0\xc1bye").iter().to_array()
   assert_eq(parts, ["hi", "\u{fffd}", "\u{fffd}", "bye"])
-  let parts = @treesitter.LossyUtf8::new(b"\xc0\xc1bye").iter().to_array()
+  let parts = @treesitter.LossyUtf8(b"\xc0\xc1bye").iter().to_array()
   assert_eq(parts, ["\u{fffd}", "\u{fffd}", "bye"])
-  let parts = @treesitter.LossyUtf8::new(b"hello\xc0\xc1").iter().to_array()
+  let parts = @treesitter.LossyUtf8(b"hello\xc0\xc1").iter().to_array()
   assert_eq(parts, ["hello", "\u{fffd}", "\u{fffd}"])
 }

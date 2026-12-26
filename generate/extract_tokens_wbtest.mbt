@@ -41,7 +41,7 @@ fn lexical_names(
 /// rule_2: /b/
 /// rule_3: seq(rule_2, blank)
 fn extraction_grammar() -> InputGrammar {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = {
     let a = str(pool, "a")
     let b = pat(pool, "b")
@@ -113,7 +113,7 @@ test "extraction (pending)" {
 test "start_rule_is_token (pending)" {
   // The start rule is a bare token. The token is extracted, but the start
   // rule is never absorbed. It stays as a reference to terminal 0.
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = str(pool, "hello")
   let variables : Array[Variable] = [{ name: pool.intern("rule_0"), root: r0, }]
   let grammar = pool_grammar(pool, variables)
@@ -131,7 +131,7 @@ test "extracting_extra_symbols (pending)" {
   // extras split two ways:
   //  - the `comment` ref (absorbed into a token) becomes an extra terminal
   //  - the bare " " string becomes a separator
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = str(pool, "x")
   let comment = pat(pool, "//.*")
   let sep = str(pool, " ")
@@ -156,7 +156,7 @@ test "extracting_extra_symbols (pending)" {
 
 ///|
 test "extract_externals (pending)" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   // rule_0: seq(external_0, "a", rule_1, rule_2)
   let r0 = {
     let e = n_sym(pool, "external_0")
@@ -201,7 +201,7 @@ test "extract_externals (pending)" {
 
 ///|
 test "error_on_external_with_same_name_as_non_terminal" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = {
     let (a, b) = (n_sym(pool, "rule_1"), n_sym(pool, "rule_2"))
     pool.seq([a, b])
@@ -234,7 +234,7 @@ test "error_on_external_with_same_name_as_non_terminal" {
 test "extraction_on_hidden_terminal (pending)" {
   // `_rule_1` is hidden and its token "a" is anonymous, so the absorption guard declines.
   // Both variables stay, and the anonymous token keeps its own name.
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = n_sym(pool, "_rule_1")
   let r1 = str(pool, "a")
   let variables : Array[Variable] = [
@@ -255,7 +255,7 @@ test "extraction_on_hidden_terminal (pending)" {
 ///|
 test "extraction_with_empty_string" {
   // An empty string outside the start rule is an error.
-  let pool = RulePool::new()
+  let pool = RulePool()
   let r0 = n_sym(pool, "_rule_1")
   let r1 = str(pool, "")
   let variables : Array[Variable] = [

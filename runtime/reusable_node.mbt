@@ -14,7 +14,7 @@ priv struct ReusableNode {
 }
 
 ///|
-fn ReusableNode::new() -> ReusableNode {
+fn ReusableNode::ReusableNode() -> ReusableNode {
   { stack: [], last_external_token: Subtree::null(), }
 }
 

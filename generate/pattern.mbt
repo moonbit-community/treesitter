@@ -66,11 +66,11 @@ pub fn pattern_parse(
   pattern : String,
   case_insensitive : Bool,
 ) -> @hir.Hir raise RegexError {
-  let ast = @ast.ParserBuilder::new().build().parse(pattern) catch {
+  let ast = @ast.ParserBuilder().build().parse(pattern) catch {
       e => raise RegexError::new(@regex_syntax.SyntaxError::from_ast(e))
     }
   let expander = {
-    translator: @hir.TranslatorBuilder::new()
+    translator: @hir.TranslatorBuilder()
     .case_insensitive(false)
     .unicode(true)
     .utf8(false)
@@ -252,9 +252,8 @@ fn PatternExpander::leaf_set(
   item : @ast.ClassSetItem,
 ) -> @hir.ClassUnicode raise @hir.HirError {
   let range = match item {
-    Literal(l) => @hir.ClassUnicodeRange::new(l.c.to_int(), l.c.to_int())
-    Range(r) =>
-      @hir.ClassUnicodeRange::new(r.start.c.to_int(), r.end.c.to_int())
+    Literal(l) => @hir.ClassUnicodeRange(l.c.to_int(), l.c.to_int())
+    Range(r) => ClassUnicodeRange(r.start.c.to_int(), r.end.c.to_int())
     _ => {
       let ast = @ast.Ast::ClassBracketed({
         span: item.span(),
@@ -266,7 +265,7 @@ fn PatternExpander::leaf_set(
       )
     }
   }
-  @hir.ClassUnicode::new([range])
+  ClassUnicode([range])
 }
 
 ///|
@@ -284,9 +283,7 @@ fn PatternExpander::class_of(hir : @hir.Hir) -> @hir.ClassUnicode {
       // be that character's UTF-8.
       let Literal(bytes) = literal
       let literal = try! @hir.from_utf8(bytes[:])
-      @hir.ClassUnicode::new(
-        literal.map(c => @hir.ClassUnicodeRange::new(c.to_int(), c.to_int())),
-      )
+      ClassUnicode(literal.map(c => ClassUnicodeRange(c.to_int(), c.to_int())))
     }
     // An empty class collapses to `Hir::fail` (an empty byte class).
     _ => @hir.ClassUnicode::empty()
@@ -328,8 +325,8 @@ fn PatternExpander::fold_ascii_safe(class : @hir.ClassUnicode) -> Unit {
   // The code points that Unicode simple case folding maps onto ASCII letters:
   // the long s `ſ` folds with `s`/`S`, and the Kelvin sign `K` with `k`/`K`.
   let non_ascii_folds = [0x17f, 0x212a]
-  let exotic = @hir.ClassUnicode::new(
-    non_ascii_folds.map(c => @hir.ClassUnicodeRange::new(c, c)),
+  let exotic = @hir.ClassUnicode(
+    non_ascii_folds.map(c => ClassUnicodeRange(c, c)),
   )
 
   // The ones the pattern asked for itself, which folding  must not drop
@@ -515,7 +512,7 @@ pub(all) struct PatternSpan {
 }
 
 ///|
-fn PatternSpan::new(span : @ast.Span) -> PatternSpan {
+fn PatternSpan::PatternSpan(span : @ast.Span) -> PatternSpan {
   {
     start: span.start.offset.reinterpret_as_uint(),
     end: span.end.offset.reinterpret_as_uint(),
@@ -551,8 +548,8 @@ fn RegexError::new(error : @regex_syntax.SyntaxError) -> RegexError {
   RegexError(
     pattern~,
     kind~,
-    span=span.map(PatternSpan::new),
-    aux_span=aux_span.map(PatternSpan::new),
+    span=span.map(s => PatternSpan(s)),
+    aux_span=aux_span.map(s => PatternSpan(s)),
   )
 }
 

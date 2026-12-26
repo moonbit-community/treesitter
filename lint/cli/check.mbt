@@ -34,7 +34,7 @@ impl @json.FromJson for Work with fn from_json(value, path) {
     Bool,
     ScanOptions,
   ) = @json.FromJson::from_json(value, path)
-  let rules = RuleSet::new()
+  let rules = RuleSet()
   // The process that sent them told about the mistakes.
   for entry in texts {
     rules.add(entry.0, entry.1, _ => (), [])

@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping jsdoc: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|/** This is {something} that should not {error}. */
@@ -26,7 +26,7 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_jsdoc.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_jsdoc.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_jsdoc.highlights_query))
 }
 
 ///|

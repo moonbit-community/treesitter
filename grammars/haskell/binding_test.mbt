@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping haskell: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|a = 'a'
@@ -33,13 +33,9 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_haskell.language()
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_haskell.highlights_query),
-  )
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_haskell.injections_query),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_haskell.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_haskell.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_haskell.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_haskell.locals_query))
 }
 
 ///|

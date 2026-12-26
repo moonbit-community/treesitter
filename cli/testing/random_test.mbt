@@ -85,8 +85,14 @@ fn rand_sample_sequence(seed : UInt64) -> (String, String, String) raise {
 /// }
 /// ```
 test "Rand and get_random_edit match upstream" {
-  let seeds : Array[UInt64] = [0, 1, 42, 0xFFFF_FFFF_FFFF_FFFF, (1UL << 40) + 3]
-  let expected = [
+  let seeds : ReadOnlyArray[UInt64] = [
+    0,
+    1,
+    42,
+    0xFFFF_FFFF_FFFF_FFFF,
+    (1UL << 40) + 3,
+  ]
+  let expected : ReadOnlyArray[(String, String, String)] = [
     (
       [
         "0,1,2,4,7,0,20,2508944925,1126014293,3315658517,2017122970434124938,13822854226189844396,18378811288308973438",

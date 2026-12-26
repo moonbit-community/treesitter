@@ -247,7 +247,7 @@ fn PrecedenceValueJSON::from_content(
 }
 
 ///|
-let grammar_json_fields : Array[String] = [
+let grammar_json_fields : ReadOnlyArray[String] = [
   "name", "rules", "precedences", "conflicts", "externals", "extras", "inline", "supertypes",
   "word", "reserved",
 ]
@@ -281,7 +281,7 @@ fn GrammarJSON::deserialize(
   de : @serde_json.Deserializer,
 ) -> GrammarJSON raise @serde_json.JsonError {
   de.deserialize_struct(
-    @serde_json.Visitor::new(
+    Visitor(
       "struct GrammarJSON",
       visit_seq=GrammarJSON::visit_seq,
       visit_map=GrammarJSON::visit_map,
@@ -488,7 +488,7 @@ pub fn parse_grammar(
   let grammar_json = @serde_json.from_str(input, GrammarJSON::deserialize) catch {
     e => raise serialization_error(e)
   }
-  let pool = RulePool::new()
+  let pool = RulePool()
   let extra_roots = []
   for item in grammar_json.extras {
     let root = pool.parse_rule(item, false, diagnostics)

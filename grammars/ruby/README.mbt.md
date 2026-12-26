@@ -42,7 +42,7 @@ import {
 ///|
 test "parse ruby" {
   let language = @tree_sitter_ruby.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|# anything else here should be ignored

@@ -198,7 +198,7 @@ async fn FileFilter::start(
   failed : (String, String) -> Unit,
 ) -> FoundDirectory? {
   let (root, relative) = self.locate(path)
-  let mut rules = @lint.IgnoreRules::new()
+  let mut rules = @lint.IgnoreRules()
   let mut around = ""
   if relative != "" {
     for name in relative.split("/") {
@@ -263,7 +263,7 @@ async fn find_files(
   }
   let start = match filter {
     Some(filter) => filter.start(path, failed)
-    None => Some({ path, relative: "", rules: @lint.IgnoreRules::new(), })
+    None => Some({ path, relative: "", rules: IgnoreRules(), })
   }
   guard start is Some(start) else { return }
   let directories = [start]

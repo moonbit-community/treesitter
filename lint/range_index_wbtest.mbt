@@ -37,12 +37,12 @@ test "the ranges around and inside a range" {
     (seed % limit.to_int64()).to_int()
   }
 
-  let budget = Budget::new(100_000_000)
+  let budget = Budget(100_000_000)
   let mut around = 0
   let mut nested = 0
   for round in 0..<3000 {
     let ranges = random_ranges(next, round % 3)
-    let index = RangeIndex::new(ranges)
+    let index = RangeIndex(ranges)
     for range in random_ranges(next, 1) {
       let expected = ranges
         .mapi((i, _) => i)
@@ -106,8 +106,8 @@ test "steps for equal ranges" {
     bindings: Map([]),
     inside: false,
   })
-  let budget = Budget::new(count)
-  let found = RangeIndex::new(ranges).nested(ranges[0], budget)
+  let budget = Budget(count)
+  let found = RangeIndex(ranges).nested(ranges[0], budget)
   assert_eq(found.length(), count)
 }
 
@@ -124,14 +124,14 @@ test "steps of the index" {
     })
   }
 
-  let budget = Budget::new(count * 40)
-  let outer = RangeIndex::new(list(true, 8))
-  let inner = RangeIndex::new(list(false, 4))
+  let budget = Budget(count * 40)
+  let outer = RangeIndex(list(true, 8))
+  let inner = RangeIndex(list(false, 4))
   for i, range in list(false, 4) {
     assert_eq(outer.nested(range, budget), [i])
     assert_true(outer.any_around(range, budget, _ => true))
   }
-  let budget = Budget::new(count * 40)
+  let budget = Budget(count * 40)
   for i, range in list(false, 8) {
     assert_eq(inner.nested(range, budget), [i])
     assert_false(inner.any_around(range, budget, _ => true))

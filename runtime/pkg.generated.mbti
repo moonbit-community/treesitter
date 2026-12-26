@@ -143,6 +143,7 @@ pub(all) struct Lexer {
   mut result_symbol : Int32
   // private fields
 }
+pub fn Lexer::Lexer() -> Self
 pub fn Lexer::advance(Self, Bool) -> Unit
 pub fn Lexer::current_position(Self) -> Length
 pub fn Lexer::did_get_column(Self) -> Bool
@@ -154,7 +155,6 @@ pub fn Lexer::included_ranges(Self) -> Array[Range]
 pub fn Lexer::is_at_included_range_start(Self) -> Bool
 pub fn Lexer::log(Self, String) -> Unit
 pub fn Lexer::mark_end(Self) -> Unit
-pub fn Lexer::new() -> Self
 pub fn Lexer::reset(Self, Length) -> Unit
 pub fn Lexer::set_included_ranges(Self, Array[Range]) -> Bool
 pub fn Lexer::set_input(Self, Input) -> Unit
@@ -170,6 +170,7 @@ pub(all) enum LogType {
 }
 
 type Node
+pub fn Node::Node(Tree?, SubtreeSlot?, Length, Int32) -> Self
 pub fn Node::alias(Self) -> Int32
 pub fn Node::child(Self, UInt32) -> Self
 pub fn Node::child_by_field_id(Self, Int32) -> Self
@@ -201,7 +202,6 @@ pub fn Node::named_child(Self, UInt32) -> Self
 pub fn Node::named_child_count(Self) -> UInt32
 pub fn Node::named_descendant_for_byte_range(Self, UInt32, UInt32) -> Self
 pub fn Node::named_descendant_for_point_range(Self, Point, Point) -> Self
-pub fn Node::new(Tree?, SubtreeSlot?, Length, Int32) -> Self
 pub fn Node::next_named_sibling(Self) -> Self
 pub fn Node::next_parse_state(Self) -> Int32
 pub fn Node::next_sibling(Self) -> Self
@@ -231,11 +231,11 @@ pub(all) struct ParseState {
 }
 
 type Parser
+pub fn Parser::Parser() -> Self
 pub fn Parser::delete(Self) -> Unit
 pub fn Parser::included_ranges(Self) -> Array[Range]
 pub fn Parser::language(Self) -> @language.Language?
 pub fn Parser::logger(Self) -> ((LogType, String) -> Unit)?
-pub fn Parser::new() -> Self
 pub fn Parser::parse(Self, Tree?, Input) -> Tree?
 pub fn Parser::parse_string(Self, Tree?, Bytes) -> Tree?
 pub fn Parser::parse_string_encoding(Self, Tree?, Bytes, InputEncoding) -> Tree?
@@ -262,6 +262,7 @@ pub(all) struct Range {
 pub fn Range::edit(Self, InputEdit) -> Self
 
 type Stack
+pub fn Stack::Stack() -> Self
 pub fn Stack::can_merge(Self, Int32, Int32) -> Bool
 pub fn Stack::clear(Self) -> Unit
 pub fn Stack::copy_version(Self, Int32) -> Int32
@@ -276,7 +277,6 @@ pub fn Stack::is_halted(Self, Int32) -> Bool
 pub fn Stack::is_paused(Self, Int32) -> Bool
 pub fn Stack::last_external_token(Self, Int32) -> Subtree
 pub fn Stack::merge(Self, Int32, Int32) -> Bool
-pub fn Stack::new() -> Self
 pub fn Stack::node_count_since_error(Self, Int32) -> UInt32
 pub fn Stack::pause(Self, Int32, Subtree) -> Unit
 pub fn Stack::pop_all(Self, Int32) -> Array[StackSlice]
@@ -411,6 +411,7 @@ pub(all) struct SubtreeHeapData {
 pub(all) struct SubtreeInlineData {
   bits : UInt64
 }
+pub fn SubtreeInlineData::SubtreeInlineData(visible~ : Bool, named~ : Bool, extra~ : Bool, has_changes~ : Bool, is_missing~ : Bool, is_keyword~ : Bool, depends_on_column~ : Bool, symbol~ : Int32, parse_state~ : Int32, padding_columns~ : UInt32, padding_rows~ : UInt32, lookahead_bytes~ : UInt32, padding_bytes~ : UInt32, size_bytes~ : UInt32) -> Self
 pub fn SubtreeInlineData::depends_on_column(Self) -> Bool
 pub fn SubtreeInlineData::extra(Self) -> Bool
 pub fn SubtreeInlineData::has_changes(Self) -> Bool
@@ -419,7 +420,6 @@ pub fn SubtreeInlineData::is_keyword(Self) -> Bool
 pub fn SubtreeInlineData::is_missing(Self) -> Bool
 pub fn SubtreeInlineData::lookahead_bytes(Self) -> UInt32
 pub fn SubtreeInlineData::named(Self) -> Bool
-pub fn SubtreeInlineData::new(visible~ : Bool, named~ : Bool, extra~ : Bool, has_changes~ : Bool, is_missing~ : Bool, is_keyword~ : Bool, depends_on_column~ : Bool, symbol~ : Int32, parse_state~ : Int32, padding_columns~ : UInt32, padding_rows~ : UInt32, lookahead_bytes~ : UInt32, padding_bytes~ : UInt32, size_bytes~ : UInt32) -> Self
 pub fn SubtreeInlineData::padding_bytes(Self) -> UInt32
 pub fn SubtreeInlineData::padding_columns(Self) -> UInt32
 pub fn SubtreeInlineData::padding_rows(Self) -> UInt32
@@ -440,19 +440,20 @@ pub struct Tree {
   language : @language.Language
   // private fields
 }
+pub fn Tree::Tree(Subtree, @language.Language, Array[Range]) -> Self
 pub fn Tree::changed_ranges(Self, Self) -> Array[Range]
 pub fn Tree::copy(Self) -> Self
 pub fn Tree::delete(Self) -> Unit
 pub fn Tree::edit(Self, InputEdit) -> Unit
 pub fn Tree::included_ranges(Self) -> Array[Range]
 pub fn Tree::language(Self) -> @language.Language
-pub fn Tree::new(Subtree, @language.Language, Array[Range]) -> Self
 pub fn Tree::print_dot_graph(Self, @buffer.Buffer) -> Unit
 pub fn Tree::root(Self) -> Subtree
 pub fn Tree::root_node(Self) -> Node
 pub fn Tree::root_node_with_offset(Self, UInt32, Point) -> Node
 
 type TreeCursor
+pub fn TreeCursor::TreeCursor(Node) -> Self
 pub fn TreeCursor::copy(Self) -> Self
 pub fn TreeCursor::current_depth(Self) -> UInt32
 pub fn TreeCursor::current_descendant_index(Self) -> UInt32
@@ -474,7 +475,6 @@ pub fn TreeCursor::goto_next_sibling_internal(Self) -> TreeCursorStep
 pub fn TreeCursor::goto_parent(Self) -> Bool
 pub fn TreeCursor::goto_previous_sibling(Self) -> Bool
 pub fn TreeCursor::goto_previous_sibling_internal(Self) -> TreeCursorStep
-pub fn TreeCursor::new(Node) -> Self
 pub fn TreeCursor::parent_node(Self) -> Node
 pub fn TreeCursor::reset(Self, Node) -> Unit
 pub fn TreeCursor::reset_to(Self, Self) -> Unit

@@ -54,7 +54,9 @@ pub impl[I : Debug] Debug for IntervalSet[I] with fn to_repr(self) {
 ///
 /// The given ranges do not need to be in any specific order, and ranges
 /// may overlap.
-pub fn[I : Interval] IntervalSet::new(intervals : Array[I]) -> IntervalSet[I] {
+pub fn[I : Interval] IntervalSet::IntervalSet(
+  intervals : Array[I],
+) -> IntervalSet[I] {
   let ranges = intervals.copy()
   // An empty set is case folded.
   let folded = ranges.is_empty()

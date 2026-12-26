@@ -8,7 +8,7 @@ priv struct CWriter {
 }
 
 ///|
-fn CWriter::new() -> CWriter {
+fn CWriter::CWriter() -> CWriter {
   { buffer: StringBuilder(), indent_level: 0, }
 }
 
@@ -72,7 +72,7 @@ fn CWriter::add_character(self : CWriter, c : Int32) -> Unit {
 ///|
 /// Upstream `Generator::generate`, printing.
 fn RenderedParser::print_c(self : RenderedParser) -> String {
-  let w = CWriter::new()
+  let w = CWriter()
   self.add_header(w)
   self.add_includes(w)
   self.add_pragmas(w)
@@ -98,7 +98,7 @@ fn RenderedParser::print_c(self : RenderedParser) -> String {
 
   // Upstream prints the lex functions, then inserts the constants of the large
   // character sets they used before them.
-  let lex_functions = CWriter::new()
+  let lex_functions = CWriter()
   lex_functions.indent_level = w.indent_level
   let is_used = Array::make(self.large_character_set_names.length(), false)
   self.add_lex_function(lex_functions, "ts_lex", self.lex_fn, is_used)

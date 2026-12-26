@@ -58,11 +58,11 @@ struct Regex {
 /// `regex::bytes::Regex::new`, or of `regex::Regex::new` when `utf8` is true
 /// (UTF-8 mode: the pattern must only match valid UTF-8, and empty matches
 /// never split a code point).
-pub fn Regex::new(
+pub fn Regex::Regex(
   pattern : String,
   utf8~ : Bool = false,
 ) -> Regex raise RegexError {
-  let parser = @ast.ParserBuilder::new()
+  let parser = @ast.ParserBuilder()
     .nest_limit(250)
     .octal(false)
     .ignore_whitespace(false)
@@ -70,7 +70,7 @@ pub fn Regex::new(
   let ast = parser.parse(pattern) catch {
     err => raise Syntax(format_ast_error(err))
   }
-  let translator = @hir.TranslatorBuilder::new()
+  let translator = @hir.TranslatorBuilder()
     .utf8(utf8)
     .unicode(true)
     .case_insensitive(false)
@@ -83,7 +83,7 @@ pub fn Regex::new(
   let hir = translator.translate(pattern, ast) catch {
     err => raise Syntax(format_hir_error(err))
   }
-  let literals = alternation_literals(hir).map(AhoCorasick::new)
+  let literals = alternation_literals(hir).map(patterns => AhoCorasick(patterns))
   if literals is None && exceeds_size_limit(hir) {
     raise CompiledTooBig(nfa_size_limit)
   }

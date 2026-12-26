@@ -48,19 +48,19 @@ fn assert_query_matches(
   expected : Array[(Int32, Array[(String, String)])],
 ) -> Unit raise {
   let tree = parse(parser_for(language), source)
-  let cursor = @treesitter.QueryCursor::new()
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
   assert_eq(collect_matches(matches, query, source), expected)
   assert_false(cursor.did_exceed_match_limit())
 }
 
 ///|
-/// The error raised by `Query::new`, or a failure.
+/// The error raised by `Query(...)`, or a failure.
 fn query_error(
   language : @treesitter.Language,
   source : String,
 ) -> @treesitter.QueryError raise {
-  try @treesitter.Query::new(language, source) catch {
+  try @treesitter.Query(language, source) catch {
     e => e
   } noraise {
     _ => fail("expected `\{source}` to be rejected")

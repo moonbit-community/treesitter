@@ -63,7 +63,7 @@ struct QueryCursor {
 
 ///|
 /// `ts_query_cursor_new`.
-pub fn QueryCursor::new() -> QueryCursor {
+pub fn QueryCursor::QueryCursor() -> QueryCursor {
   {
     query: None,
     cursor: None,
@@ -73,7 +73,7 @@ pub fn QueryCursor::new() -> QueryCursor {
     states: [],
     finished_states: [],
     finished_states_heap_size: 0,
-    capture_list_pool: CaptureListPool::new(),
+    capture_list_pool: CaptureListPool(),
     depth: 0,
     included_range: max_range,
     containing_range: max_range,
@@ -127,7 +127,7 @@ pub fn QueryCursor::exec(
   self.finished_states_heap_size = 0
   match self.cursor {
     Some(cursor) => cursor.reset(node)
-    None => self.cursor = Some(@runtime.TreeCursor::new(node))
+    None => self.cursor = Some(TreeCursor(node))
   }
   self.capture_list_pool.reset()
   self.on_visible_node = true
@@ -1413,7 +1413,7 @@ fn[T] ConvertedCaptureList::push(
 
 ///|
 /// Create an empty cache of the conversions of captures with `convert`.
-pub fn[T] CaptureConversionCache::new(
+pub fn[T] CaptureConversionCache::CaptureConversionCache(
   convert : (QueryCapture) -> T,
 ) -> CaptureConversionCache[T] {
   { convert, lists: [], }

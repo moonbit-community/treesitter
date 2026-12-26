@@ -11,7 +11,7 @@ test "language parses a sample" {
     println("note: skipping javascript: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|({a, b: c.d, ...e[f]} = object);
@@ -28,19 +28,13 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_javascript.language()
+  ignore(@treesitter.Query(language, @tree_sitter_javascript.highlight_query))
+  ignore(@treesitter.Query(language, @tree_sitter_javascript.injections_query))
   ignore(
-    @treesitter.Query::new(language, @tree_sitter_javascript.highlight_query),
+    @treesitter.Query(language, @tree_sitter_javascript.jsx_highlight_query),
   )
-  ignore(
-    @treesitter.Query::new(language, @tree_sitter_javascript.injections_query),
-  )
-  ignore(
-    @treesitter.Query::new(
-      language, @tree_sitter_javascript.jsx_highlight_query,
-    ),
-  )
-  ignore(@treesitter.Query::new(language, @tree_sitter_javascript.locals_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_javascript.tags_query))
+  ignore(@treesitter.Query(language, @tree_sitter_javascript.locals_query))
+  ignore(@treesitter.Query(language, @tree_sitter_javascript.tags_query))
 }
 
 ///|

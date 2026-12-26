@@ -7,9 +7,19 @@ fn rng_sample_sequence(seed : UInt64) -> String {
   let out = []
   out.push(r.next_u32().to_string())
   out.push(r.next_u64().to_string())
-  let ns = [1, 4, 8, 13, 366, 12345, 1 << 20, 2_000_000_000, 2_147_483_647]
-  let ks = [0, 1, 5, 17, 100]
-  let ps = [0.2, 0.6, 0.7, 0.75, 0.8, 0.9]
+  let ns : ReadOnlyArray[Int32] = [
+    1,
+    4,
+    8,
+    13,
+    366,
+    12345,
+    1 << 20,
+    2_000_000_000,
+    2_147_483_647,
+  ]
+  let ks : ReadOnlyArray[Int32] = [0, 1, 5, 17, 100]
+  let ps : ReadOnlyArray[Double] = [0.2, 0.6, 0.7, 0.75, 0.8, 0.9]
   for i in 0..<40 {
     out.push(r.random_range_usize(0, ns[i % 9]).to_string())
     out.push(r.random_range_inclusive_i32(0, ks[i % 5]).to_string())

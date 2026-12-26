@@ -33,20 +33,20 @@ pub(all) struct MatchOptions {
   require_literal_separator : Bool
   require_literal_leading_dot : Bool
 }
-pub fn MatchOptions::new() -> Self
+pub fn MatchOptions::MatchOptions() -> Self
 
 type Paths
 pub async fn Paths::next(Self) -> Result[String, GlobError]?
 
 #derive(Eq, @debug.Debug)
 type Pattern
+pub fn Pattern::Pattern(String) -> Self raise PatternError
 pub fn Pattern::as_str(Self) -> String
 pub fn Pattern::escape(String) -> String
 pub fn Pattern::matches(Self, String) -> Bool
 pub fn Pattern::matches_path(Self, String) -> Bool
 pub fn Pattern::matches_path_with(Self, String, MatchOptions) -> Bool
 pub fn Pattern::matches_with(Self, String, MatchOptions) -> Bool
-pub fn Pattern::new(String) -> Self raise PatternError
 pub impl Show for Pattern
 
 // Type aliases

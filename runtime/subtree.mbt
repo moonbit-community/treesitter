@@ -48,7 +48,7 @@ fn inline_flag(value : Bool, bit : Int32) -> UInt64 {
 }
 
 ///|
-pub fn SubtreeInlineData::new(
+pub fn SubtreeInlineData::SubtreeInlineData(
   visible~ : Bool,
   named~ : Bool,
   extra~ : Bool,
@@ -758,7 +758,7 @@ pub fn Subtree::new_leaf(
     subtree_can_inline(padding, size, lookahead_bytes)
   if is_inline {
     Subtree::from_inline(
-      SubtreeInlineData::new(
+      SubtreeInlineData(
         parse_state~,
         symbol~,
         padding_bytes=padding.bytes,
@@ -1266,7 +1266,7 @@ pub fn Subtree::edit(self : Subtree, input_edit : InputEdit) -> Subtree {
         let d = result.data
         if subtree_can_inline(padding, size, lookahead_bytes) {
           result = Subtree::from_inline(
-            SubtreeInlineData::new(
+            SubtreeInlineData(
               visible=d.visible(),
               named=d.named(),
               extra=d.extra(),

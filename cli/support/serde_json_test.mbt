@@ -57,8 +57,8 @@ fn deserialize_s(
       (a, b)
     },
     map => {
-      let a : @support.StructField[String] = @support.StructField::new("a")
-      let b : @support.StructField[Byte?] = @support.StructField::new("b")
+      let a : @support.StructField[String] = StructField("a")
+      let b : @support.StructField[Byte?] = StructField("b")
       while map.next_key() is Some(key) {
         match key {
           "a" => a.next_value(map, @support.deserialize_string)

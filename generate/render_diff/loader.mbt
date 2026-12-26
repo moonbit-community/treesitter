@@ -188,15 +188,15 @@ fn lex_table(json : Json) -> @generate.LexTable raise LoadError {
 
 ///|
 fn parse_table(json : Json) -> @generate.ParseTable raise LoadError {
-  let table = @generate.ParseTable::new()
+  let table = @generate.ParseTable()
   for state_json in arr(field(json, "states")) {
-    let state = @generate.ParseState::new()
+    let state = @generate.ParseState()
     state.id = int(field(state_json, "id"))
     for entry in arr(field(state_json, "t")) {
       let entry = arr(entry)
       state.terminal_entries.push(
         symbol(entry[0]),
-        @generate.ActionListId::new(int(entry[1]), bool(entry[2])),
+        ActionListId(int(entry[1]), bool(entry[2])),
       )
     }
     for entry in arr(field(state_json, "n")) {
@@ -254,7 +254,7 @@ fn parse_table(json : Json) -> @generate.ParseTable raise LoadError {
 ///|
 fn load_render_input(text : String) -> RenderInput raise {
   let json = @json.parse(text)
-  let str_pool = @generate.StrPool::new()
+  let str_pool = @generate.StrPool()
   for i, s in arr(field(json, "strings")) {
     let id = str_pool.intern(str(s))
     if id.raw() != i + 1 {
@@ -297,7 +297,7 @@ fn load_render_input(text : String) -> RenderInput raise {
     var_prods: [],
   }
   let lexical_grammar : @generate.LexicalGrammar = {
-    nfa: @generate.Nfa::new(),
+    nfa: Nfa(),
     variables: arr(field(field(json, "lexical"), "variables")).map(v => {
       let v = arr(v)
       {

@@ -78,7 +78,7 @@ priv struct ChangedGroups {
 
 ///|
 /// `successors(i)` lists the successors of state `i` (repeats are fine).
-fn ChangedGroups::new(
+fn ChangedGroups::ChangedGroups(
   state_count : Int32,
   successors : (Int32, (Int32) -> Unit) -> Unit,
 ) -> ChangedGroups {
@@ -142,7 +142,7 @@ fn[S] split_state_id_groups_tracked(
   changed : ChangedGroups?,
 ) -> Bool {
   let mut result = false
-  let classes = GroupClasses::new()
+  let classes = GroupClasses()
   let kept : Array[Int32] = []
   let split_from : Array[Int32?] = []
   let moved : Array[(Int32, Int32)] = []
@@ -244,7 +244,7 @@ priv struct GroupClasses {
 }
 
 ///|
-fn GroupClasses::new() -> GroupClasses {
+fn GroupClasses::GroupClasses() -> GroupClasses {
   { class_ids: [], first_states: [], class_ids_by_signature: Map([]), }
 }
 

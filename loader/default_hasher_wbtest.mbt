@@ -24,9 +24,9 @@ test "Path hash matches Rust's DefaultHasher" {
     assert_eq(path_hash_hex(case.0), case.1, msg=case.0)
   }
   // Raw `Hasher::write` streams.
-  let h = DefaultHasher::new()
+  let h = DefaultHasher()
   h.write(b"abcdefghijklmnopqrstuvwxyz0123456789")
   inspect(h.finish().to_string(radix=16), content="fe9ee02c60cec362")
-  let h = DefaultHasher::new()
+  let h = DefaultHasher()
   inspect(h.finish().to_string(radix=16), content="d1fba762150c532c")
 }

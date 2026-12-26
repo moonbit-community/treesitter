@@ -55,9 +55,9 @@ async fn get_language(name : String) -> @treesitter.Language? {
   } else {
     None
   }
-  let language = match scanner {
-    Some(scanner) => @treesitter.Language::new(raw, external_scanner=scanner)
-    None => @treesitter.Language::new(raw)
+  let language : @treesitter.Language = match scanner {
+    Some(scanner) => Language(raw, external_scanner=scanner)
+    None => Language(raw)
   }
   language_cache[name] = language
   Some(language)
@@ -66,7 +66,7 @@ async fn get_language(name : String) -> @treesitter.Language? {
 ///|
 /// Grammars whose external scanner has been ported to `scanners` (the
 /// registry still contains placeholders for the others, which abort).
-let ported_scanners : Array[String] = [
+let ported_scanners : ReadOnlyArray[String] = [
   "bash", "ruby", "python", "cpp", "jsdoc", "html", "javascript", "rust", "typescript",
   "tsx", "php", "php_only", "depends_on_column", "depends_on_column_failed_scan",
   "depends_on_column_repetition", "epsilon_external_extra_tokens", "epsilon_external_tokens",
@@ -110,7 +110,7 @@ fn text(node : @treesitter.Node, source : Bytes) -> String {
 
 ///|
 fn parser_for(language : @treesitter.Language) -> @treesitter.Parser raise {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   parser
 }

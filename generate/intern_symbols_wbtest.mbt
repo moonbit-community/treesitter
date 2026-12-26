@@ -6,7 +6,7 @@ test "basic_interning" {
     // x: choice(y, _z)
     // y: _z
     // _z: "a"
-    let pool = RulePool::new()
+    let pool = RulePool()
     let (y_str, z_str) = (pool.intern("y"), pool.intern("_z"))
     let y = pool.named_symbol(y_str)
     let z = pool.named_symbol(z_str)
@@ -46,7 +46,7 @@ test "interning_external_token_names" {
   // x: "a"
   // y: "b"
   // externals: [y, z]
-  let pool = RulePool::new()
+  let pool = RulePool()
   let (x_str, y_str, z_str) = (
     pool.intern("x"),
     pool.intern("y"),
@@ -98,7 +98,7 @@ test "interning_external_token_names" {
 ///|
 test "grammar_with_undefined_symbols" {
   // x references y, which is undefined
-  let pool = RulePool::new()
+  let pool = RulePool()
   let y_str = pool.intern("y")
   let x_root = pool.named_symbol(y_str)
   let variables : Array[Variable] = [{ name: pool.intern("x"), root: x_root, }]
@@ -116,7 +116,7 @@ test "supertype_and_inline_conflict" {
   // _v2: choice("a", "b")
   // supertypes: [_v2]
   // inline: [_v2]
-  let pool = RulePool::new()
+  let pool = RulePool()
   let v2 = pool.intern("_v2")
   let v1_root = pool.named_symbol(v2)
   let v2_root = {
@@ -148,7 +148,7 @@ test "meta_paths" {
   // word: y
   // conflicts: [x, y]
   // inline: [x, nonexistent]
-  let pool = RulePool::new()
+  let pool = RulePool()
   let (a, b) = (pool.intern("a"), pool.intern("b"))
   let (x, y) = (pool.intern("x"), pool.intern("y"))
   let x_root = pool.string(a)

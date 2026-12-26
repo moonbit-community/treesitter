@@ -32,7 +32,7 @@ pub let empty_str_id : StrId = StrId(1)
 pub let end_name_id : StrId = StrId(2)
 
 ///|
-pub fn StrPool::new() -> StrPool {
+pub fn StrPool::StrPool() -> StrPool {
   let pool = { strings: [], ids: {}, buf_len: 0, }
   ignore(pool.intern(""))
   ignore(pool.intern("end"))

@@ -628,7 +628,7 @@ fn scala_name_follows_word(lexer : @runtime.Lexer) -> Bool {
 }
 
 ///|
-let scala_expression_tails : Array[String] = [
+let scala_expression_tails : ReadOnlyArray[String] = [
   "match", "catch", "finally", "else", "then", "do", "yield", "while", "with", "extends",
 ]
 
@@ -663,7 +663,7 @@ fn scala_modifier_name_follows(lexer : @runtime.Lexer) -> Bool {
 }
 
 ///|
-let scala_definition_starts : Array[String] = [
+let scala_definition_starts : ReadOnlyArray[String] = [
   "def", "val", "var", "type", "given", "class", "object", "trait", "enum", "final",
   "lazy", "override", "private", "protected", "sealed", "abstract", "implicit",
 ]
@@ -1149,16 +1149,18 @@ fn ScalaScanner::external_scan(
 }
 
 ///|
-let scala_block_opening_stoppers : Array[String] = [
+let scala_block_opening_stoppers : ReadOnlyArray[String] = [
   "else", "catch", "finally", "yield", "do",
 ]
 
 ///|
-let scala_gated_stoppers : Array[String] = ["else", "catch", "finally", "yield"]
+let scala_gated_stoppers : ReadOnlyArray[String] = [
+  "else", "catch", "finally", "yield",
+]
 
 ///|
 /// `continuing_words`: word, symbol and whether it is gated.
-let scala_continuing_words : Array[(String, Int32, Bool)] = [
+let scala_continuing_words : ReadOnlyArray[(String, Int32, Bool)] = [
   ("else", SCALA_ELSE, true),
   ("catch", SCALA_CATCH, true),
   ("finally", SCALA_FINALLY, true),
@@ -1169,11 +1171,13 @@ let scala_continuing_words : Array[(String, Int32, Bool)] = [
 ]
 
 ///|
-let scala_block_closing_words : Array[String] = ["else", "catch", "finally"]
+let scala_block_closing_words : ReadOnlyArray[String] = [
+  "else", "catch", "finally",
+]
 
 ///|
 /// `soft_modifiers`: first character, word and symbol.
-let scala_soft_modifiers : Array[(Int32, String, Int32)] = [
+let scala_soft_modifiers : ReadOnlyArray[(Int32, String, Int32)] = [
   ('e', "erased", SCALA_ERASED_MODIFIER),
   ('o', "open", SCALA_OPEN_MODIFIER),
   ('o', "opaque", SCALA_OPAQUE_MODIFIER),
@@ -1187,19 +1191,19 @@ let scala_soft_modifiers : Array[(Int32, String, Int32)] = [
 ]
 
 ///|
-let scala_reserved_ops : Array[String] = [
+let scala_reserved_ops : ReadOnlyArray[String] = [
   "=", "#", "@", "=>", "<-", "<:", ">:", "<%", "?=>", "=>>",
 ]
 
 ///|
-let scala_definition_words : Array[String] = [
+let scala_definition_words : ReadOnlyArray[String] = [
   "abstract", "class", "def", "enum", "export", "final", "given", "import", "implicit",
   "lazy", "object", "override", "package", "private", "protected", "sealed", "trait",
   "type", "val", "var",
 ]
 
 ///|
-let scala_tail_words : Array[String] = [
+let scala_tail_words : ReadOnlyArray[String] = [
   "catch", "else", "finally", "then", "yield",
 ]
 

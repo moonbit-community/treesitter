@@ -34,7 +34,7 @@ and semantics.
 test "generate a grammar, parse and query" {
   // A grammar.json document (here built with the @grammar DSL; upstream's
   // `tree-sitter generate` writes the same format to src/grammar.json).
-  let grammar = @grammar.Grammar::new("words", [
+  let grammar = @grammar.Grammar("words", [
     ("document", Repeat(Symbol("word"))),
     ("word", @grammar.pattern("[a-z]+")),
   ])
@@ -42,14 +42,14 @@ test "generate a grammar, parse and query" {
     ToJson::to_json(grammar).stringify(),
   )
   // `generated.c_code` is the parser.c upstream would emit, byte for byte.
-  let language = @treesitter.Language::new(generated.language)
-  let parser = @treesitter.Parser::new()
+  let language = @treesitter.Language::Language(generated.language)
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = @utf8.encode("hello moonbit")
   guard parser.parse(source) is Some(tree) else { fail("parse failed") }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")
-  let query = @treesitter.Query::new(language, "(word) @w")
-  let cursor = @treesitter.QueryCursor::new()
+  let query = @treesitter.Query(language, "(word) @w")
+  let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), source)
   let mut count = 0
   while matches.next() is Some(_) {

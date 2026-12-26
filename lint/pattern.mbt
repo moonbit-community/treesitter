@@ -246,7 +246,7 @@ fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
   if escaped {
     text.write_char('\\')
   }
-  @regex.Regex::new(text.to_string()) catch {
+  Regex(text.to_string()) catch {
     Syntax(message) =>
       raise InvalidRegex(
         "invalid or unsupported regular expression `\{source}`: \{message}",

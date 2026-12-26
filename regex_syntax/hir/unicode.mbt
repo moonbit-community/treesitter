@@ -39,7 +39,7 @@ pub impl Show for CaseFoldError with fn output(_self, f) {
 ///|
 /// A state oriented traverser of the simple case folding table.
 ///
-/// A case folder can be constructed via `SimpleCaseFolder::new()`, which will
+/// A case folder can be constructed via `SimpleCaseFolder()`, which will
 /// return an error if the underlying case folding table is unavailable.
 ///
 /// After construction, it is expected that callers will use
@@ -67,7 +67,7 @@ let empty_mapping : FixedArray[Int32] = []
 ///|
 /// Create a new simple case folder, returning an error if the underlying
 /// case folding table is unavailable.
-pub fn SimpleCaseFolder::new() -> SimpleCaseFolder raise CaseFoldError {
+pub fn SimpleCaseFolder::SimpleCaseFolder() -> SimpleCaseFolder raise CaseFoldError {
   let (keys, values) = @unicode_tables.case_folding_simple_table()
   { keys, values, last: None, next: 0, }
 }
@@ -354,9 +354,9 @@ pub fn perl_digit() -> ClassUnicode raise UnicodeError {
 /// Build a Unicode HIR class from a sequence of Unicode scalar value ranges.
 pub fn hir_class(ranges : Array[(Int32, Int32)]) -> ClassUnicode {
   let hir_ranges : Array[ClassUnicodeRange] = ranges.map(r => {
-    ClassUnicodeRange::new(r.0, r.1)
+    ClassUnicodeRange(r.0, r.1)
   })
-  ClassUnicode::new(hir_ranges)
+  ClassUnicode(hir_ranges)
 }
 
 ///|
@@ -462,7 +462,7 @@ fn property_set(
 
 ///|
 /// The Unicode Age sets, in chronological order (upstream `AGES`).
-let ages_in_order : Array[String] = [
+let ages_in_order : ReadOnlyArray[String] = [
   "V1_1", "V2_0", "V2_1", "V3_0", "V3_1", "V3_2", "V4_0", "V4_1", "V5_0", "V5_1",
   "V5_2", "V6_0", "V6_1", "V6_2", "V6_3", "V7_0", "V8_0", "V9_0", "V10_0", "V11_0",
   "V12_0", "V12_1", "V13_0", "V14_0", "V15_0", "V15_1", "V16_0",

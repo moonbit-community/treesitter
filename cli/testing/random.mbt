@@ -2,7 +2,7 @@
 // (the 64-bit targets); `StdRng` is in std_rng.mbt.
 
 ///|
-let operators : Array[Char] = [
+let operators : ReadOnlyArray[Char] = [
   '+', '-', '<', '>', '(', ')', '*', '/', '&', '|', '!', ',', '.', '%',
 ]
 

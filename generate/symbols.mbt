@@ -165,10 +165,10 @@ struct TokenSet {
 }
 
 ///|
-pub fn TokenSet::new() -> TokenSet {
+pub fn TokenSet::TokenSet() -> TokenSet {
   {
-    terminal_bits: BitVec::new(),
-    external_bits: BitVec::new(),
+    terminal_bits: BitVec(),
+    external_bits: BitVec(),
     eof: false,
     end_of_nonterminal_extra: false,
   }
@@ -186,7 +186,7 @@ pub fn TokenSet::copy(self : TokenSet) -> TokenSet {
 
 ///|
 pub fn TokenSet::from_array(symbols : Array[Symbol]) -> TokenSet {
-  let result = TokenSet::new()
+  let result = TokenSet()
   for symbol in symbols {
     result.insert(symbol)
   }

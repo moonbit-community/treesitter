@@ -92,7 +92,7 @@ fn Stream::reset(self : Stream, input : Int32) -> Unit {
 }
 
 ///|
-fn Stream::new(source : Bytes) -> Stream {
+fn Stream::Stream(source : Bytes) -> Stream {
   let stream = {
     source,
     next: 0,
@@ -171,7 +171,7 @@ priv struct CaptureList {
 }
 
 ///|
-fn CaptureList::new() -> CaptureList {
+fn CaptureList::CaptureList() -> CaptureList {
   { items: [], size: 0, in_use: true, exposed: false, serial: 0, }
 }
 
@@ -226,7 +226,7 @@ fn CaptureList::clear(self : CaptureList) -> Unit {
 
 ///|
 let null_capture : QueryCapture = {
-  node: @runtime.Node::new(None, None, @runtime.length_zero(), 0),
+  node: Node(None, None, @runtime.length_zero(), 0),
   index: 0,
 }
 
@@ -248,10 +248,10 @@ priv struct CaptureListPool {
 }
 
 ///|
-fn CaptureListPool::new() -> CaptureListPool {
+fn CaptureListPool::CaptureListPool() -> CaptureListPool {
   {
     list: [],
-    empty_list: CaptureList::new(),
+    empty_list: CaptureList(),
     max_capture_list_count: 0xFFFFFFFFU,
     free_id_stack: [],
   }
@@ -309,7 +309,7 @@ fn CaptureListPool::acquire(self : CaptureListPool) -> UInt32 {
   if i.reinterpret_as_uint() >= self.max_capture_list_count {
     return capture_list_none
   }
-  self.list.push(CaptureList::new())
+  self.list.push(CaptureList())
   i.reinterpret_as_uint()
 }
 
@@ -584,7 +584,7 @@ priv struct SymbolTable {
 }
 
 ///|
-fn SymbolTable::new() -> SymbolTable {
+fn SymbolTable::SymbolTable() -> SymbolTable {
   { names: [], }
 }
 
@@ -655,7 +655,7 @@ priv struct QueryStep {
 }
 
 ///|
-fn QueryStep::new(
+fn QueryStep::QueryStep(
   symbol : Int32,
   depth : Int32,
   is_immediate : Bool,
@@ -728,7 +728,7 @@ priv struct StatePredecessorMap {
 }
 
 ///|
-fn StatePredecessorMap::new(
+fn StatePredecessorMap::StatePredecessorMap(
   language : @language.Language,
 ) -> StatePredecessorMap {
   {

@@ -65,7 +65,7 @@ pub struct TestResultHierarchy {
 }
 
 ///|
-pub fn TestResultHierarchy::new() -> TestResultHierarchy {
+pub fn TestResultHierarchy::TestResultHierarchy() -> TestResultHierarchy {
   { root_group: [], traversal_idxs: [], }
 }
 
@@ -158,21 +158,21 @@ pub struct TestSummary {
 }
 
 ///|
-pub fn TestSummary::new(
+pub fn TestSummary::TestSummary(
   stat_display : TestStats,
   parse_update : Bool,
   overview_only : Bool,
   json_summary : Bool,
 ) -> TestSummary {
   {
-    parse_results: TestResultHierarchy::new(),
+    parse_results: TestResultHierarchy(),
     parse_failures: [],
     parse_stats: Stats::default(),
     has_parse_errors: false,
     parse_stat_display: stat_display,
-    highlight_results: TestResultHierarchy::new(),
-    tag_results: TestResultHierarchy::new(),
-    query_results: TestResultHierarchy::new(),
+    highlight_results: TestResultHierarchy(),
+    tag_results: TestResultHierarchy(),
+    query_results: TestResultHierarchy(),
     test_num: 1,
     use_markers: false,
     overview_only,
@@ -548,7 +548,7 @@ pub async fn check_queries_at_path(
         )
     }
     ignore(
-      @treesitter.Query::new(language, content) catch {
+      @treesitter.Query(language, content) catch {
         e =>
           raise with_context(
             e,

@@ -41,7 +41,7 @@ import {
 ///|
 test "parse embedded-template" {
   let language = @tree_sitter_embedded_template.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|This "<%%" is not a directive

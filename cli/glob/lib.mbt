@@ -45,7 +45,7 @@ let usize_max : Int32 = -1
 /// This may return an error if the pattern is invalid.
 ///
 /// This method uses the default match options and is equivalent to calling
-/// `glob_with(pattern, MatchOptions::new())`. Use `glob_with` directly if you
+/// `glob_with(pattern, MatchOptions())`. Use `glob_with` directly if you
 /// want to use non-default match options.
 ///
 /// When iterating, each result is a `GlobResult` which expresses the
@@ -59,7 +59,7 @@ let usize_max : Int32 = -1
 ///
 /// Paths are yielded in alphabetical order.
 pub async fn glob(pattern : String) -> Paths {
-  glob_with(pattern, MatchOptions::new())
+  glob_with(pattern, MatchOptions())
 }
 
 ///|
@@ -68,7 +68,7 @@ pub async fn glob_with(pattern : String, options : MatchOptions) -> Paths {
   // on Unix.)
 
   // make sure that the pattern is valid first, else early return with error
-  let _ = Pattern::new(pattern)
+  let _ = Pattern(pattern)
   let (scope, rest) = match pattern.strip_prefix("/") {
     Some(rest) => ("/", rest)
     None => (".", pattern.clamped_view())
@@ -76,7 +76,7 @@ pub async fn glob_with(pattern : String, options : MatchOptions) -> Paths {
   let scope = PathWrapper::from_path(scope)
   let dir_patterns = []
   for component in split_terminator(rest) {
-    dir_patterns.push(Pattern::new(component))
+    dir_patterns.push(Pattern(component))
   }
   if rest.is_empty() {
     dir_patterns.push({
@@ -406,7 +406,7 @@ fn is_separator(c : Char) -> Bool {
 /// This function compiles Unix shell style patterns.
 ///
 /// An invalid glob pattern will yield a `PatternError`.
-pub fn Pattern::new(pattern : String) -> Pattern raise PatternError {
+pub fn Pattern::Pattern(pattern : String) -> Pattern raise PatternError {
   let chars = pattern.to_array()
   let tokens = []
   let mut is_recursive = false
@@ -504,14 +504,14 @@ pub fn Pattern::escape(s : String) -> String {
 
 ///|
 /// Return if the given `str` matches this `Pattern` using the default
-/// match options (i.e. `MatchOptions::new()`).
+/// match options (i.e. `MatchOptions()`).
 pub fn Pattern::matches(self : Pattern, str : String) -> Bool {
-  self.matches_with(str, MatchOptions::new())
+  self.matches_with(str, MatchOptions())
 }
 
 ///|
 /// Return if the given `Path`, when converted to a `str`, matches this
-/// `Pattern` using the default match options (i.e. `MatchOptions::new()`).
+/// `Pattern` using the default match options (i.e. `MatchOptions()`).
 pub fn Pattern::matches_path(self : Pattern, path : String) -> Bool {
   self.matches(path)
 }
@@ -824,7 +824,7 @@ pub(all) struct MatchOptions {
 /// # Note
 /// The behavior of this method doesn't match `default()`'s. This returns
 /// `case_sensitive` as `true` while `default()` does it as `false`.
-pub fn MatchOptions::new() -> MatchOptions {
+pub fn MatchOptions::MatchOptions() -> MatchOptions {
   {
     case_sensitive: true,
     require_literal_separator: false,

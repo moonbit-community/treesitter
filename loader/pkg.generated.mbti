@@ -156,6 +156,7 @@ pub struct Loader {
   parser_lib_path : String
   // private fields
 }
+pub async fn Loader::Loader() -> Self
 pub fn Loader::configure_highlights(Self, Array[String]) -> Unit
 pub fn Loader::debug_build(Self, Bool) -> Unit
 pub async fn Loader::find_all_languages(Self, LoaderConfig) -> Unit
@@ -177,7 +178,6 @@ pub async fn Loader::language_tables_at_path(Self, String) -> @language.Language
 pub async fn Loader::languages_at_path(Self, String) -> Array[(@treesitter.Language, String)]
 pub async fn Loader::load_language_at_path(Self, String, Array[String]?) -> @treesitter.Language
 pub async fn Loader::load_language_file(Self, String, String) -> @treesitter.Language
-pub async fn Loader::new() -> Self
 pub async fn Loader::resolve_pending_injections(Self) -> Unit
 pub fn Loader::sanitize_build(Self, Bool) -> Unit
 pub async fn Loader::select_language(Self, String?, String, String?) -> @treesitter.Language
@@ -227,7 +227,7 @@ pub(all) struct SemverVersion {
   pre : String
   build : String
 }
-pub fn SemverVersion::new(UInt64, UInt64, UInt64) -> Self
+pub fn SemverVersion::SemverVersion(UInt64, UInt64, UInt64) -> Self
 pub fn SemverVersion::parse(String) -> Self raise SemverError
 pub impl Show for SemverVersion
 

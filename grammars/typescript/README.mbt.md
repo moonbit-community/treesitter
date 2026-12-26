@@ -44,7 +44,7 @@ import {
 ///|
 test "parse typescript" {
   let language = @tree_sitter_typescript.language_typescript()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|try {}

@@ -82,7 +82,7 @@ priv struct SizeCompiler {
 }
 
 ///|
-fn SizeCompiler::new(reverse : Bool, limit : Int64) -> SizeCompiler {
+fn SizeCompiler::SizeCompiler(reverse : Bool, limit : Int64) -> SizeCompiler {
   {
     reverse,
     captures: !reverse,
@@ -230,7 +230,7 @@ fn SizeCompiler::c_alt_slice(
   if exprs.length() <= 1 || !exprs.all(e => e.kind() is Literal(_)) {
     return self.c_alt_iter(exprs.length(), i => self.c(exprs[i]))
   }
-  let trie = LiteralTrie::new(self.reverse)
+  let trie = LiteralTrie(self.reverse)
   for e in exprs {
     guard e.kind() is Literal(Literal(bytes)) else {
       abort("expected a literal")
@@ -415,7 +415,7 @@ fn SizeCompiler::c_unicode_class(
     // `shrink` is disabled by the meta engine.
     self.c_unicode_class_reverse_with_suffix(cls)
   } else {
-    let utf8c = Utf8Compiler::new(self)
+    let utf8c = Utf8Compiler(self)
     for rng in cls.ranges() {
       for seq in utf8_sequences(rng.start(), rng.end()) {
         utf8c.add(seq)
@@ -586,7 +586,9 @@ priv struct Utf8Compiler {
 }
 
 ///|
-fn Utf8Compiler::new(c : SizeCompiler) -> Utf8Compiler raise SizeLimitExceeded {
+fn Utf8Compiler::Utf8Compiler(
+  c : SizeCompiler,
+) -> Utf8Compiler raise SizeLimitExceeded {
   let target = c.add_empty()
   c.utf8_clear()
   c.utf8_uncompiled.clear()
@@ -710,7 +712,7 @@ priv struct LiteralTrie {
 }
 
 ///|
-fn LiteralTrie::new(rev : Bool) -> LiteralTrie {
+fn LiteralTrie::LiteralTrie(rev : Bool) -> LiteralTrie {
   { states: [{ transitions: [], chunks: [], }], rev, }
 }
 
@@ -859,7 +861,7 @@ fn LiteralTrie::compile(
 fn exceeds_size_limit(hir : @hir.Hir) -> Bool {
   let limit = nfa_size_limit.to_int64()
   for reverse in [false, true] {
-    SizeCompiler::new(reverse, limit).compile(hir) catch {
+    SizeCompiler(reverse, limit).compile(hir) catch {
       SizeLimitExceeded => return true
     }
   }

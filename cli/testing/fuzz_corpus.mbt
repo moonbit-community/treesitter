@@ -15,7 +15,7 @@ priv struct SizeCheckFrame {
 }
 
 ///|
-fn SizeCheckFrame::new(
+fn SizeCheckFrame::SizeCheckFrame(
   node : @treesitter.Node,
   line_offsets : Array[Int32],
 ) -> SizeCheckFrame raise {
@@ -54,7 +54,7 @@ pub fn check_consistent_sizes(
     }
   }
   let stack : Array[SizeCheckFrame] = [
-    SizeCheckFrame::new(tree.root_node(), line_offsets),
+    SizeCheckFrame(tree.root_node(), line_offsets),
   ]
   while stack.last() is Some(top) {
     if top.child_index < top.child_count {
@@ -71,7 +71,7 @@ pub fn check_consistent_sizes(
       top.last_child_end_byte = child.end_byte()
       top.last_child_end_point = child.end_position()
       top.child_index += 1
-      stack.push(SizeCheckFrame::new(child, line_offsets))
+      stack.push(SizeCheckFrame(child, line_offsets))
       continue
     }
     let frame = stack.pop().unwrap()
@@ -198,7 +198,7 @@ pub async fn get_parser(
   session : Ref[LogSession?],
   log_filename : String,
 ) -> @treesitter.Parser {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   if log_enabled() {
     parser.set_logger(
       Some((log_type, msg) => {

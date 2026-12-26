@@ -12,7 +12,7 @@ struct StepView {
 }
 
 ///|
-fn StepView::new(symbol : Symbol) -> StepView {
+fn StepView::StepView(symbol : Symbol) -> StepView {
   {
     symbol,
     prec: NoPrecedence,
@@ -50,8 +50,8 @@ fn flatten_run(
   g : InputGrammar,
   meta : ExtractedGrammarMeta,
 ) -> (SyntaxGrammar, StrPool) raise FlattenGrammarError {
-  let st = FlattenState::new()
-  let out = ProductionStore::new()
+  let st = FlattenState()
+  let out = ProductionStore()
   flatten_grammar(g, meta, st, out)
   assemble_syntax_grammar(g, meta, out)
 }
@@ -60,7 +60,7 @@ fn flatten_run(
 fn flatten_named(
   build : (RulePool) -> RuleId,
 ) -> (SyntaxGrammar, StrPool) raise FlattenGrammarError {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let root = build(pool)
   let name = pool.intern("test")
   let pg = pool_grammar(pool, [{ name, root, }])
@@ -112,32 +112,22 @@ test "flatten_grammar" {
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::non_terminal(1)),
-        StepView::new(Symbol::non_terminal(2))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
-        StepView::new(Symbol::non_terminal(3))
-        .prec(Integer(102))
-        .assoc(Some(Right)),
-        StepView::new(Symbol::non_terminal(4))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
-        StepView::new(Symbol::non_terminal(6)),
-        StepView::new(Symbol::non_terminal(7)),
+        StepView(Symbol::non_terminal(1)),
+        StepView(Symbol::non_terminal(2)).prec(Integer(101)).assoc(Some(Left)),
+        StepView(Symbol::non_terminal(3)).prec(Integer(102)).assoc(Some(Right)),
+        StepView(Symbol::non_terminal(4)).prec(Integer(101)).assoc(Some(Left)),
+        StepView(Symbol::non_terminal(6)),
+        StepView(Symbol::non_terminal(7)),
       ],
     },
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::non_terminal(1)),
-        StepView::new(Symbol::non_terminal(2))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
-        StepView::new(Symbol::non_terminal(5))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
-        StepView::new(Symbol::non_terminal(6)),
-        StepView::new(Symbol::non_terminal(7)),
+        StepView(Symbol::non_terminal(1)),
+        StepView(Symbol::non_terminal(2)).prec(Integer(101)).assoc(Some(Left)),
+        StepView(Symbol::non_terminal(5)).prec(Integer(101)).assoc(Some(Left)),
+        StepView(Symbol::non_terminal(6)),
+        StepView(Symbol::non_terminal(7)),
       ],
     },
   ])
@@ -166,22 +156,22 @@ test "flatten_grammar_with_maximum_dynamic_precedence" {
     {
       dyn_prec: 102,
       steps: [
-        StepView::new(Symbol::non_terminal(1)),
-        StepView::new(Symbol::non_terminal(2)),
-        StepView::new(Symbol::non_terminal(3)),
-        StepView::new(Symbol::non_terminal(4)),
-        StepView::new(Symbol::non_terminal(6)),
-        StepView::new(Symbol::non_terminal(7)),
+        StepView(Symbol::non_terminal(1)),
+        StepView(Symbol::non_terminal(2)),
+        StepView(Symbol::non_terminal(3)),
+        StepView(Symbol::non_terminal(4)),
+        StepView(Symbol::non_terminal(6)),
+        StepView(Symbol::non_terminal(7)),
       ],
     },
     {
       dyn_prec: 101,
       steps: [
-        StepView::new(Symbol::non_terminal(1)),
-        StepView::new(Symbol::non_terminal(2)),
-        StepView::new(Symbol::non_terminal(5)),
-        StepView::new(Symbol::non_terminal(6)),
-        StepView::new(Symbol::non_terminal(7)),
+        StepView(Symbol::non_terminal(1)),
+        StepView(Symbol::non_terminal(2)),
+        StepView(Symbol::non_terminal(5)),
+        StepView(Symbol::non_terminal(6)),
+        StepView(Symbol::non_terminal(7)),
       ],
     },
   ])
@@ -199,12 +189,8 @@ test "flatten_grammar_with_final_precedence" {
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::non_terminal(1))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
-        StepView::new(Symbol::non_terminal(2))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
+        StepView(Symbol::non_terminal(1)).prec(Integer(101)).assoc(Some(Left)),
+        StepView(Symbol::non_terminal(2)).prec(Integer(101)).assoc(Some(Left)),
       ],
     },
   ])
@@ -217,9 +203,7 @@ test "flatten_grammar_with_final_precedence" {
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::non_terminal(1))
-        .prec(Integer(101))
-        .assoc(Some(Left)),
+        StepView(Symbol::non_terminal(1)).prec(Integer(101)).assoc(Some(Left)),
       ],
     },
   ])
@@ -238,16 +222,16 @@ test "flatten_grammar_with_field_names" {
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::terminal(1)).field("first-thing"),
-        StepView::new(Symbol::terminal(2)),
+        StepView(Symbol::terminal(1)).field("first-thing"),
+        StepView(Symbol::terminal(2)),
       ],
     },
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::terminal(1)).field("first-thing"),
-        StepView::new(Symbol::terminal(2)),
-        StepView::new(Symbol::terminal(3)).field("second-thing"),
+        StepView(Symbol::terminal(1)).field("first-thing"),
+        StepView(Symbol::terminal(2)),
+        StepView(Symbol::terminal(3)).field("second-thing"),
       ],
     },
   ])
@@ -264,8 +248,8 @@ test "precedence_inherited_through_inner_metadata" {
     {
       dyn_prec: 0,
       steps: [
-        StepView::new(Symbol::terminal(1)).prec(Integer(5)),
-        StepView::new(Symbol::terminal(2)).prec(Integer(5)).field("f"),
+        StepView(Symbol::terminal(1)).prec(Integer(5)),
+        StepView(Symbol::terminal(2)).prec(Integer(5)).field("f"),
       ],
     },
   ])
@@ -273,7 +257,7 @@ test "precedence_inherited_through_inner_metadata" {
 
 ///|
 test "flatten_grammar_with_recursive_inline_variable" {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let nt0 = non_term(pool, 0)
   let nt1 = non_term(pool, 1)
   let nt2 = non_term(pool, 2)
@@ -305,7 +289,7 @@ test "flatten_grammar_with_unknown_reserved" {
 ///|
 test "flatten_grammar_with_empty_production" {
   // Empty production in used variable (`a` refs `b`, `b` is empty)
-  let pool = RulePool::new()
+  let pool = RulePool()
   let a_root = non_term(pool, 1)
   let b_root = pool.blank()
   let (a, b) = (pool.intern("a"), pool.intern("b"))
@@ -334,7 +318,7 @@ test "flatten_grammar_with_empty_choice" {
     p.choice([dead, live])
   })
   assert_eq(prods(grammar, 0, interner), [
-    { dyn_prec: 0, steps: [StepView::new(Symbol::terminal(4))], },
+    { dyn_prec: 0, steps: [StepView(Symbol::terminal(4))], },
   ])
   let (grammar, interner) = flatten_named(p => p.choice([]))
   assert_eq(prods(grammar, 0, interner), [])

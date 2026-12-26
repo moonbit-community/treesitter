@@ -238,7 +238,7 @@ async fn test_language_corpus(
       failure_count += 1
       continue
     }
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(language)
     let tree = parser.parse(test_case.input).unwrap()
     for trial in 0UL..<@testing.iteration_count() {
@@ -358,9 +358,7 @@ async fn corpus_trial(
   if actual_output != test_case.output {
     println("Incorrect parse for \{test_name} - seed \{seed}")
     @testing.DiffKey::print()
-    println(
-      Show::to_string(@testing.TestDiff::new(actual_output, test_case.output)),
-    )
+    println(Show::to_string(@testing.TestDiff(actual_output, test_case.output)))
     println("")
     return false
   }

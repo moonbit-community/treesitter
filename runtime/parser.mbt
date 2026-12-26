@@ -2031,11 +2031,11 @@ fn Parser::has_outstanding_parse(self : Parser) -> Bool {
 
 ///|
 /// `ts_parser_new`.
-pub fn Parser::new() -> Parser {
-  let lexer = Lexer::new()
+pub fn Parser::Parser() -> Parser {
+  let lexer = Lexer()
   let self : Parser = {
     lexer,
-    stack: Stack::new(),
+    stack: Stack(),
     language: None,
     scanner_factory: None,
     reduce_actions: [],
@@ -2047,7 +2047,7 @@ pub fn Parser::new() -> Parser {
       last_external_token: Subtree::null(),
       byte_index: 0,
     },
-    reusable_node: ReusableNode::new(),
+    reusable_node: ReusableNode(),
     external_scanner_payload: None,
     // C serializes external scanner state into `self->lexer.debug_buffer`.
     scanner_buffer: lexer.debug_buffer,
@@ -2356,11 +2356,7 @@ fn Parser::parse_input(self : Parser, old_tree : Tree?, input : Input) -> Tree? 
     self.log("done")
   }
   self.log_tree(self.finished_tree)
-  let result = Tree::new(
-    self.finished_tree,
-    language,
-    self.lexer.included_ranges,
-  )
+  let result = Tree(self.finished_tree, language, self.lexer.included_ranges)
   self.finished_tree = Subtree::null()
   self.reset()
   Some(result)

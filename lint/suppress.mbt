@@ -50,7 +50,7 @@ priv struct Suppressions {
 }
 
 ///|
-fn Suppressions::new(source : Source) -> Suppressions {
+fn Suppressions::Suppressions(source : Source) -> Suppressions {
   { source, lines: Map([]), }
 }
 

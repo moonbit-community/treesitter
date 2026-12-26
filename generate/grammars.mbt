@@ -53,9 +53,9 @@ pub(all) struct InputGrammar {
 }
 
 ///|
-pub fn InputGrammar::new() -> InputGrammar {
+pub fn InputGrammar::InputGrammar() -> InputGrammar {
   {
-    pool: RulePool::new(),
+    pool: RulePool(),
     name: empty_str_id,
     variables: [],
     external_roots: [],
@@ -86,8 +86,8 @@ pub(all) struct LexicalGrammar {
 }
 
 ///|
-pub fn LexicalGrammar::new() -> LexicalGrammar {
-  { nfa: Nfa::new(), variables: [], }
+pub fn LexicalGrammar::LexicalGrammar() -> LexicalGrammar {
+  { nfa: Nfa(), variables: [], }
 }
 
 ///|
@@ -272,7 +272,7 @@ pub(all) struct ProductionStore {
 }
 
 ///|
-pub fn ProductionStore::new() -> ProductionStore {
+pub fn ProductionStore::ProductionStore() -> ProductionStore {
   { steps: [], productions: [], var_prods: [], }
 }
 
@@ -300,7 +300,7 @@ pub(all) struct InlinedProductionMap {
 }
 
 ///|
-pub fn InlinedProductionMap::new() -> InlinedProductionMap {
+pub fn InlinedProductionMap::InlinedProductionMap() -> InlinedProductionMap {
   { map: Map([]), fully_inlined: Map([]), fully_inlined_ids: [], }
 }
 

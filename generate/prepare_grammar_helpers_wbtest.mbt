@@ -57,12 +57,12 @@ fn ext(index : Int32) -> Rule {
 
 ///|
 fn pool_grammar(pool : RulePool, variables : Array[Variable]) -> InputGrammar {
-  { ..InputGrammar::new(), pool, variables, }
+  { ..InputGrammar(), pool, variables, }
 }
 
 ///|
 fn build_grammar(build : (RulePool) -> Array[Variable]) -> InputGrammar {
-  let pool = RulePool::new()
+  let pool = RulePool()
   let variables = build(pool)
   pool_grammar(pool, variables)
 }

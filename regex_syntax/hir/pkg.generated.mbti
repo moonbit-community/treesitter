@@ -81,6 +81,7 @@ pub fn Class::try_case_fold_simple(Self) -> Unit raise CaseFoldError
 
 #derive(Eq, @debug.Debug)
 type ClassBytes
+pub fn ClassBytes::ClassBytes(Array[ClassBytesRange]) -> Self
 pub fn ClassBytes::case_fold_simple(Self) -> Unit
 pub fn ClassBytes::copy(Self) -> Self
 pub fn ClassBytes::difference(Self, Self) -> Unit
@@ -92,7 +93,6 @@ pub fn ClassBytes::literal(Self) -> Bytes?
 pub fn ClassBytes::maximum_len(Self) -> UInt64?
 pub fn ClassBytes::minimum_len(Self) -> UInt64?
 pub fn ClassBytes::negate(Self) -> Unit
-pub fn ClassBytes::new(Array[ClassBytesRange]) -> Self
 pub fn ClassBytes::push(Self, ClassBytesRange) -> Unit
 pub fn ClassBytes::ranges(Self) -> ArrayView[ClassBytesRange]
 pub fn ClassBytes::symmetric_difference(Self, Self) -> Unit
@@ -104,9 +104,9 @@ pub(all) struct ClassBytesRange {
   start : Byte
   end : Byte
 }
+pub fn ClassBytesRange::ClassBytesRange(Byte, Byte) -> Self
 pub fn ClassBytesRange::end(Self) -> Byte
 pub fn ClassBytesRange::len(Self) -> Int32
-pub fn ClassBytesRange::new(Byte, Byte) -> Self
 pub fn ClassBytesRange::start(Self) -> Byte
 pub impl Interval for ClassBytesRange
 
@@ -119,6 +119,7 @@ pub(all) enum ClassQuery {
 
 #derive(Eq, @debug.Debug)
 type ClassUnicode
+pub fn ClassUnicode::ClassUnicode(Array[ClassUnicodeRange]) -> Self
 pub fn ClassUnicode::case_fold_simple(Self) -> Unit
 pub fn ClassUnicode::copy(Self) -> Self
 pub fn ClassUnicode::difference(Self, Self) -> Unit
@@ -130,7 +131,6 @@ pub fn ClassUnicode::literal(Self) -> Bytes?
 pub fn ClassUnicode::maximum_len(Self) -> UInt64?
 pub fn ClassUnicode::minimum_len(Self) -> UInt64?
 pub fn ClassUnicode::negate(Self) -> Unit
-pub fn ClassUnicode::new(Array[ClassUnicodeRange]) -> Self
 pub fn ClassUnicode::push(Self, ClassUnicodeRange) -> Unit
 pub fn ClassUnicode::ranges(Self) -> ArrayView[ClassUnicodeRange]
 pub fn ClassUnicode::symmetric_difference(Self, Self) -> Unit
@@ -143,9 +143,9 @@ pub(all) struct ClassUnicodeRange {
   start : Int32
   end : Int32
 }
+pub fn ClassUnicodeRange::ClassUnicodeRange(Int32, Int32) -> Self
 pub fn ClassUnicodeRange::end(Self) -> Int32
 pub fn ClassUnicodeRange::len(Self) -> Int32
-pub fn ClassUnicodeRange::new(Int32, Int32) -> Self
 pub fn ClassUnicodeRange::start(Self) -> Int32
 pub impl Interval for ClassUnicodeRange
 
@@ -203,6 +203,7 @@ pub(all) enum HirKind {
 pub fn HirKind::subs(Self) -> Array[Hir]
 
 type IntervalSet[I]
+pub fn[I : Interval] IntervalSet::IntervalSet(Array[I]) -> Self[I]
 pub fn[I : Interval] IntervalSet::case_fold_simple(Self[I]) -> Unit raise CaseFoldError
 pub fn[I] IntervalSet::copy(Self[I]) -> Self[I]
 pub fn[I : Interval] IntervalSet::difference(Self[I], Self[I]) -> Unit
@@ -210,7 +211,6 @@ pub fn[I : Interval] IntervalSet::intersect(Self[I], Self[I]) -> Unit
 pub fn[I] IntervalSet::intervals(Self[I]) -> ArrayView[I]
 pub fn[I] IntervalSet::iter(Self[I]) -> Iter[I]
 pub fn[I : Interval] IntervalSet::negate(Self[I]) -> Unit
-pub fn[I : Interval] IntervalSet::new(Array[I]) -> Self[I]
 pub fn[I : Interval] IntervalSet::push(Self[I], I) -> Unit
 pub fn[I : Interval] IntervalSet::symmetric_difference(Self[I], Self[I]) -> Unit
 pub fn[I : Interval] IntervalSet::union(Self[I], Self[I]) -> Unit
@@ -288,22 +288,22 @@ pub(all) struct Repetition {
 pub fn Repetition::with_sub(Self, Hir) -> Self
 
 type SimpleCaseFolder
+pub fn SimpleCaseFolder::SimpleCaseFolder() -> Self raise CaseFoldError
 pub fn SimpleCaseFolder::mapping(Self, Int32) -> FixedArray[Int32]
-pub fn SimpleCaseFolder::new() -> Self raise CaseFoldError
 pub fn SimpleCaseFolder::overlaps(Self, Int32, Int32) -> Bool
 
 type Translator
-pub fn Translator::new() -> Self
+pub fn Translator::Translator() -> Self
 pub fn Translator::translate(Self, String, @ast.Ast) -> Hir raise HirError
 
 type TranslatorBuilder
+pub fn TranslatorBuilder::TranslatorBuilder() -> Self
 pub fn TranslatorBuilder::build(Self) -> Translator
 pub fn TranslatorBuilder::case_insensitive(Self, Bool) -> Self
 pub fn TranslatorBuilder::crlf(Self, Bool) -> Self
 pub fn TranslatorBuilder::dot_matches_new_line(Self, Bool) -> Self
 pub fn TranslatorBuilder::line_terminator(Self, Byte) -> Self
 pub fn TranslatorBuilder::multi_line(Self, Bool) -> Self
-pub fn TranslatorBuilder::new() -> Self
 pub fn TranslatorBuilder::swap_greed(Self, Bool) -> Self
 pub fn TranslatorBuilder::unicode(Self, Bool) -> Self
 pub fn TranslatorBuilder::utf8(Self, Bool) -> Self

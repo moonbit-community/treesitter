@@ -23,7 +23,9 @@ fn yaml_plain_scalar_kind(schema : YamlSchema, text : String) -> String {
     state.cur_chr = c.to_int()
     state.adv_sch_stt()
   }
-  let kinds = ["null", "boolean", "integer", "float", "timestamp", "string"]
+  let kinds : ReadOnlyArray[String] = [
+    "null", "boolean", "integer", "float", "timestamp", "string",
+  ]
   kinds[state.sgl_pln_sym(0, 1, 2, 3, 4, 5)]
 }
 

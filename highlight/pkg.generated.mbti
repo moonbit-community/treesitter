@@ -34,9 +34,9 @@ pub struct HighlightConfiguration {
   query : @treesitter.Query
   // private fields
 }
+pub fn HighlightConfiguration::HighlightConfiguration(@treesitter.Language, String, String, String, String) -> Self raise @treesitter.QueryError
 pub fn HighlightConfiguration::configure(Self, ArrayView[String]) -> Unit
 pub fn HighlightConfiguration::names(Self) -> ArrayView[String]
-pub fn HighlightConfiguration::new(@treesitter.Language, String, String, String, String) -> Self raise @treesitter.QueryError
 pub fn HighlightConfiguration::nonconformant_capture_names(Self, @hashset.HashSet[String]) -> Array[String]
 
 #derive(Eq, @debug.Debug)
@@ -54,8 +54,8 @@ pub struct Highlighter {
   parser : @treesitter.Parser
   // private fields
 }
+pub fn Highlighter::Highlighter() -> Self
 pub fn Highlighter::highlight(Self, HighlightConfiguration, Bytes, encoding? : UInt32, cancellation_flag? : @ref.Ref[Int32], (String) -> HighlightConfiguration?) -> HighlightIter raise HighlightError
-pub fn Highlighter::new() -> Self
 pub fn Highlighter::parser(Self) -> @treesitter.Parser
 
 pub struct HtmlRenderer {
@@ -63,8 +63,8 @@ pub struct HtmlRenderer {
   line_offsets : Array[UInt32]
   // private fields
 }
+pub fn HtmlRenderer::HtmlRenderer() -> Self
 pub fn HtmlRenderer::lines(Self) -> Iter[String]
-pub fn HtmlRenderer::new() -> Self
 pub fn HtmlRenderer::render(Self, Iter[Result[HighlightEvent, HighlightError]], BytesView, (Highlight, Array[Byte]) -> Unit) -> Unit raise HighlightError
 pub fn HtmlRenderer::reset(Self) -> Unit
 pub fn HtmlRenderer::set_carriage_return_highlight(Self, Highlight?) -> Unit

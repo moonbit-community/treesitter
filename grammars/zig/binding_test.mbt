@@ -7,7 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_zig.language())
   assert_eq(language.name(), Some("zig"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|const std = @import("std");
@@ -26,8 +26,8 @@ test "language parses a sample" {
 ///|
 test "language queries compile" {
   let language = @tree_sitter_zig.language()
-  ignore(@treesitter.Query::new(language, @tree_sitter_zig.highlights_query))
-  ignore(@treesitter.Query::new(language, @tree_sitter_zig.injections_query))
+  ignore(@treesitter.Query(language, @tree_sitter_zig.highlights_query))
+  ignore(@treesitter.Query(language, @tree_sitter_zig.injections_query))
 }
 
 ///|

@@ -1,11 +1,11 @@
 ///|
 fn m(pattern : String, haystack : String) -> Bool raise {
-  @regex.Regex::new(pattern).is_match(@utf8.encode(haystack))
+  @regex.Regex(pattern).is_match(@utf8.encode(haystack))
 }
 
 ///|
 fn mb(pattern : String, haystack : Bytes) -> Bool raise {
-  @regex.Regex::new(pattern).is_match(haystack)
+  @regex.Regex(pattern).is_match(haystack)
 }
 
 ///|
@@ -89,7 +89,7 @@ test "invalid patterns" {
       "(", "[", "a)", "a{2,1}", "\\p{Nope}", "(?z)", "[z-a]", "(?=a)", "(?<=a)",
       "\\1", "(?P<n>a)(?P<n>b)", "\\8",
     ] {
-    try @regex.Regex::new(p) catch {
+    try @regex.Regex(p) catch {
       Syntax(_) => ()
       e => fail("unexpected error for \{p}: \{e}")
     } noraise {
@@ -102,13 +102,13 @@ test "invalid patterns" {
 test "size limit" {
   // `regex` rejects patterns whose NFA exceeds 10 MiB.
   assert_true(m("\\w{100}", "x".repeat(100)))
-  try @regex.Regex::new("\\w{500}") catch {
+  try @regex.Regex("\\w{500}") catch {
     CompiledTooBig(_) => ()
     e => fail("unexpected error: \{e}")
   } noraise {
     _ => fail("expected the size limit to be exceeded")
   }
-  try @regex.Regex::new("a{1000}{1000}") catch {
+  try @regex.Regex("a{1000}{1000}") catch {
     CompiledTooBig(_) => ()
     e => fail("unexpected error: \{e}")
   } noraise {
@@ -120,7 +120,7 @@ test "size limit" {
 /// Whether `regex` 1.13.1 accepts `pattern` (`OK`) or rejects it for its
 /// size (`BIG`).
 fn size_class(pattern : String) -> String {
-  try @regex.Regex::new(pattern) |> ignore catch {
+  try @regex.Regex(pattern) |> ignore catch {
     CompiledTooBig(_) => "BIG"
     _ => "ERR"
   } noraise {

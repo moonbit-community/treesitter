@@ -92,7 +92,7 @@ priv struct Generator {
 }
 
 ///|
-fn Generator::new(
+fn Generator::Generator(
   name : StrId,
   tables : Tables,
   syntax_grammar : SyntaxGrammar,
@@ -246,7 +246,7 @@ fn Generator::init(self : Generator) -> Unit {
   }
 
   // Assign an id to each unique reserved word set
-  self.reserved_word_sets.push(TokenSet::new())
+  self.reserved_word_sets.push(TokenSet())
   for state in self.parse_table.states {
     let id = match self.reserved_word_sets.search(state.reserved_words) {
       Some(ix) => ix
@@ -554,7 +554,7 @@ pub fn render_c_code(
   semantic_version : (Int32, Int32, Int32)?,
   supertype_symbol_map : @sorted_map.SortedMap[Symbol, Array[ChildType]],
 ) -> String raise {
-  Generator::new(
+  Generator(
     name, tables, syntax_grammar, lexical_grammar, default_aliases, str_pool, abi_version,
     semantic_version, supertype_symbol_map,
   )
@@ -576,7 +576,7 @@ pub fn render_language(
   semantic_version : (Int32, Int32, Int32)?,
   supertype_symbol_map : @sorted_map.SortedMap[Symbol, Array[ChildType]],
 ) -> @language.Language raise {
-  Generator::new(
+  Generator(
     name, tables, syntax_grammar, lexical_grammar, default_aliases, str_pool, abi_version,
     semantic_version, supertype_symbol_map,
   )

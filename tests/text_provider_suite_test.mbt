@@ -55,7 +55,7 @@ async test "text_provider_for_arc_of_bytes_slice" {
 async test "text_provider_for_vec_utf16_text" {
   let source_text = utf16("你好")
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse_utf16_le(source_text).unwrap()
   let tree_text = tree.root_node().utf16_text(source_text)
@@ -67,7 +67,7 @@ async test "text_provider_callback_with_str_slice" {
   let text : String = "// comment"
   check_parsing(
     utf8(text),
-    @treesitter.TextCallback::new(_node => Iter::singleton(utf8(text)[:])),
+    @treesitter.TextCallback(_node => Iter::singleton(utf8(text)[:])),
   )
   check_parsing_callback(
     (offset, _point) => {
@@ -77,7 +77,7 @@ async test "text_provider_callback_with_str_slice" {
         b""[:]
       }
     },
-    @treesitter.TextCallback::new(_node => Iter::singleton(utf8(text)[:])),
+    @treesitter.TextCallback(_node => Iter::singleton(utf8(text)[:])),
   )
 }
 
@@ -92,7 +92,7 @@ async test "text_provider_callback_with_owned_string_slice" {
         b""[:]
       }
     },
-    @treesitter.TextCallback::new(_node => {
+    @treesitter.TextCallback(_node => {
       let slice : String = text
       Iter::singleton(utf8(slice)[:])
     }),
@@ -110,7 +110,7 @@ async test "text_provider_callback_with_owned_bytes_vec_slice" {
         b""[:]
       }
     },
-    @treesitter.TextCallback::new(_node => {
+    @treesitter.TextCallback(_node => {
       let slice = utf8(text).to_array()
       Iter::singleton(Bytes::from_array(slice)[:])
     }),
@@ -128,7 +128,7 @@ async test "text_provider_callback_with_owned_arc_of_bytes_slice" {
         b""[:]
       }
     },
-    @treesitter.TextCallback::new(_node => {
+    @treesitter.TextCallback(_node => {
       let slice : Bytes = Bytes::from_array(utf8(text).to_array())
       Iter::singleton(slice[:])
     }),

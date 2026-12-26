@@ -23,7 +23,7 @@ fn included_ranges(
   input : String,
   delimiters : (String, String)?,
 ) -> String raise {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   @testing.set_included_ranges(parser, @utf8.encode(input), delimiters)
   parser
   .included_ranges()

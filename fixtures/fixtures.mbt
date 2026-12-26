@@ -88,9 +88,9 @@ pub async fn get_language(name : String) -> @treesitter.Language? {
   } else {
     None
   }
-  let language = match scanner {
-    Some(scanner) => @treesitter.Language::new(raw, external_scanner=scanner)
-    None => @treesitter.Language::new(raw)
+  let language : @treesitter.Language = match scanner {
+    Some(scanner) => Language(raw, external_scanner=scanner)
+    None => Language(raw)
   }
   language_cache[name] = language
   Some(language)
@@ -162,7 +162,7 @@ pub async fn get_highlight_config(
     None => ""
   }
   let locals_query = read_query(language_name, "locals.scm").unwrap_or("")
-  let result = @highlight.HighlightConfiguration::new(
+  let result = @highlight.HighlightConfiguration(
     language, language_name, highlights_query, injections_query, locals_query,
   )
   result.configure(highlight_names)
@@ -179,5 +179,5 @@ pub async fn get_tags_config(
     return None
   }
   let locals_query = read_query(language_name, "locals.scm").unwrap_or("")
-  Some(@tags.TagsConfiguration::new(language, tags_query, locals_query))
+  Some(TagsConfiguration(language, tags_query, locals_query))
 }

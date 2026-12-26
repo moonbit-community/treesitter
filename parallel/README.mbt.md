@@ -34,7 +34,7 @@ raising an error. Either way, one call ends before the next begins.
 ```moonbit check
 ///|
 async test "count words" {
-  let texts = ["the cat and the dog", "a cat"]
+  let texts : ReadOnlyArray[String] = ["the cat and the dog", "a cat"]
   // With one worker, everything happens in this process.
   let counts = count_words.map(texts, setup="the", workers=1)
   debug_inspect(counts, content="[Ok(2), Ok(0)]")

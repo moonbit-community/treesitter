@@ -35,7 +35,9 @@ struct TextCallback {
 
 ///|
 /// Wrap a function from a node to its text chunks.
-pub fn TextCallback::new(f : (Node) -> Iter[BytesView]) -> TextCallback {
+pub fn TextCallback::TextCallback(
+  f : (Node) -> Iter[BytesView],
+) -> TextCallback {
   { f, }
 }
 
@@ -65,7 +67,7 @@ pub(all) struct QueryCursorOptions {
 
 ///|
 /// Create query cursor options.
-pub fn QueryCursorOptions::new(
+pub fn QueryCursorOptions::QueryCursorOptions(
   progress_callback? : (QueryCursorState) -> ControlFlow,
 ) -> QueryCursorOptions {
   { progress_callback, }
@@ -102,7 +104,7 @@ pub struct QueryMatch {
 }
 
 ///|
-fn QueryMatch::new(
+fn QueryMatch::QueryMatch(
   m : @query.QueryMatch,
   cursor : @query.QueryCursor,
   captures : ArrayView[QueryCapture],
@@ -273,8 +275,8 @@ struct QueryCursor {
 ///
 /// The cursor stores the state that is needed to iteratively search for
 /// matches.
-pub fn QueryCursor::new() -> QueryCursor {
-  { raw: @query.QueryCursor::new(), }
+pub fn QueryCursor::QueryCursor() -> QueryCursor {
+  { raw: QueryCursor(), }
 }
 
 ///|
@@ -366,7 +368,7 @@ pub fn[T] QueryCursor::captures(
     cursor: self.raw,
     query,
     text_provider,
-    converted: @query.CaptureConversionCache::new(c => {
+    converted: CaptureConversionCache(c => {
       QueryCapture::convert(c, node.language)
     }),
   }
@@ -387,7 +389,7 @@ pub fn[T] QueryCursor::captures_with_options(
     cursor: self.raw,
     query,
     text_provider,
-    converted: @query.CaptureConversionCache::new(c => {
+    converted: CaptureConversionCache(c => {
       QueryCapture::convert(c, node.language)
     }),
   }
@@ -491,7 +493,7 @@ pub fn[T : TextProvider] QueryMatches::next(
   while self.cursor.next_match() is Some(m) {
     let language = self.language
     let captures = m.captures.map(c => QueryCapture::convert(c, language))
-    let result = QueryMatch::new(m, self.cursor, captures)
+    let result = QueryMatch(m, self.cursor, captures)
     if result.satisfies_text_predicates(self.query, self.text_provider) {
       return Some(result)
     }
@@ -549,7 +551,7 @@ pub fn[T : TextProvider] QueryCaptures::next(
 ) -> (QueryMatch, Int32)? {
   while self.cursor.next_capture() is Some((m, capture_index)) {
     let captures = self.converted.convert(m)
-    let result = QueryMatch::new(m, self.cursor, captures)
+    let result = QueryMatch(m, self.cursor, captures)
     if result.satisfies_text_predicates(self.query, self.text_provider) {
       return Some((result, capture_index))
     }

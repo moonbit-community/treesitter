@@ -15,7 +15,7 @@ fn main raise {
       ]),
     ]),
   ])
-  let grammar = @grammar.Grammar::new(
+  let grammar = @grammar.Grammar(
     "json",
     [
       ("document", Symbol("_value")),

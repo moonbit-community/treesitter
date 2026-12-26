@@ -4,6 +4,6 @@
 ///|
 test "test_recursive_wildcards: is_recursive" {
   // a single ** should be valid, for globs
-  let pat = Pattern::new("**")
+  let pat = Pattern("**")
   assert_true(pat.is_recursive)
 }

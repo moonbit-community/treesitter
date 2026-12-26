@@ -344,11 +344,11 @@ pub fn Hir::alternation(subs : Array[Hir]) -> Hir {
   // don't handle anything else.
   if singleton_chars(new) is Some(singletons) {
     let it = singletons.map(ch => ClassUnicodeRange::{ start: ch, end: ch, })
-    return Hir::class(Unicode(ClassUnicode::new(it)))
+    return Hir::class(Unicode(ClassUnicode(it)))
   }
   if singleton_bytes(new) is Some(singletons) {
     let it = singletons.map(b => ClassBytesRange::{ start: b, end: b, })
-    return Hir::class(Bytes(ClassBytes::new(it)))
+    return Hir::class(Bytes(ClassBytes(it)))
   }
   // Similar to singleton chars, we can also look for alternations of
   // classes. Those can be smushed into a single class.
@@ -375,58 +375,54 @@ pub fn Hir::alternation(subs : Array[Hir]) -> Hir {
 pub fn Hir::dot(dot : Dot) -> Hir {
   match dot {
     AnyChar =>
-      Hir::class(
-        Unicode(ClassUnicode::new([ClassUnicodeRange::new(0, 0x10FFFF)])),
-      )
+      Hir::class(Unicode(ClassUnicode([ClassUnicodeRange(0, 0x10FFFF)])))
     AnyByte =>
-      Hir::class(
-        Bytes(ClassBytes::new([ClassBytesRange::new(b'\x00', b'\xFF')])),
-      )
+      Hir::class(Bytes(ClassBytes([ClassBytesRange(b'\x00', b'\xFF')])))
     AnyCharExcept(ch) => {
-      let cls = ClassUnicode::new([ClassUnicodeRange::new(ch, ch)])
+      let cls = ClassUnicode::ClassUnicode([ClassUnicodeRange(ch, ch)])
       cls.negate()
       Hir::class(Unicode(cls))
     }
     AnyCharExceptLF =>
       Hir::class(
         Unicode(
-          ClassUnicode::new([
-            ClassUnicodeRange::new(0, 0x09),
-            ClassUnicodeRange::new(0x0B, 0x10FFFF),
+          ClassUnicode([
+            ClassUnicodeRange(0, 0x09),
+            ClassUnicodeRange(0x0B, 0x10FFFF),
           ]),
         ),
       )
     AnyCharExceptCRLF =>
       Hir::class(
         Unicode(
-          ClassUnicode::new([
-            ClassUnicodeRange::new(0, 0x09),
-            ClassUnicodeRange::new(0x0B, 0x0C),
-            ClassUnicodeRange::new(0x0E, 0x10FFFF),
+          ClassUnicode([
+            ClassUnicodeRange(0, 0x09),
+            ClassUnicodeRange(0x0B, 0x0C),
+            ClassUnicodeRange(0x0E, 0x10FFFF),
           ]),
         ),
       )
     AnyByteExcept(byte) => {
-      let cls = ClassBytes::new([ClassBytesRange::new(byte, byte)])
+      let cls = ClassBytes::ClassBytes([ClassBytesRange(byte, byte)])
       cls.negate()
       Hir::class(Bytes(cls))
     }
     AnyByteExceptLF =>
       Hir::class(
         Bytes(
-          ClassBytes::new([
-            ClassBytesRange::new(b'\x00', b'\x09'),
-            ClassBytesRange::new(b'\x0B', b'\xFF'),
+          ClassBytes([
+            ClassBytesRange(b'\x00', b'\x09'),
+            ClassBytesRange(b'\x0B', b'\xFF'),
           ]),
         ),
       )
     AnyByteExceptCRLF =>
       Hir::class(
         Bytes(
-          ClassBytes::new([
-            ClassBytesRange::new(b'\x00', b'\x09'),
-            ClassBytesRange::new(b'\x0B', b'\x0C'),
-            ClassBytesRange::new(b'\x0E', b'\xFF'),
+          ClassBytes([
+            ClassBytesRange(b'\x00', b'\x09'),
+            ClassBytesRange(b'\x0B', b'\x0C'),
+            ClassBytesRange(b'\x0E', b'\xFF'),
           ]),
         ),
       )
@@ -576,14 +572,16 @@ struct ClassUnicode {
 /// The given ranges do not need to be in any specific order, and ranges
 /// may overlap. Ranges will automatically be sorted into a canonical
 /// non-overlapping order.
-pub fn ClassUnicode::new(ranges : Array[ClassUnicodeRange]) -> ClassUnicode {
-  { set: IntervalSet::new(ranges), }
+pub fn ClassUnicode::ClassUnicode(
+  ranges : Array[ClassUnicodeRange],
+) -> ClassUnicode {
+  { set: IntervalSet(ranges), }
 }
 
 ///|
 /// Create a new class with no ranges.
 pub fn ClassUnicode::empty() -> ClassUnicode {
-  ClassUnicode::new([])
+  ClassUnicode([])
 }
 
 ///|
@@ -725,7 +723,7 @@ pub fn ClassUnicode::to_byte_class(self : ClassUnicode) -> ClassBytes? {
     return None
   }
   Some(
-    ClassBytes::new(
+    ClassBytes(
       self
       .ranges()
       .map(r => {
@@ -794,7 +792,7 @@ pub impl Interval for ClassUnicodeRange with fn bound_decrement(c) {
 /// Additional ranges are appended to the given vector. Canonical ordering
 /// is *not* maintained in the given vector.
 pub impl Interval for ClassUnicodeRange with fn case_fold_simple(self, ranges) {
-  let folder = SimpleCaseFolder::new()
+  let folder = SimpleCaseFolder()
   if !folder.overlaps(self.start, self.end) {
     return
   }
@@ -805,7 +803,7 @@ pub impl Interval for ClassUnicodeRange with fn case_fold_simple(self, ranges) {
       continue
     }
     for cp_folded in folder.mapping(cp) {
-      ranges.push(ClassUnicodeRange::new(cp_folded, cp_folded))
+      ranges.push(ClassUnicodeRange(cp_folded, cp_folded))
     }
   }
 }
@@ -815,7 +813,10 @@ pub impl Interval for ClassUnicodeRange with fn case_fold_simple(self, ranges) {
 ///
 /// The returned range is always in a canonical form. That is, the range
 /// returned always satisfies the invariant that `start <= end`.
-pub fn ClassUnicodeRange::new(start : Int32, end : Int32) -> ClassUnicodeRange {
+pub fn ClassUnicodeRange::ClassUnicodeRange(
+  start : Int32,
+  end : Int32,
+) -> ClassUnicodeRange {
   Interval::create(start, end)
 }
 
@@ -848,14 +849,14 @@ struct ClassBytes {
 
 ///|
 /// Create a new class from a sequence of ranges.
-pub fn ClassBytes::new(ranges : Array[ClassBytesRange]) -> ClassBytes {
-  { set: IntervalSet::new(ranges), }
+pub fn ClassBytes::ClassBytes(ranges : Array[ClassBytesRange]) -> ClassBytes {
+  { set: IntervalSet(ranges), }
 }
 
 ///|
 /// Create a new class with no ranges.
 pub fn ClassBytes::empty() -> ClassBytes {
-  ClassBytes::new([])
+  ClassBytes([])
 }
 
 ///|
@@ -982,7 +983,7 @@ pub fn ClassBytes::to_unicode_class(self : ClassBytes) -> ClassUnicode? {
     return None
   }
   Some(
-    ClassUnicode::new(
+    ClassUnicode(
       self
       .ranges()
       .map(r => {
@@ -1053,15 +1054,15 @@ pub impl Interval for ClassBytesRange with fn bound_decrement(b) {
 /// Additional ranges are appended to the given vector. Canonical ordering
 /// is *not* maintained in the given vector.
 pub impl Interval for ClassBytesRange with fn case_fold_simple(self, ranges) {
-  if !interval_is_intersection_empty(ClassBytesRange::new(b'a', b'z'), self) {
+  if !interval_is_intersection_empty(ClassBytesRange(b'a', b'z'), self) {
     let lower = @cmp.maximum(self.start, b'a')
     let upper = @cmp.minimum(self.end, b'z')
-    ranges.push(ClassBytesRange::new(lower - 32, upper - 32))
+    ranges.push(ClassBytesRange(lower - 32, upper - 32))
   }
-  if !interval_is_intersection_empty(ClassBytesRange::new(b'A', b'Z'), self) {
+  if !interval_is_intersection_empty(ClassBytesRange(b'A', b'Z'), self) {
     let lower = @cmp.maximum(self.start, b'A')
     let upper = @cmp.minimum(self.end, b'Z')
-    ranges.push(ClassBytesRange::new(lower + 32, upper + 32))
+    ranges.push(ClassBytesRange(lower + 32, upper + 32))
   }
 }
 
@@ -1070,7 +1071,10 @@ pub impl Interval for ClassBytesRange with fn case_fold_simple(self, ranges) {
 ///
 /// The returned range is always in a canonical form. That is, the range
 /// returned always satisfies the invariant that `start <= end`.
-pub fn ClassBytesRange::new(start : Byte, end : Byte) -> ClassBytesRange {
+pub fn ClassBytesRange::ClassBytesRange(
+  start : Byte,
+  end : Byte,
+) -> ClassBytesRange {
   Interval::create(start.to_int(), end.to_int())
 }
 
@@ -1981,7 +1985,7 @@ pub fn LookSet::intersect(self : LookSet, other : LookSet) -> LookSet {
 /// class (or an all-ASCII byte class), return a single Unicode class
 /// corresponding to the union of the classes found.
 fn class_chars(hirs : Array[Hir]) -> Class? {
-  let cls = ClassUnicode::new([])
+  let cls = ClassUnicode::ClassUnicode([])
   for hir in hirs {
     match hir.kind() {
       Class(Unicode(cls2)) => cls.union(cls2)
@@ -2001,7 +2005,7 @@ fn class_chars(hirs : Array[Hir]) -> Class? {
 /// (or an all-ASCII Unicode class), return a single byte class corresponding
 /// to the union of the classes found.
 fn class_bytes(hirs : Array[Hir]) -> Class? {
-  let cls = ClassBytes::new([])
+  let cls = ClassBytes::ClassBytes([])
   for hir in hirs {
     match hir.kind() {
       Class(Unicode(cls2)) =>

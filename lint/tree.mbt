@@ -140,11 +140,11 @@ pub fn SyntaxTree::parse(
   grammar : @treesitter.Language,
   bytes : Bytes,
 ) -> SyntaxTree? {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(grammar) catch {
     _ => return None
   }
-  let source = Source::new(bytes)
+  let source = Source(bytes)
   fn parse(text : Bytes) -> SyntaxTree? {
     guard parser.parse(text) is Some(tree) else { return None }
     Some(SyntaxTree::normalize(language, raw_nodes(language, tree), source))

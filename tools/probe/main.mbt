@@ -10,7 +10,7 @@ async fn load_language(path : String) -> @language.Language {
 
 ///|
 fn new_parser(language : @language.Language) -> @runtime.Parser {
-  let parser = @runtime.Parser::new()
+  let parser = @runtime.Parser()
   let scanner = if language.external_token_count > 0 {
     @scanners.scanner_for(language.name)
   } else {
@@ -59,7 +59,7 @@ async fn main {
     "query" => {
       let language = load_language(args[2])
       let source = @fs.read_binary(args[3])
-      let query = @query.Query::new(language, source) catch {
+      let query = @query.Query(language, source) catch {
         QueryError(kind~, offset~) => {
           let code = match kind {
             Syntax => 1
@@ -88,7 +88,7 @@ async fn main {
         }
       }
       let parser = new_parser(language)
-      let cursor = @query.QueryCursor::new()
+      let cursor = @query.QueryCursor()
       for path in args[4:] {
         let text = @fs.read_binary(path)
         println("== \{path}")
@@ -210,7 +210,7 @@ async fn main {
       let parser = new_parser(language)
       let text = @fs.read_binary(args[3])
       let tree = parser.parse_string(None, text).unwrap()
-      let cursor = @runtime.TreeCursor::new(tree.root_node())
+      let cursor = @runtime.TreeCursor(tree.root_node())
       let mut ascending = false
       let mut steps = 0
       while steps < 200 {

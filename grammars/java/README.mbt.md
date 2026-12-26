@@ -40,7 +40,7 @@ import {
 ///|
 test "parse java" {
   let language = @tree_sitter_java.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|// This is a comment

@@ -25,7 +25,7 @@ pub fn check_file(
   let findings = []
   let abandoned = []
   for rule in rules {
-    findings.append(rule.check(tree, Budget::new(max_steps))) catch {
+    findings.append(rule.check(tree, Budget(max_steps))) catch {
       BudgetExceeded => abandoned.push(rule)
     }
   }

@@ -261,8 +261,8 @@ test "format_sexp" {
 test "write_tests_to_buffer" {
   let buffer = StringBuilder()
   let corrected_entries = [
-    TestCorrection::new("title 1", "input 1", "output 1", "", 80, 80),
-    TestCorrection::new("title 2", "input 2", "output 2", "", 80, 80),
+    TestCorrection("title 1", "input 1", "output 1", "", 80, 80),
+    TestCorrection("title 2", "input 2", "output 2", "", 80, 80),
   ]
   write_tests_to_buffer(buffer, corrected_entries)
   assert_eq(

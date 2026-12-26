@@ -1,10 +1,7 @@
 // Port of tree-sitter crates/cli/src/query_testing.rs.
 
 ///|
-let capture_name_regex : @regex.Regex = try! @regex.Regex::new(
-  "[\\w_\\-.]+",
-  utf8=true,
-)
+let capture_name_regex : @regex.Regex = try! Regex("[\\w_\\-.]+", utf8=true)
 
 ///|
 #derive(Default, Eq, Hash, Compare, Debug)
@@ -19,7 +16,7 @@ pub impl Show for Utf8Point with fn output(self, logger) {
 }
 
 ///|
-pub fn Utf8Point::new(row : Int32, column : Int32) -> Utf8Point {
+pub fn Utf8Point::Utf8Point(row : Int32, column : Int32) -> Utf8Point {
   { row, column, }
 }
 
@@ -31,7 +28,7 @@ pub fn to_utf8_point(
   source : BytesView,
 ) -> Utf8Point {
   if point.column == 0 {
-    return Utf8Point::new(point.row, 0)
+    return Utf8Point(point.row, 0)
   }
   guard nth_line_with_terminator(source, point.row) is Some(line) else {
     abort("called `Option::unwrap()` on a `None` value")
@@ -64,19 +61,14 @@ pub(all) struct Assertion {
 }
 
 ///|
-pub fn Assertion::new(
+pub fn Assertion::Assertion(
   row : Int32,
   col : Int32,
   length : Int32,
   negative : Bool,
   expected_capture_name : String,
 ) -> Assertion {
-  {
-    position: Utf8Point::new(row, col),
-    length,
-    negative,
-    expected_capture_name,
-  }
+  { position: Utf8Point(row, col), length, negative, expected_capture_name, }
 }
 
 ///|
@@ -348,7 +340,7 @@ pub fn assert_expected_captures(
       assertion.position.column,
       assertion.length,
     )
-    let assertion_end = Utf8Point::new(assertion.position.row, end_column)
+    let assertion_end = Utf8Point(assertion.position.row, end_column)
     guard infos
       .iter()
       .find_first(p => assertion.position >= p.start && assertion_end < p.end)

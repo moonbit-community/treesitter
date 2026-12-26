@@ -20,7 +20,7 @@ pub struct Visitor[T] {
 }
 
 ///|
-pub fn[T] Visitor::new(
+pub fn[T] Visitor::Visitor(
   expecting : String,
   visit_bool? : (Bool) -> T raise JsonError,
   visit_i64? : (Int64) -> T raise JsonError,
@@ -132,17 +132,15 @@ fn[T] Visitor::map(self : Visitor[T], map : MapAccess) -> T raise JsonError {
 
 ///|
 /// `String::deserialize`'s visitor.
-pub let string_visitor : Visitor[String] = Visitor::new("a string", visit_str=s =>
-  s)
+pub let string_visitor : Visitor[String] = Visitor("a string", visit_str=s => s)
 
 ///|
 /// `bool::deserialize`'s visitor.
-pub let bool_visitor : Visitor[Bool] = Visitor::new("a boolean", visit_bool=b =>
-  b)
+pub let bool_visitor : Visitor[Bool] = Visitor("a boolean", visit_bool=b => b)
 
 ///|
 /// `i32::deserialize`'s visitor.
-pub let i32_visitor : Visitor[Int32] = Visitor::new(
+pub let i32_visitor : Visitor[Int32] = Visitor(
   "i32",
   visit_i64=v => {
     if v >= -2147483648L && v <= 2147483647L {
@@ -162,7 +160,7 @@ pub let i32_visitor : Visitor[Int32] = Visitor::new(
 
 ///|
 /// `u64::deserialize`'s visitor.
-pub let u64_visitor : Visitor[UInt64] = Visitor::new(
+pub let u64_visitor : Visitor[UInt64] = Visitor(
   "u64",
   visit_i64=v => {
     if v >= 0L {
@@ -189,7 +187,7 @@ pub fn[T] Deserializer::deserialize_option_with(
   some : (Deserializer) -> T raise JsonError,
 ) -> T? raise JsonError {
   self.deserialize_option(
-    Visitor::new("option", visit_none=() => None, visit_unit=() => None, visit_some=de => {
+    Visitor("option", visit_none=() => None, visit_unit=() => None, visit_some=de => {
       Some(some(de))
     }),
   )
@@ -202,7 +200,7 @@ pub fn[T] Deserializer::deserialize_vec(
   element : (Deserializer) -> T raise JsonError,
 ) -> Array[T] raise JsonError {
   self.deserialize_seq(
-    Visitor::new("a sequence", visit_seq=seq => {
+    Visitor("a sequence", visit_seq=seq => {
       let values = []
       while seq.next_element(element) is Some(value) {
         values.push(value)

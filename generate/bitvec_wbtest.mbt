@@ -1,7 +1,7 @@
 ///|
 test "BitVec::insert_all only reads the other vector's words in use" {
-  let a = TokenSet::new()
-  let b = TokenSet::new()
+  let a = TokenSet()
+  let b = TokenSet()
   b.insert(Symbol::terminal(65))
   inspect(b.remove(Symbol::terminal(65)), content="true")
   inspect(b.terminal_bits.len(), content="0")
@@ -12,7 +12,7 @@ test "BitVec::insert_all only reads the other vector's words in use" {
 ///|
 test "BitVec::resize works on whole words like upstream" {
   // Growing within the last word in use does not fill the new bits.
-  let v = BitVec::new()
+  let v = BitVec()
   v.resize(1, false)
   v.resize(2, true)
   debug_inspect(v.get(1), content="Some(false)")
@@ -37,7 +37,7 @@ test "BitVec::resize works on whole words like upstream" {
 
 ///|
 test "BitVec::pop clears a word that is no longer in use" {
-  let v = BitVec::new()
+  let v = BitVec()
   v.resize(70, true)
   v.resize(65, false)
   debug_inspect(v.pop(), content="Some(true)")

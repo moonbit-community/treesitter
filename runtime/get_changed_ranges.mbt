@@ -11,7 +11,7 @@ priv struct ChangeIterator {
 }
 
 ///|
-fn ChangeIterator::new(
+fn ChangeIterator::ChangeIterator(
   tree : SubtreeSlot,
   language : @language.Language,
 ) -> ChangeIterator {
@@ -297,8 +297,8 @@ pub fn subtree_get_changed_ranges(
   included_range_differences : Array[Range],
 ) -> Array[Range] {
   let results : Array[Range] = []
-  let old_iter = ChangeIterator::new(old_tree, language)
-  let new_iter = ChangeIterator::new(new_tree, language)
+  let old_iter = ChangeIterator(old_tree, language)
+  let new_iter = ChangeIterator(new_tree, language)
   let mut included_range_difference_index = 0
   let mut position = old_iter.start_position()
   let mut next_position = new_iter.start_position()

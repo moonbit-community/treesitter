@@ -2,7 +2,7 @@
 
 ///|
 async test "lookahead_iterator" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_parsing_language("rust") is Some(language) else { return }
   parser.set_language(language)
   let tree = parse(parser, "struct Stuff {}")
@@ -38,7 +38,7 @@ async test "lookahead_iterator" {
 
 ///|
 async test "lookahead_iterator_modifiable_only_by_mut" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_parsing_language("rust") is Some(language) else { return }
   parser.set_language(language)
   let tree = parse(parser, "struct Stuff {}")

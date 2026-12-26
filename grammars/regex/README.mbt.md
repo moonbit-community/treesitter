@@ -43,7 +43,7 @@ import {
 ///|
 test "parse regex" {
   let language = @tree_sitter_regex.language()
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source =
     #|hello

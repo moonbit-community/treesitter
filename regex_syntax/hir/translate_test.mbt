@@ -3,12 +3,12 @@
 
 ///|
 fn parse(pattern : String) -> @ast.Ast {
-  try! @ast.ParserBuilder::new().octal(true).build().parse(pattern)
+  try! @ast.ParserBuilder().octal(true).build().parse(pattern)
 }
 
 ///|
 fn t(pattern : String) -> @hir.Hir {
-  try! @hir.TranslatorBuilder::new()
+  try! @hir.TranslatorBuilder()
   .utf8(true)
   .build()
   .translate(pattern, parse(pattern))
@@ -17,7 +17,7 @@ fn t(pattern : String) -> @hir.Hir {
 ///|
 fn t_err(pattern : String) -> (@hir.ErrorKind, Int32, Int32) {
   try
-    @hir.TranslatorBuilder::new()
+    @hir.TranslatorBuilder()
     .utf8(true)
     .build()
     .translate(pattern, parse(pattern))
@@ -31,7 +31,7 @@ fn t_err(pattern : String) -> (@hir.ErrorKind, Int32, Int32) {
 
 ///|
 fn t_bytes(pattern : String) -> @hir.Hir {
-  try! @hir.TranslatorBuilder::new()
+  try! @hir.TranslatorBuilder()
   .utf8(false)
   .build()
   .translate(pattern, parse(pattern))
@@ -95,17 +95,13 @@ fn hir_cat(exprs : Array[@hir.Hir]) -> @hir.Hir {
 ///|
 fn uclass(ranges : Array[(Char, Char)]) -> @hir.Class {
   Unicode(
-    @hir.ClassUnicode::new(
-      ranges.map(r => @hir.ClassUnicodeRange::new(r.0.to_int(), r.1.to_int())),
-    ),
+    ClassUnicode(ranges.map(r => ClassUnicodeRange(r.0.to_int(), r.1.to_int()))),
   )
 }
 
 ///|
 fn bclass(ranges : Array[(Byte, Byte)]) -> @hir.Class {
-  Bytes(
-    @hir.ClassBytes::new(ranges.map(r => @hir.ClassBytesRange::new(r.0, r.1))),
-  )
+  Bytes(ClassBytes(ranges.map(r => ClassBytesRange(r.0, r.1))))
 }
 
 ///|
@@ -519,17 +515,17 @@ test "smart constructors" {
 
 ///|
 test "regressions" {
-  let span = @ast.Span::splat(@ast.Position::new(0, 0, 0))
+  let span = @ast.Span::splat(Position(0, 0, 0))
   let ast = @ast.Ast::Alternation({ span, asts: [Concat({ span, asts: [], })], })
-  assert_eq(@hir.Translator::new().translate("", ast), @hir.Hir::empty())
+  assert_eq(@hir.Translator().translate("", ast), @hir.Hir::empty())
   let ast = @ast.Ast::Concat({ span, asts: [Alternation({ span, asts: [], })], })
-  assert_eq(@hir.Translator::new().translate("", ast), @hir.Hir::fail())
+  assert_eq(@hir.Translator().translate("", ast), @hir.Hir::fail())
   let ast = @ast.Ast::Concat({
     span,
     asts: [Alternation({ span, asts: [Dot(span)], })],
   })
   assert_eq(
-    @hir.Translator::new().translate("", ast),
+    @hir.Translator().translate("", ast),
     @hir.Hir::dot(AnyCharExceptLF),
   )
   // Must not panic.

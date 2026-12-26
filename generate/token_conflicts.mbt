@@ -46,11 +46,11 @@ priv struct TokenConflictMap {
 ///
 /// This analyzes the possible kinds of overlap between each pair of tokens and stores
 /// them in a matrix.
-fn TokenConflictMap::new(
+fn TokenConflictMap::TokenConflictMap(
   grammar : LexicalGrammar,
   following_tokens : Array[TokenSet],
 ) -> TokenConflictMap {
-  let cursor = NfaCursor::new(grammar.nfa, [])
+  let cursor = NfaCursor(grammar.nfa, [])
   let starting_chars = get_starting_chars(cursor, grammar)
   let following_chars = get_following_chars(starting_chars, following_tokens)
 

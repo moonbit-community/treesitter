@@ -32,7 +32,7 @@ fn swap_units(units : ArrayView[UInt16]) -> Array[UInt16] {
 ///|
 async test "parsing_simple_string" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(
     parser, "\n        struct Stuff {}\n        fn main() {}\n    ",
@@ -52,7 +52,7 @@ async test "parsing_simple_string" {
 ///|
 async test "parsing_with_logging" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let messages : Array[(@treesitter.LogType, String)] = []
   parser.set_logger(
@@ -70,7 +70,7 @@ async test "parsing_with_logging" {
 async test "parsing_with_debug_graph_enabled" {
   let has_zero_indexed_row = (s : StringView) => s.contains("position: 0,")
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let debug_graph_file = StringBuilder()
   parser.print_dot_graphs(s => debug_graph_file.write_string(s))
@@ -86,7 +86,7 @@ async test "parsing_with_debug_graph_enabled" {
 ///|
 async test "parsing_with_custom_utf8_input" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let lines = ["pub fn foo() {", "  1", "}"].map(utf8)
   let tree = parser
@@ -122,7 +122,7 @@ async test "parsing_with_custom_utf8_input" {
 ///|
 async test "parsing_with_custom_utf16le_input" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   // `u16::to_le` is the identity on a little-endian host.
   let lines = ["pub fn foo() {", "  1", "}"].map(utf16)
@@ -155,7 +155,7 @@ async test "parsing_with_custom_utf16le_input" {
 ///|
 async test "parsing_with_custom_utf16_be_input" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let lines = ["pub fn foo() {", "  1", "}"].map(s => swap_units(utf16(s)))
   let newline = swap_units(['\n'])
@@ -186,7 +186,7 @@ async test "parsing_with_custom_utf16_be_input" {
 
 ///|
 async test "utf16_decodes_surrogate_pairs" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("utf16_surrogate_oob") is Some(language) else {
     return
   }
@@ -216,7 +216,7 @@ async test "utf16_decode_does_not_read_oob" {
   // interpreted as 2/2 = 1 code unit, and thus doesn't over-read into the "poison"
   // fake trail surrogate. If an over-read does occur, the scanner sees a
   // supplementary token.
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("utf16_surrogate_oob") is Some(language) else {
     return
   }
@@ -252,7 +252,7 @@ async test "utf16_decode_does_not_read_oob" {
 ///|
 async test "parsing_with_callback_returning_owned_strings" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let text = b"pub fn foo() { 1 }"
   let tree = parser
@@ -268,7 +268,7 @@ async test "parsing_with_callback_returning_owned_strings" {
 ///|
 async test "parsing_text_with_byte_order_mark" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
 
   // Parse UTF16 text with a BOM
@@ -292,9 +292,9 @@ async test "parsing_text_with_byte_order_mark" {
     start_byte: 0,
     old_end_byte: 0,
     new_end_byte: 1,
-    start_position: @treesitter.Point::new(0, 0),
-    old_end_position: @treesitter.Point::new(0, 0),
-    new_end_position: @treesitter.Point::new(0, 1),
+    start_position: Point(0, 0),
+    old_end_position: Point(0, 0),
+    new_end_position: Point(0, 1),
   })
   let tree = parser.parse(utf8(" \u{FEFF}fn a() {}"), old_tree=tree).unwrap()
   assert_eq(
@@ -308,9 +308,9 @@ async test "parsing_text_with_byte_order_mark" {
     start_byte: 0,
     old_end_byte: 1,
     new_end_byte: 0,
-    start_position: @treesitter.Point::new(0, 0),
-    old_end_position: @treesitter.Point::new(0, 1),
-    new_end_position: @treesitter.Point::new(0, 0),
+    start_position: Point(0, 0),
+    old_end_position: Point(0, 1),
+    new_end_position: Point(0, 0),
   })
   let tree = parser.parse(utf8("\u{FEFF}fn a() {}"), old_tree=tree).unwrap()
   assert_eq(
@@ -323,7 +323,7 @@ async test "parsing_text_with_byte_order_mark" {
 ///|
 async test "parsing_invalid_chars_at_eof" {
   guard get_parsing_language("json") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(b"\xdf").unwrap()
   assert_eq(
@@ -335,7 +335,7 @@ async test "parsing_invalid_chars_at_eof" {
 ///|
 async test "parsing_unexpected_null_characters_within_source" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(b"var \x00 something;").unwrap()
   assert_eq(
@@ -347,7 +347,7 @@ async test "parsing_unexpected_null_characters_within_source" {
 ///|
 async test "parsing_ends_when_input_callback_returns_empty" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = b"abcdefghijklmnoqrs"
   let tree = parser
@@ -367,7 +367,7 @@ async test "parsing_ends_when_input_callback_returns_empty" {
 ///|
 async test "parsing_after_editing_beginning_of_code" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let code = utf8("123 + 456 * (10 + x);").to_array()
   let tree = parser.parse(Bytes::from_array(code)).unwrap()
@@ -379,7 +379,7 @@ async test "parsing_after_editing_beginning_of_code" {
     "(binary_expression left: (number) right: (identifier)))))))",
   )
   ignore(@testing.perform_edit(tree, code, edit(3, 0, " || 5")))
-  let recorder = ReadRecorder::new(code)
+  let recorder = ReadRecorder(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
     .unwrap()
@@ -399,7 +399,7 @@ async test "parsing_after_editing_beginning_of_code" {
 ///|
 async test "parsing_after_editing_end_of_code" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let code = utf8("x * (100 + abc);").to_array()
   let tree = parser.parse(Bytes::from_array(code)).unwrap()
@@ -411,7 +411,7 @@ async test "parsing_after_editing_end_of_code" {
   )
   let position = code.length() - 2
   ignore(@testing.perform_edit(tree, code, edit(position, 0, ".d")))
-  let recorder = ReadRecorder::new(code)
+  let recorder = ReadRecorder(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
     .unwrap()
@@ -431,7 +431,7 @@ async test "parsing_after_editing_end_of_code" {
 ///|
 async test "parsing_empty_file_with_reused_tree" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parser.parse(b"")
   ignore(parser.parse(b"", old_tree?=tree))
@@ -441,7 +441,7 @@ async test "parsing_empty_file_with_reused_tree" {
 
 ///|
 async test "parsing_after_editing_tree_that_depends_on_column_values" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("uses_current_column") is Some(language) else {
     return
   }
@@ -480,7 +480,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_values" {
       ),
     ),
   )
-  let recorder = ReadRecorder::new(code)
+  let recorder = ReadRecorder(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
     .unwrap()
@@ -500,7 +500,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_values" {
 
 ///|
 async test "parsing_after_editing_tree_that_depends_on_column_position" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("depends_on_column") is Some(language) else {
     return
   }
@@ -510,7 +510,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_position" {
   assert_eq(tree.root_node().to_sexp(), "(x_is_at (odd_column))")
   ignore(@testing.perform_edit(tree, code, edit(1, 0, " ")))
   assert_eq(Bytes::from_array(code), b"\n  x")
-  let recorder = ReadRecorder::new(code)
+  let recorder = ReadRecorder(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
     .unwrap()
@@ -518,7 +518,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_position" {
   assert_eq(recorder.strings_read(), ["\n  x"])
   ignore(@testing.perform_edit(tree, code, edit(1, 0, "\n")))
   assert_eq(Bytes::from_array(code), b"\n\n  x")
-  let recorder = ReadRecorder::new(code)
+  let recorder = ReadRecorder(code)
   let tree = parser
     .parse_with_options((i, _) => recorder.read(i), old_tree=tree)
     .unwrap()
@@ -528,7 +528,7 @@ async test "parsing_after_editing_tree_that_depends_on_column_position" {
 
 ///|
 async test "parsing_after_failed_external_scan_that_depends_on_column" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("depends_on_column_failed_scan")
     is Some(language) else {
     return
@@ -549,7 +549,7 @@ async test "parsing_after_failed_external_scan_that_depends_on_column" {
 ///|
 async test "parsing_after_detecting_error_in_the_middle_of_a_string_token" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = utf8("a = b, 'c, d'").to_array()
   let tree = parser.parse(Bytes::from_array(source)).unwrap()
@@ -589,7 +589,7 @@ async test "parsing_on_multiple_threads" {
     "\{upstream}/crates/cli/src/tests/parser_test.rs",
   )
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, this_file_source)
   let source_bytes = utf8(this_file_source)
@@ -605,13 +605,13 @@ async test "parsing_on_multiple_threads" {
         start_byte: 0,
         old_end_byte: 0,
         new_end_byte: prefix.length(),
-        start_position: @treesitter.Point::new(0, 0),
-        old_end_position: @treesitter.Point::new(0, 0),
-        new_end_position: @treesitter.Point::new(2 * thread_id, 0),
+        start_position: Point(0, 0),
+        old_end_position: Point(0, 0),
+        new_end_position: Point(2 * thread_id, 0),
       })
 
       // Reparse using the old tree as a starting point.
-      let parser = @treesitter.Parser::new()
+      let parser = @treesitter.Parser()
       parser.set_language(language)
       parser.parse(prefix + source_bytes, old_tree=tree_clone).unwrap()
     })
@@ -636,7 +636,7 @@ async test "parsing_cancelled_by_another_thread" {
     }
   }
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
 
   // Long input - parsing succeeds
@@ -650,7 +650,7 @@ async test "parsing_cancelled_by_another_thread" {
         b"0,"[:]
       }
     },
-    options=@treesitter.ParseOptions::new(progress_callback=callback),
+    options=ParseOptions(progress_callback=callback),
   )
   assert_true(tree is Some(_))
 
@@ -670,7 +670,7 @@ async test "parsing_cancelled_by_another_thread" {
         b"0,"[:]
       }
     },
-    options=@treesitter.ParseOptions::new(progress_callback=callback),
+    options=ParseOptions(progress_callback=callback),
   )
 
   // Parsing returns None because it was cancelled.
@@ -683,14 +683,14 @@ async test "parsing_cancelled_by_another_thread" {
 async test "parsing_with_a_timeout" {
   guard get_parsing_language("json") is Some(language) else { return }
   retry(10, () => {
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(language)
 
     // Parse an infinitely-long array, but pause after 1ms of processing.
     let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => if offset == 0 { b" ["[:] } else { b",0"[:] },
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 1000 {
           Break
         } else {
@@ -705,7 +705,7 @@ async test "parsing_with_a_timeout" {
     let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => if offset == 0 { b" ["[:] } else { b",0"[:] },
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5000 {
           Break
         } else {
@@ -737,7 +737,7 @@ async test "parsing_with_a_timeout" {
 async test "parsing_with_a_timeout_and_a_reset" {
   guard get_parsing_language("json") is Some(language) else { return }
   retry(10, () => {
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(language)
     let start_time = clock()
     let code = utf8(
@@ -745,7 +745,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
     )
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
         } else {
@@ -767,7 +767,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
     let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
         } else {
@@ -795,7 +795,7 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
   guard get_parsing_language("javascript") is Some(javascript) else { return }
   guard get_parsing_language("json") is Some(json) else { return }
   retry(10, () => {
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(javascript)
     let code = utf8(
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
@@ -803,7 +803,7 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
     let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
         } else {
@@ -830,7 +830,7 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
 async test "parsing_with_timeout_and_no_completion" {
   guard get_parsing_language("javascript") is Some(language) else { return }
   retry(10, () => {
-    let parser = @treesitter.Parser::new()
+    let parser = @treesitter.Parser()
     parser.set_language(language)
     let code = utf8(
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
@@ -838,7 +838,7 @@ async test "parsing_with_timeout_and_no_completion" {
     let start_time = clock()
     let tree = parser.parse_with_options(
       (offset, _) => code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
         } else {
@@ -855,7 +855,7 @@ async test "parsing_with_timeout_and_no_completion" {
 ///|
 async test "parsing_with_timeout_during_balancing" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let function_count = 100
   let code = utf8("function() {}\n".repeat(function_count))
@@ -866,7 +866,7 @@ async test "parsing_with_timeout_during_balancing" {
   }
   let tree = parser.parse_with_options(
     read,
-    options=@treesitter.ParseOptions::new(progress_callback=state => {
+    options=ParseOptions(progress_callback=state => {
       // The parser will call the progress_callback during parsing, and at the very end
       // during tree-balancing. For very large trees, this balancing act can take quite
       // some time, so we want to verify that timing out during this operation is
@@ -891,7 +891,7 @@ async test "parsing_with_timeout_during_balancing" {
   parser.reset()
   let tree = parser.parse_with_options(
     read,
-    options=@treesitter.ParseOptions::new(progress_callback=state => {
+    options=ParseOptions(progress_callback=state => {
       if state.current_byte_offset() != current_byte_offset {
         current_byte_offset = state.current_byte_offset()
         Continue
@@ -910,7 +910,7 @@ async test "parsing_with_timeout_during_balancing" {
   let tree = parser
     .parse_with_options(
       read,
-      options=@treesitter.ParseOptions::new(progress_callback=state => {
+      options=ParseOptions(progress_callback=state => {
         // Because we've already finished parsing, we should only be resuming the
         // balancing phase.
         offsets_seen.push(state.current_byte_offset())
@@ -928,7 +928,7 @@ async test "parsing_with_timeout_during_balancing" {
 ///|
 async test "parsing_with_timeout_when_error_detected" {
   guard get_parsing_language("json") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
 
   // Parse an infinitely-long array, but insert an error after 1000 characters.
@@ -944,7 +944,7 @@ async test "parsing_with_timeout_when_error_detected" {
         utf8(erroneous_code)[:]
       }
     },
-    options=@treesitter.ParseOptions::new(progress_callback=state => {
+    options=ParseOptions(progress_callback=state => {
       offset = state.current_byte_offset()
       if state.has_error() {
         Break
@@ -969,7 +969,7 @@ async test "parsing_with_one_included_range" {
   let source_code = "<span>hi</span><script>console.log('sup');</script>"
   guard get_parsing_language("html") is Some(html) else { return }
   guard get_parsing_language("javascript") is Some(javascript) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(html)
   let html_tree = parse(parser, source_code)
   let script_content_node = html_tree
@@ -983,8 +983,8 @@ async test "parsing_with_one_included_range" {
     {
       start_byte: 0,
       end_byte: 0x7FFFFFFF, // u32::MAX
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0x7FFFFFFF, 0x7FFFFFFF),
+      start_point: Point(0, 0),
+      end_point: Point(0x7FFFFFFF, 0x7FFFFFFF),
     },
   ])
   parser.set_included_ranges([script_content_node.range()])
@@ -999,7 +999,7 @@ async test "parsing_with_one_included_range" {
   )
   assert_eq(
     js_tree.root_node().start_position(),
-    @treesitter.Point::new(0, byte_find(source_code, "console")),
+    Point(0, byte_find(source_code, "console")),
   )
   assert_eq(js_tree.included_ranges(), [script_content_node.range()])
 }
@@ -1009,7 +1009,7 @@ async test "parsing_with_multiple_included_ranges" {
   let source_code = "html `<div>Hello, ${name.toUpperCase()}, it's <b>${now()}</b>.</div>`"
   guard get_parsing_language("javascript") is Some(javascript) else { return }
   guard get_parsing_language("html") is Some(html) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(javascript)
   let js_tree = parse(parser, source_code)
   let template_string_node = js_tree
@@ -1077,7 +1077,7 @@ async test "parsing_with_multiple_included_ranges" {
 async test "parsing_with_included_range_containing_mismatched_positions" {
   let source_code = "<div>test</div>{_ignore_this_part_}"
   guard get_parsing_language("html") is Some(html) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(html)
   let end_byte = byte_find(source_code, "{_ignore_this_part_")
   let range_to_parse : @treesitter.Range = {
@@ -1099,7 +1099,7 @@ async test "parsing_with_included_range_containing_mismatched_positions" {
 
 ///|
 test "parsing_error_in_invalid_included_ranges" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
 
   // Ranges are not ordered
   try
@@ -1107,20 +1107,20 @@ test "parsing_error_in_invalid_included_ranges" {
       {
         start_byte: 23,
         end_byte: 29,
-        start_point: @treesitter.Point::new(0, 23),
-        end_point: @treesitter.Point::new(0, 29),
+        start_point: Point(0, 23),
+        end_point: Point(0, 29),
       },
       {
         start_byte: 0,
         end_byte: 5,
-        start_point: @treesitter.Point::new(0, 0),
-        end_point: @treesitter.Point::new(0, 5),
+        start_point: Point(0, 0),
+        end_point: Point(0, 5),
       },
       {
         start_byte: 50,
         end_byte: 60,
-        start_point: @treesitter.Point::new(0, 50),
-        end_point: @treesitter.Point::new(0, 60),
+        start_point: Point(0, 50),
+        end_point: Point(0, 60),
       },
     ])
   catch {
@@ -1135,8 +1135,8 @@ test "parsing_error_in_invalid_included_ranges" {
       {
         start_byte: 10,
         end_byte: 5,
-        start_point: @treesitter.Point::new(0, 10),
-        end_point: @treesitter.Point::new(0, 5),
+        start_point: Point(0, 10),
+        end_point: Point(0, 5),
       },
     ])
   catch {
@@ -1153,14 +1153,14 @@ async test "parsing_utf16_code_with_errors_at_the_end_of_an_included_range" {
   let start_byte = 2 * byte_find(source_code, "a.")
   let end_byte = 2 * byte_find(source_code, "</script>")
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   parser.set_included_ranges([
     {
       start_byte,
       end_byte,
-      start_point: @treesitter.Point::new(0, start_byte),
-      end_point: @treesitter.Point::new(0, end_byte),
+      start_point: Point(0, start_byte),
+      end_point: Point(0, end_byte),
     },
   ])
   let tree = parser.parse_utf16_le(utf16_source_code).unwrap()
@@ -1175,20 +1175,20 @@ async test "parsing_with_external_scanner_that_uses_included_range_boundaries" {
   let range2_start_byte = byte_find(source_code, " d() ")
   let range2_end_byte = range2_start_byte + " d() ".length()
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   parser.set_included_ranges([
     {
       start_byte: range1_start_byte,
       end_byte: range1_end_byte,
-      start_point: @treesitter.Point::new(0, range1_start_byte),
-      end_point: @treesitter.Point::new(0, range1_end_byte),
+      start_point: Point(0, range1_start_byte),
+      end_point: Point(0, range1_end_byte),
     },
     {
       start_byte: range2_start_byte,
       end_byte: range2_end_byte,
-      start_point: @treesitter.Point::new(0, range2_start_byte),
-      end_point: @treesitter.Point::new(0, range2_end_byte),
+      start_point: Point(0, range2_start_byte),
+      end_point: Point(0, range2_end_byte),
     },
   ])
   let tree = parse(parser, source_code)
@@ -1213,7 +1213,7 @@ async test "parsing_with_a_newly_excluded_range" {
 
   // Parse HTML including the template directive, which will cause an error
   guard get_parsing_language("html") is Some(html) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(html)
   let first_tree = parser
     .parse_with_options(chunked_input(source_code, 3))
@@ -1225,9 +1225,9 @@ async test "parsing_with_a_newly_excluded_range" {
     start_byte: 0,
     old_end_byte: 0,
     new_end_byte: prefix.length(),
-    start_position: @treesitter.Point::new(0, 0),
-    old_end_position: @treesitter.Point::new(0, 0),
-    new_end_position: @treesitter.Point::new(0, prefix.length()),
+    start_position: Point(0, 0),
+    old_end_position: Point(0, 0),
+    new_end_position: Point(0, prefix.length()),
   })
   source_code = prefix + source_code
 
@@ -1240,14 +1240,14 @@ async test "parsing_with_a_newly_excluded_range" {
     {
       start_byte: 0,
       end_byte: directive_start,
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0, directive_start),
+      start_point: Point(0, 0),
+      end_point: Point(0, directive_start),
     },
     {
       start_byte: directive_end,
       end_byte: source_code_end,
-      start_point: @treesitter.Point::new(0, directive_end),
-      end_point: @treesitter.Point::new(0, source_code_end),
+      start_point: Point(0, directive_end),
+      end_point: Point(0, source_code_end),
     },
   ])
   let tree = parser
@@ -1265,8 +1265,8 @@ async test "parsing_with_a_newly_excluded_range" {
     {
       start_byte: 0,
       end_byte: prefix.length(),
-      start_point: @treesitter.Point::new(0, 0),
-      end_point: @treesitter.Point::new(0, prefix.length()),
+      start_point: Point(0, 0),
+      end_point: Point(0, prefix.length()),
     },
     // Even though no edits were applied to the outer `div` element,
     // its contents have changed syntax because a range of text that
@@ -1274,8 +1274,8 @@ async test "parsing_with_a_newly_excluded_range" {
     {
       start_byte: directive_start,
       end_byte: directive_end,
-      start_point: @treesitter.Point::new(0, directive_start),
-      end_point: @treesitter.Point::new(0, directive_end),
+      start_point: Point(0, directive_start),
+      end_point: Point(0, directive_end),
     },
   ])
 }
@@ -1292,7 +1292,7 @@ async test "parsing_with_a_newly_included_range" {
 
   // Parse only the first code directive as JavaScript
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   parser.set_included_ranges([simple_range(range1_start, range1_end)])
   let tree = parser.parse_with_options(chunked_input(source_code, 3)).unwrap()
@@ -1365,7 +1365,7 @@ test "parsing_with_included_ranges_and_missing_tokens" {
       #|        }
     ),
   )
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(get_test_language(parser_name, parser_code, None))
 
   // There's a missing `a` token at the beginning of the code. It must be inserted
@@ -1375,14 +1375,14 @@ test "parsing_with_included_ranges_and_missing_tokens" {
     {
       start_byte: 2,
       end_byte: 4,
-      start_point: @treesitter.Point::new(0, 2),
-      end_point: @treesitter.Point::new(0, 4),
+      start_point: Point(0, 2),
+      end_point: Point(0, 4),
     },
     {
       start_byte: 6,
       end_byte: 8,
-      start_point: @treesitter.Point::new(0, 6),
-      end_point: @treesitter.Point::new(0, 8),
+      start_point: Point(0, 6),
+      end_point: Point(0, 8),
     },
   ])
   let tree = parse(parser, source_code)
@@ -1417,7 +1417,7 @@ test "grammars_that_can_hang_on_eof" {
       #|
     ),
   )
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(get_test_language(parser_name, parser_code, None))
   ignore(parse(parser, "\""))
   let (parser_name, parser_code) = generate_parser(
@@ -1484,7 +1484,7 @@ async test "parse_stack_recursive_merge_error_cost_calculation_bug" {
     #|if foo && bar || baz {}
     #|
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let tree = parse(parser, source_code)
   let edit = edit(60, 63, "")
@@ -1495,7 +1495,7 @@ async test "parse_stack_recursive_merge_error_cost_calculation_bug" {
 
 ///|
 async test "parsing_with_scanner_logging" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("external_tokens") is Some(language) else {
     return
   }
@@ -1515,7 +1515,7 @@ async test "parsing_with_scanner_logging" {
 
 ///|
 async test "parsing_get_column_at_eof" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("get_col_eof") is Some(language) else {
     return
   }
@@ -1526,7 +1526,7 @@ async test "parsing_get_column_at_eof" {
 ///|
 async test "parsing_by_halting_at_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let source_code = utf8("function foo() { return 1; }".repeat(1000))
   let seen_byte_offsets = []
@@ -1534,7 +1534,7 @@ async test "parsing_by_halting_at_offset" {
     parser
     .parse_with_options(
       (offset, _) => source_code.clamped_view(start=offset),
-      options=@treesitter.ParseOptions::new(progress_callback=p => {
+      options=ParseOptions(progress_callback=p => {
         seen_byte_offsets.push(p.current_byte_offset())
         Continue
       }),
@@ -1551,7 +1551,7 @@ let decode_expected_sexp : String = "(source_file (function_item (visibility_mod
 ///|
 async test "decode_utf32" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   // `u32cstr!` text in native (little-endian) byte order.
   let utf32_text : Array[Byte] = []
@@ -1612,7 +1612,7 @@ fn encode_single_byte(euro : Byte) -> Bytes {
 ///|
 async test "decode_cp1252" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   // `WINDOWS_1252.encode(...)`: `€` is 0x80.
   let windows_1252_text = encode_single_byte(0x80)
@@ -1627,7 +1627,7 @@ async test "decode_cp1252" {
 ///|
 async test "decode_macintosh" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   // `MACINTOSH.encode(...)`: `€` is 0xDB.
   let macintosh_text = encode_single_byte(0xDB)
@@ -1642,7 +1642,7 @@ async test "decode_macintosh" {
 ///|
 async test "decode_utf24le" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let utf24le_text : Array[Byte] = []
   for c in "pub fn foo() { println!(\"€50\"); }" {
@@ -1804,14 +1804,14 @@ test "grammars_that_should_not_compile" {
 ///|
 async test "parse_options_reborrow" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   parser.set_language(language)
   let mut parse_count = 0
   let callback = (_ : @treesitter.ParseState) => {
     parse_count += 1
     @treesitter.ControlFlow::Continue
   }
-  let options = @treesitter.ParseOptions::new(progress_callback=callback)
+  let options = @treesitter.ParseOptions(progress_callback=callback)
   let text1 = utf8("fn first() {}".repeat(20))
   let text2 = utf8("fn second() {}".repeat(20))
   let tree1 = parser
@@ -1833,7 +1833,7 @@ async test "parse_options_reborrow" {
 
 ///|
 async test "error_recovery_checks_versions_after_failed_missing_token_reduction" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("error_recovery_loop") is Some(language) else {
     return
   }
@@ -1843,7 +1843,7 @@ async test "error_recovery_checks_versions_after_failed_missing_token_reduction"
   let tree = parser
     .parse_with_options(
       (offset, _) => input[offset:],
-      options=@treesitter.ParseOptions::new(progress_callback=_ => {
+      options=ParseOptions(progress_callback=_ => {
         progress_checks += 1
         if progress_checks > 100 {
           // error recovery should finish without repeating the same stack versions
@@ -1859,7 +1859,7 @@ async test "error_recovery_checks_versions_after_failed_missing_token_reduction"
 
 ///|
 async test "parsing_after_balancing_tree_that_depends_on_column" {
-  let parser = @treesitter.Parser::new()
+  let parser = @treesitter.Parser()
   guard get_test_fixture_language("depends_on_column_repetition")
     is Some(language) else {
     return

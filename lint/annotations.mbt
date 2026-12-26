@@ -25,7 +25,7 @@ pub(all) struct Annotation {
 
 ///|
 /// What an annotation follows, whatever the language, as in Semgrep.
-let comment_starts : Array[String] = ["(*", "//", "#", "<!--"]
+let comment_starts : ReadOnlyArray[String] = ["(*", "//", "#", "<!--"]
 
 ///|
 /// The annotations in a line.

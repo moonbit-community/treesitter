@@ -1,7 +1,7 @@
 ///|
 /// Whether `pattern` parses.
 fn parses(pattern : String) -> Bool {
-  try @ast.ParserBuilder::new().build().parse(pattern) |> ignore catch {
+  try @ast.ParserBuilder().build().parse(pattern) |> ignore catch {
     _ => false
   } noraise {
     _ => true

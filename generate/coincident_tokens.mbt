@@ -23,7 +23,7 @@ fn set_bit(bits : FixedArray[UInt64], index : Int32) -> Unit {
 }
 
 ///|
-fn CoincidentTokenIndex::new(
+fn CoincidentTokenIndex::CoincidentTokenIndex(
   table : ParseTable,
   lexical_grammar : LexicalGrammar,
   word_token : Symbol?,
