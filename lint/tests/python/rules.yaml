@@ -1,0 +1,36 @@
+rules:
+  - id: subprocess-shell-true
+    message: Passing `shell=True` to subprocess risks command injection
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: subprocess.call(..., shell=True, ...)
+  - id: unsafe-yaml-load
+    message: Use `yaml.safe_load` instead of `yaml.load`
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: yaml.load($DATA)
+    fix: yaml.safe_load($DATA)
+  - id: dynamic-eval
+    message: Avoid calling `eval` on non-constant input
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: eval($X)
+      - pattern-not: eval("...")
+  - id: compare-none-with-eq
+    message: Compare with `None` using `is` instead of `==`
+    severity: WARNING
+    languages: [python]
+    pattern: $X == None
+    fix: $X is None
+  - id: bare-except-pass
+    message: Bare `except` with `pass` silently swallows all errors
+    severity: WARNING
+    languages: [python]
+    pattern: |
+      except:
+          pass

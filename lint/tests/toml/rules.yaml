@@ -1,0 +1,21 @@
+rules:
+  - id: toml-wildcard-dependency
+    message: Pin dependency versions instead of using a wildcard
+    severity: WARNING
+    languages: [toml]
+    pattern: '$DEP = "*"'
+  - id: toml-http-git-source
+    message: Use HTTPS or SSH instead of plaintext HTTP for git dependencies
+    severity: WARNING
+    languages: [toml]
+    pattern: 'git = "=~/^http:\/\//"'
+  - id: toml-release-debug-enabled
+    message: Disable debug symbols in the release profile
+    severity: WARNING
+    languages: [toml]
+    patterns:
+      - pattern-inside: |
+          [profile.release]
+          ...
+      - pattern: "debug = true"
+    fix: "debug = false"

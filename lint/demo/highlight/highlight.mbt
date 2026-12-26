@@ -3,9 +3,34 @@
 
 ///|
 let tokenizers : Map[String, @syntax.Tokenizer] = {
+  "bash": @shell.mode().tokenizer(),
+  "c": @clike.mode(C).tokenizer(),
+  "cpp": @clike.mode(Cpp).tokenizer(),
+  "csharp": @clike.mode(CSharp).tokenizer(),
+  "css": @css.mode().tokenizer(),
+  "embedded_template": @htmlembedded.mode().tokenizer(),
+  "go": @go.mode().tokenizer(),
+  "haskell": @haskell.mode().tokenizer(),
+  "html": @htmlmixed.mode().tokenizer(),
+  "java": @clike.mode(Java).tokenizer(),
+  "javascript": @javascript.mode(dialect=JavaScript).tokenizer(),
+  "json": @javascript.json().tokenizer(),
+  "julia": @julia.mode().tokenizer(),
+  "lua": @lua.mode().tokenizer(),
+  "make": @shell.mode().tokenizer(),
+  "markdown": @markdown.mode(gfm=true).tokenizer(),
   "moonbit": @moonbit.mode().tokenizer(),
   "ocaml": @mllike.mode().tokenizer(),
+  "php": @php.mode().tokenizer(),
+  "python": @python.mode().tokenizer(),
+  "ruby": @ruby.mode().tokenizer(),
+  "rust": @rust.mode().tokenizer(),
+  "scala": @clike.mode(Scala).tokenizer(),
+  "toml": @toml.mode().tokenizer(),
+  "typescript": @javascript.mode(dialect=TypeScript).tokenizer(),
+  "verilog": @verilog.mode(systemverilog=true).tokenizer(),
   "yaml": @yaml.mode().tokenizer(),
+  "zig": @rust.mode().tokenizer(),
 }
 
 ///|

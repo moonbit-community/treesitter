@@ -1,0 +1,17 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter-lint/make"
+
+import {
+  "moonbit-community/treesitter-lint",
+}
+
+// Values
+pub let make : @treesitter-lint.Language
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

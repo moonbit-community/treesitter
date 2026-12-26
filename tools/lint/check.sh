@@ -67,7 +67,7 @@ lacks() {
   fi
 }
 
-run test "$rules" "$PWD/lint/tests/moonbit"
+run test "$PWD/lint/tests"
 
 cd "$work"
 mkdir -p src/_build broken

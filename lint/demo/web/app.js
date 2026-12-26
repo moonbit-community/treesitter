@@ -1,4 +1,4 @@
-import { languages } from './examples.js';
+import { languages, featuredLanguages } from './examples.js';
 
 const $ = id => document.getElementById(id);
 const fields = { pattern: $('pattern'), rules: $('rules') };
@@ -274,6 +274,37 @@ function show(next, focus) {
   run();
 }
 
+function initLanguageControls() {
+  const groups = new Map();
+  for (const [id, info] of Object.entries(languages)) {
+    const group = info.group || 'Other';
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push([id, info]);
+  }
+  const select = $('language-select');
+  select.replaceChildren(...[...groups.entries()].map(([label, entries]) => {
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = label;
+    for (const [id, info] of entries) {
+      const opt = element('option', '', info.name);
+      opt.value = id;
+      optgroup.append(opt);
+    }
+    return optgroup;
+  }));
+  $('quick-languages').replaceChildren(...featuredLanguages.map(id => {
+    const btn = element('button', '', languages[id].name);
+    btn.type = 'button';
+    btn.dataset.language = id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () => {
+      changeLanguage(id);
+      history.replaceState(null, '', `#${id}`);
+    });
+    return btn;
+  }));
+}
+
 // Fill the page with what it had for the language.
 function openLanguage(name) {
   language = name;
@@ -283,7 +314,10 @@ function openLanguage(name) {
   fields.pattern.value = draft.pattern;
   fields.rules.value = draft.rules;
   document.querySelectorAll('.language').forEach(node => { node.textContent = languages[language].name; });
-  document.querySelector(`#languages [value=${language}]`).checked = true;
+  $('language-select').value = language;
+  document.querySelectorAll('#quick-languages button').forEach(btn => {
+    btn.setAttribute('aria-pressed', btn.dataset.language === language ? 'true' : 'false');
+  });
 }
 
 function changeLanguage(name) {
@@ -316,7 +350,7 @@ $('example').addEventListener('change', event => {
   drawQuery();
   run();
 });
-$('languages').addEventListener('change', event => {
+$('language-select').addEventListener('change', event => {
   changeLanguage(event.target.value);
   history.replaceState(null, '', `#${language}`);
 });
@@ -332,6 +366,7 @@ $('fix').addEventListener('click', () => {
 code.addEventListener('input', runSoon);
 code.addEventListener('scroll', syncScroll);
 
+initLanguageControls();
 openLanguage(language);
 startWorker();
 show('pattern');

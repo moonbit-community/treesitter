@@ -2,7 +2,8 @@
 // semgrep-rules repository.
 
 ///|
-/// The test files of a rule file: same name, other extension.
+/// The test files of a rule file: same name, other extension (or `.test.<ext>`
+/// for YAML rules whose target is also YAML).
 async fn test_targets(path : String) -> Array[String] {
   let directory = path.rev_find("/").unwrap_or(-1)
   let stem = match path.rev_find(".") {
@@ -13,12 +14,32 @@ async fn test_targets(path : String) -> Array[String] {
   for language in languages {
     for grammar in language.grammars {
       let target = "\{stem}.\{grammar.0}"
-      if @fs.exists(target) {
+      if target != path && @fs.exists(target) {
         targets.push(target)
+      }
+      let test_target = "\{stem}.test.\{grammar.0}"
+      if test_target != path && @fs.exists(test_target) {
+        targets.push(test_target)
       }
     }
   }
   targets
+}
+
+///|
+async fn is_test_rule_file(path : String) -> Bool {
+  if !is_rule_file(path) ||
+    path.has_suffix(".test.yaml") ||
+    path.has_suffix(".test.yml") {
+    return false
+  }
+  if path.has_suffix(".yml") {
+    let yaml = path.clamped_view(end=path.length() - 4).to_owned() + ".yaml"
+    if @fs.exists(yaml) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -46,11 +67,17 @@ async fn test_rules(matches : @argparse.Matches) -> Int32 {
     say("ERROR \{problem.path}\{at}: \{problem.message}\{rule}")
   }
 
-  let files = Map([])
+  let found_files = Map([])
   for path in values(matches, "paths") {
-    find_files(path, is_rule_file, files, (path, message) => {
+    find_files(path, is_rule_file, found_files, (path, message) => {
       failed(file_problem(path, message))
     })
+  }
+  let files = Map([])
+  for path, _ in found_files {
+    if is_test_rule_file(path) {
+      files[path] = ()
+    }
   }
   let mut passed = 0
   let mut failures = 0

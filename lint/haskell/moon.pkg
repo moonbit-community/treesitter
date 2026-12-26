@@ -1,0 +1,10 @@
+import {
+  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/tree-sitter-haskell" @tree_sitter_haskell,
+}
+
+import {
+  "moonbit-community/treesitter-lint/rules",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/encoding/utf8",
+} for "test"

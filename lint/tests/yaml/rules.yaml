@@ -1,0 +1,21 @@
+rules:
+  - id: yaml-k8s-privileged-container
+    message: Containers should not run in privileged mode
+    severity: ERROR
+    languages: [yaml]
+    patterns:
+      - pattern-inside: |
+          securityContext:
+            ...
+      - pattern: "privileged: true"
+    fix: "privileged: false"
+  - id: yaml-unpinned-latest-image
+    message: Pin container images to an explicit version or digest instead of :latest
+    severity: WARNING
+    languages: [yaml]
+    pattern: 'image: "=~/.*:latest$/"'
+  - id: yaml-k8s-host-network
+    message: Avoid sharing the host network namespace
+    severity: WARNING
+    languages: [yaml]
+    pattern: "hostNetwork: true"

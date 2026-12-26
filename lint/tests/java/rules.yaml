@@ -1,0 +1,42 @@
+rules:
+  - id: weak-digest-algorithm
+    message: MD5 and SHA-1 are weak cryptographic hashes; use SHA-256 or stronger
+    severity: ERROR
+    languages: [java]
+    pattern-either:
+      - pattern: MessageDigest.getInstance("=~/^(?i)(md5|sha-?1)$/")
+      - pattern: java.security.MessageDigest.getInstance("=~/^(?i)(md5|sha-?1)$/")
+  - id: insecure-random
+    message: "`java.util.Random` and `Math.random()` are not cryptographically secure; use `SecureRandom`"
+    severity: WARNING
+    languages: [java]
+    pattern-either:
+      - pattern: new Random(...)
+      - pattern: new java.util.Random(...)
+      - pattern: Math.random()
+  - id: runtime-exec
+    message: Executing external commands via `Runtime.exec` risks command injection
+    severity: ERROR
+    languages: [java]
+    pattern: Runtime.getRuntime().exec(...)
+  - id: string-reference-equality
+    message: Comparing strings with `==` checks reference identity; use `.equals()`
+    severity: WARNING
+    languages: [java]
+    pattern-either:
+      - pattern: $X == "$S"
+      - pattern: '"$S" == $X'
+    fix: $X.equals("$S")
+  - id: size-equals-zero
+    message: Prefer `.isEmpty()` over `.size() == 0`
+    severity: INFO
+    languages: [java]
+    pattern-either:
+      - pattern: $X.size() == 0
+      - pattern: 0 == $X.size()
+    fix: $X.isEmpty()
+  - id: empty-catch-block
+    message: Empty catch block silently hides exceptions
+    severity: WARNING
+    languages: [java]
+    pattern: "catch ($T $E) {}"

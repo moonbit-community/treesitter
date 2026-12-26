@@ -76,3 +76,33 @@ test "the file name chooses the language" {
     fail(result.stringify())
   }
 }
+
+///|
+test "new languages work in the demo" {
+  let py = @json.parse(
+    @demo.search("a.py", "def f(x):\n    return eval(x)\n", "eval($X)"),
+  )
+  guard py is { "errors": [], "total": Number(1, ..), .. } else {
+    fail(py.stringify())
+  }
+  let rs = @json.parse(
+    @demo.search("a.rs", "fn f(x: Option<i32>) { x.unwrap(); }", "$X.unwrap()"),
+  )
+  guard rs is { "errors": [], "total": Number(1, ..), .. } else {
+    fail(rs.stringify())
+  }
+  let go = @json.parse(
+    @demo.search(
+      "a.go", "package main\nfunc f() { fmt.Println(1) }", "fmt.Println(...)",
+    ),
+  )
+  guard go is { "errors": [], "total": Number(1, ..), .. } else {
+    fail(go.stringify())
+  }
+  let js = @json.parse(
+    @demo.search("a.js", "if (a == b) { eval(c); }", "$X == $Y"),
+  )
+  guard js is { "errors": [], "total": Number(1, ..), .. } else {
+    fail(js.stringify())
+  }
+}

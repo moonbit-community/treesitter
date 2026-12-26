@@ -1,0 +1,34 @@
+rules:
+  - id: curl-pipe-shell
+    message: Avoid piping downloaded content directly into a shell
+    severity: ERROR
+    languages: [bash]
+    pattern-either:
+      - pattern: curl ... | bash
+      - pattern: curl ... | bash ...
+      - pattern: curl ... | sh
+      - pattern: curl ... | sh ...
+  - id: dynamic-eval
+    message: Avoid passing dynamic values to `eval`
+    severity: ERROR
+    languages: [bash]
+    patterns:
+      - pattern: eval $X
+      - pattern-not: eval "..."
+  - id: dangerous-rm-rf
+    message: Avoid `rm -rf` with a dynamic target path
+    severity: WARNING
+    languages: [bash]
+    patterns:
+      - pattern: rm -rf $X
+      - pattern-not: rm -rf "..."
+  - id: global-ifs-assignment
+    message: Avoid modifying global `IFS`; scope it to a single command instead
+    severity: WARNING
+    languages: [bash]
+    pattern: IFS=$X
+  - id: useless-cat-pipe
+    message: Avoid piping a single file from `cat`; use input redirection instead
+    severity: INFO
+    languages: [bash]
+    pattern: cat $FILE | $CMD ...

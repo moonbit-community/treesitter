@@ -1,0 +1,20 @@
+rules:
+  - id: make-shell-pipe-sh
+    message: Avoid piping remote scripts directly into a shell
+    severity: ERROR
+    languages: [make]
+    patterns:
+      - pattern: "$(shell $CMD)"
+      - metavariable-regex:
+          metavariable: $CMD
+          regex: '.*curl.*\|\s*(ba)?sh'
+  - id: make-eval-call
+    message: Audit dynamic $(eval ...) calls in Makefiles
+    severity: WARNING
+    languages: [make]
+    pattern: "$(eval $EXPR)"
+  - id: make-insecure-http-url
+    message: Prefer HTTPS over plaintext HTTP in Makefile variables
+    severity: WARNING
+    languages: [make]
+    pattern: '$VAR = "=~/^http:\/\//"'

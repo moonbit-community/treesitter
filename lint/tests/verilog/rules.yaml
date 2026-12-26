@@ -1,0 +1,36 @@
+rules:
+  - id: non-synthesizable-display
+    message: Remove `$display` debug call from synthesizable RTL
+    severity: INFO
+    languages: [verilog]
+    pattern: $display(...);
+  - id: blocking-in-always-ff
+    message: Use nonblocking assignment `<=` inside `always_ff`
+    severity: ERROR
+    languages: [verilog]
+    patterns:
+      - pattern: $LHS = $RHS;
+      - pattern-inside: |
+          always_ff @(posedge $CLK) begin
+            ...
+          end
+  - id: nonblocking-in-always-comb
+    message: Use blocking assignment `=` inside `always_comb`
+    severity: ERROR
+    languages: [verilog]
+    patterns:
+      - pattern: $LHS <= $RHS;
+      - pattern-inside: |
+          always_comb begin
+            ...
+          end
+  - id: legacy-random
+    message: Prefer `$urandom` over legacy `$random`
+    severity: WARNING
+    languages: [verilog]
+    pattern: $random
+  - id: self-equality
+    message: Comparing a signal with itself is always true
+    severity: WARNING
+    languages: [verilog]
+    pattern: $X == $X

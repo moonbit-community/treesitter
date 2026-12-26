@@ -1,0 +1,18 @@
+<%# ruleid: erb-unescaped-output %>
+<div><%- user.bio %></div>
+<%# ruleid: erb-unescaped-output %>
+<div><%== user.bio %></div>
+<%# ok: erb-unescaped-output %>
+<div><%= user.bio %></div>
+
+<%# ruleid: erb-raw-or-html-safe %>
+<p><%= raw(params[:q]) %></p>
+<%# ruleid: erb-raw-or-html-safe %>
+<p><%= params[:bio].html_safe %></p>
+<%# ok: erb-raw-or-html-safe %>
+<p><%= params[:safe] %></p>
+
+<%# ruleid: erb-plaintext-http-output %>
+<a href="<%= "http://example.com" %>">link</a>
+<%# ok: erb-plaintext-http-output %>
+<a href="<%= "https://example.com" %>">link</a>

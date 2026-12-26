@@ -1,0 +1,31 @@
+rules:
+  - id: avoid-as-any
+    message: Casting `$X` to `any` disables type checking
+    severity: WARNING
+    languages: [typescript]
+    pattern: $X as any
+  - id: identical-ternary-branches
+    message: Both branches of this ternary evaluate to `$VAL`
+    severity: ERROR
+    languages: [typescript]
+    pattern: "$COND ? $VAL : $VAL"
+    fix: $VAL
+  - id: bypass-angular-sanitizer
+    message: Bypassing Angular DOM sanitization risks XSS
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: $S.bypassSecurityTrustHtml($X)
+      - pattern: $S.bypassSecurityTrustScript($X)
+      - pattern: $S.bypassSecurityTrustUrl($X)
+  - id: jwt-in-localstorage
+    message: Storing tokens in `localStorage` exposes them to XSS
+    severity: WARNING
+    languages: [typescript]
+    pattern: localStorage.setItem("=~/token|jwt|auth/i", $VAL)
+  - id: redundant-boolean-ternary
+    message: Simplify boolean ternary
+    severity: INFO
+    languages: [typescript]
+    pattern: "$C ? true : false"
+    fix: Boolean($C)

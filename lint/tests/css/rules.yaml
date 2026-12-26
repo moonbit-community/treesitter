@@ -1,0 +1,21 @@
+rules:
+  - id: css-http-url
+    message: Avoid plaintext HTTP URLs in stylesheets
+    severity: WARNING
+    languages: [css]
+    pattern: 'url("=~/^http:\/\//")'
+  - id: css-http-import
+    message: Avoid importing stylesheets over plaintext HTTP
+    severity: WARNING
+    languages: [css]
+    pattern: '@import "=~/^http:\/\//";'
+  - id: css-legacy-expression
+    message: Avoid legacy CSS expression() calls
+    severity: ERROR
+    languages: [css]
+    pattern: 'expression(...)'
+  - id: css-important-override
+    message: Avoid !important declarations when specificity can be fixed
+    severity: INFO
+    languages: [css]
+    pattern: '$PROP: $VAL !important;'

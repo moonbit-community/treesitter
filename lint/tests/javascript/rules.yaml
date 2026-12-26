@@ -1,0 +1,38 @@
+rules:
+  - id: dynamic-eval
+    message: Avoid calling `eval` on non-constant input
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: eval($X)
+      - pattern-not: eval("...")
+  - id: unsafe-innerhtml
+    message: Assigning dynamic data to `innerHTML` risks XSS
+    severity: ERROR
+    languages: [javascript]
+    patterns:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern-not: $EL.innerHTML = "..."
+  - id: duplicate-comparison
+    message: Comparing `$X` with itself is likely a bug
+    severity: WARNING
+    languages: [javascript]
+    pattern-either:
+      - pattern: $X === $X
+      - pattern: $X !== $X
+      - pattern: $X == $X
+      - pattern: $X != $X
+  - id: redundant-ternary
+    message: Simplify ternary returning boolean literals
+    severity: INFO
+    languages: [javascript]
+    pattern: "$C ? true : false"
+    fix: Boolean($C)
+  - id: weak-crypto-hash
+    message: Prefer SHA-256 over MD5 or SHA-1 for cryptographic hashing
+    severity: WARNING
+    languages: [javascript]
+    pattern-either:
+      - pattern: crypto.createHash("md5")
+      - pattern: crypto.createHash("sha1")
+    fix: crypto.createHash("sha256")

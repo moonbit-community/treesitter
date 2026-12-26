@@ -1,0 +1,21 @@
+[package]
+name = "demo"
+version = "0.1.0"
+
+[dependencies]
+# ruleid: toml-wildcard-dependency
+any_pkg = "*"
+# ok: toml-wildcard-dependency
+pinned_pkg = "1.2.3"
+# ruleid: toml-http-git-source
+insecure_git = { git = "http://git.example.com/lib.git", branch = "main" }
+# ok: toml-http-git-source
+secure_git = { git = "https://git.example.com/lib.git", rev = "abc123" }
+
+[profile.release]
+# ruleid: toml-release-debug-enabled
+debug = true
+
+[profile.dev]
+# ok: toml-release-debug-enabled
+debug = true
