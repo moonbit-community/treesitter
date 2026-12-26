@@ -8,6 +8,9 @@
 //    `const URL = "http://..."`, `let x = 10`) that respects lexical scoping,
 //    shadowing, branch reassignment, and mutation so mutated or conditionally
 //    reassigned bindings are never falsely propagated.
+//
+// All tree traversals use explicit work stacks so deeply nested inputs never
+// overflow the call stack on JS, Wasm, or native targets.
 
 ///|
 /// Persistent singly-linked list of open module prefixes (e.g. OCaml `open M`),
@@ -68,6 +71,30 @@ priv struct SemAnalyzer {
   alias_refs : Map[Int32, Array[String]]
   open_refs : Map[Int32, OpenEnv]
   scopes : Array[SemScope]
+}
+
+///|
+priv enum VisitTask {
+  VisitNode(Int32, Map[String, Unit], Bool)
+  PushScope(ScopeKind)
+  PopScope
+  PopBranchInto(Map[String, Unit])
+  ApplyMerged(Map[String, Unit])
+  BindDynamic(String, Bool)
+  FinishBinding(Int32, Int32, Bool, Bool, Map[String, Unit])
+  FinishJsVarBinding(Int32, Int32, Bool, Map[String, Unit])
+}
+
+///|
+priv enum MutWalkTask {
+  WalkNode(Int32, Bool)
+  PopShadows(Array[String])
+}
+
+///|
+priv enum NestedScanTask {
+  ScanNode(Int32)
+  ScanPopShadows(Array[String])
 }
 
 ///|
@@ -375,7 +402,7 @@ fn SemAnalyzer::register_alias_texts(
 
 ///|
 /// Collect all leaf identifier segments of a dotted/scoped path node iteratively
-/// over its normalized preorder span (avoiding unbounded recursion).
+/// over its normalized preorder span.
 fn SemAnalyzer::extract_path_segments(
   self : SemAnalyzer,
   idx : Int32,
@@ -508,157 +535,155 @@ fn SemAnalyzer::enclosing_function_decl_name(
 }
 
 ///|
-/// Extract all identifier names bound by a destructuring/LHS/parameter/match
-/// pattern, ignoring default value expressions, type annotations, and
-/// constructor/field labels.
+/// Iteratively extract all identifier names bound by a destructuring/LHS/
+/// parameter/match pattern, ignoring default value expressions, type
+/// annotations, and constructor/field labels.
 fn SemAnalyzer::extract_pattern_names(
   self : SemAnalyzer,
-  idx : Int32,
+  root : Int32,
   out : Array[String],
-  depth : Int32,
 ) -> Unit {
-  if depth > 64 {
-    return
-  }
-  let node = self.nodes[idx]
-  if node.kind
-    is ("constructor_path"
-    | "constructor_name"
-    | "module_path"
-    | "field_path"
-    | "type"
-    | "type_annotation"
-    | "type_constructor_path") {
-    return
-  }
-  if self.ident_name(idx) is Some(name) {
-    if name != "_" {
-      out.push(name)
+  let stack : Array[Int32] = [root]
+  while stack.pop() is Some(idx) {
+    let node = self.nodes[idx]
+    if node.kind
+      is ("constructor_path"
+      | "constructor_name"
+      | "module_path"
+      | "field_path"
+      | "type"
+      | "type_annotation"
+      | "type_constructor_path") {
+      continue
     }
-    return
-  }
-  match node.kind {
-    "default_parameter" | "assignment_pattern" =>
-      // First named child is the binding pattern; second is the default value.
-      for child in node.children {
-        if self.nodes[child].named {
-          self.extract_pattern_names(child, out, depth + 1)
-          break
-        }
-      }
-    "typed_parameter"
-    | "typed_default_parameter"
-    | "required_parameter"
-    | "optional_parameter"
-    | "typed_pattern" =>
-      for child in node.children {
-        let c = self.nodes[child]
-        if c.named &&
-          !(c.kind is ("type" | "type_annotation" | "accessibility_modifier")) {
-          self.extract_pattern_names(child, out, depth + 1)
-          break
-        }
-      }
-    "parameter" => {
-      let lang = self.language.name
-      if lang == "rust" {
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text == Some(":") {
-            break
-          }
-          if c.named {
-            self.extract_pattern_names(child, out, depth + 1)
-          }
-        }
-      } else {
-        let mut saw_eq = false
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text == Some("=") {
-            saw_eq = true
-            continue
-          }
-          if saw_eq {
-            continue
-          }
-          if c.named &&
-            !(c.kind is ("type" | "type_annotation" | "type_constructor_path")) {
-            self.extract_pattern_names(child, out, depth + 1)
-          }
-        }
-      }
-    }
-    "parameter_declaration" | "variadic_parameter_declaration" => {
-      // Go `a, b Type` vs unnamed `Type`: all named children except the last (type).
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 2 {
-        for i in 0..<(named.length() - 1) {
-          self.extract_pattern_names(named[i], out, depth + 1)
-        }
-      }
-    }
-    "formal_parameter" | "spread_parameter" | "catch_formal_parameter" => {
-      let mut last_name : String? = None
-      for child in node.children {
-        if self.ident_name(child) is Some(name) {
-          last_name = Some(name)
-        }
-      }
-      if last_name is Some(name) {
+    if self.ident_name(idx) is Some(name) {
+      if name != "_" {
         out.push(name)
       }
+      continue
     }
-    "pair_pattern" => {
-      // JS `{ key: local_name }`: only the value (second named child) is bound.
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 2 {
-        self.extract_pattern_names(named[1], out, depth + 1)
-      }
-    }
-    "field_pattern" => {
-      // OCaml `{ field = pat }` binds `pat`; shorthand `{ field }` binds `field`.
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 2 {
-        self.extract_pattern_names(named[named.length() - 1], out, depth + 1)
-      } else if named.length() == 1 {
-        self.extract_pattern_names(named[0], out, depth + 1)
-      }
-    }
-    "constructor_pattern" | "application_pattern" => {
-      // OCaml `Some n` or `Foo (a, b)`: first named child is the constructor,
-      // remaining named children are argument patterns.
-      let named = node.children.filter(c => self.nodes[c].named)
-      for i in 1..<named.length() {
-        self.extract_pattern_names(named[i], out, depth + 1)
-      }
-    }
-    "self_parameter" => out.push("self")
-    "list_splat_pattern"
-    | "dictionary_splat_pattern"
-    | "rest_pattern"
-    | "tuple_pattern"
-    | "list_pattern"
-    | "array_pattern"
-    | "object_pattern"
-    | "record_pattern"
-    | "cons_pattern"
-    | "alias_pattern"
-    | "or_pattern"
-    | "pattern_list"
-    | "expression_list"
-    | "identifier_list"
-    | "parenthesized_pattern"
-    | "tuple_struct_pattern"
-    | "struct_pattern"
-    | "as_pattern_target"
-    | "exception_pattern" =>
-      for child in node.children {
-        if self.nodes[child].named {
-          self.extract_pattern_names(child, out, depth + 1)
+    match node.kind {
+      "default_parameter" | "assignment_pattern" =>
+        for child in node.children {
+          if self.nodes[child].named {
+            stack.push(child)
+            break
+          }
+        }
+      "typed_parameter"
+      | "typed_default_parameter"
+      | "required_parameter"
+      | "optional_parameter"
+      | "typed_pattern" =>
+        for child in node.children {
+          let c = self.nodes[child]
+          if c.named &&
+            !(c.kind is ("type" | "type_annotation" | "accessibility_modifier")) {
+            stack.push(child)
+            break
+          }
+        }
+      "parameter" => {
+        let lang = self.language.name
+        let items : Array[Int32] = []
+        if lang == "rust" {
+          for child in node.children {
+            let c = self.nodes[child]
+            if !c.named && c.text == Some(":") {
+              break
+            }
+            if c.named {
+              items.push(child)
+            }
+          }
+        } else {
+          let mut saw_eq = false
+          for child in node.children {
+            let c = self.nodes[child]
+            if !c.named && c.text == Some("=") {
+              saw_eq = true
+              continue
+            }
+            if saw_eq {
+              continue
+            }
+            if c.named &&
+              !(c.kind is ("type" | "type_annotation" | "type_constructor_path")) {
+              items.push(child)
+            }
+          }
+        }
+        for i = items.length() - 1; i >= 0; i = i - 1 {
+          stack.push(items[i])
         }
       }
-    _ => ()
+      "parameter_declaration" | "variadic_parameter_declaration" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 2 {
+          for i = named.length() - 2; i >= 0; i = i - 1 {
+            stack.push(named[i])
+          }
+        }
+      }
+      "formal_parameter" | "spread_parameter" | "catch_formal_parameter" => {
+        let mut last_name : String? = None
+        for child in node.children {
+          if self.ident_name(child) is Some(name) {
+            last_name = Some(name)
+          }
+        }
+        if last_name is Some(name) {
+          out.push(name)
+        }
+      }
+      "pair_pattern" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 2 {
+          stack.push(named[1])
+        }
+      }
+      "field_pattern" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 2 {
+          stack.push(named[named.length() - 1])
+        } else if named.length() == 1 {
+          stack.push(named[0])
+        }
+      }
+      "constructor_pattern" | "application_pattern" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        for i = named.length() - 1; i >= 1; i = i - 1 {
+          stack.push(named[i])
+        }
+      }
+      "self_parameter" => out.push("self")
+      "list_splat_pattern"
+      | "dictionary_splat_pattern"
+      | "rest_pattern"
+      | "tuple_pattern"
+      | "list_pattern"
+      | "array_pattern"
+      | "object_pattern"
+      | "record_pattern"
+      | "cons_pattern"
+      | "alias_pattern"
+      | "or_pattern"
+      | "pattern_list"
+      | "expression_list"
+      | "identifier_list"
+      | "parenthesized_pattern"
+      | "tuple_struct_pattern"
+      | "struct_pattern"
+      | "as_pattern_target"
+      | "exception_pattern" =>
+        for i = node.children.length() - 1; i >= 0; i = i - 1 {
+          let child = node.children[i]
+          if self.nodes[child].named {
+            stack.push(child)
+          }
+        }
+      _ => ()
+    }
   }
 }
 
@@ -668,60 +693,64 @@ fn SemAnalyzer::extract_pattern_names(
 /// should still be visited for references.
 fn SemAnalyzer::collect_param_bindings_and_exprs(
   self : SemAnalyzer,
-  param_node : Int32,
+  root : Int32,
   names : Array[String],
   exprs : Array[Int32],
 ) -> Unit {
-  let node = self.nodes[param_node]
-  match node.kind {
-    "parameters"
-    | "formal_parameters"
-    | "parameter_list"
-    | "method_parameters"
-    | "block_parameters"
-    | "closure_parameters"
-    | "lambda_parameters" =>
-      for child in node.children {
-        if self.nodes[child].named {
-          self.collect_param_bindings_and_exprs(child, names, exprs)
+  let stack : Array[Int32] = [root]
+  while stack.pop() is Some(param_node) {
+    let node = self.nodes[param_node]
+    match node.kind {
+      "parameters"
+      | "formal_parameters"
+      | "parameter_list"
+      | "method_parameters"
+      | "block_parameters"
+      | "closure_parameters"
+      | "lambda_parameters" =>
+        for i = node.children.length() - 1; i >= 0; i = i - 1 {
+          let child = node.children[i]
+          if self.nodes[child].named {
+            stack.push(child)
+          }
+        }
+      "default_parameter" | "assignment_pattern" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 1 {
+          self.extract_pattern_names(named[0], names)
+        }
+        if named.length() >= 2 {
+          exprs.push(named[1])
         }
       }
-    "default_parameter" | "assignment_pattern" => {
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 1 {
-        self.extract_pattern_names(named[0], names, 0)
-      }
-      if named.length() >= 2 {
-        exprs.push(named[1])
-      }
-    }
-    "typed_parameter"
-    | "typed_default_parameter"
-    | "required_parameter"
-    | "optional_parameter" => {
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 1 {
-        self.extract_pattern_names(named[0], names, 0)
-      }
-      for i in 1..<named.length() {
-        exprs.push(named[i])
-      }
-    }
-    "parameter" => {
-      self.extract_pattern_names(param_node, names, 0)
-      let mut saw_sep = false
-      for child in node.children {
-        let c = self.nodes[child]
-        if !c.named && c.text is Some("=" | ":") {
-          saw_sep = true
-          continue
+      "typed_parameter"
+      | "typed_default_parameter"
+      | "required_parameter"
+      | "optional_parameter" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 1 {
+          self.extract_pattern_names(named[0], names)
         }
-        if saw_sep && c.named {
-          exprs.push(child)
+        for i in 1..<named.length() {
+          exprs.push(named[i])
         }
       }
+      "parameter" => {
+        self.extract_pattern_names(param_node, names)
+        let mut saw_sep = false
+        for child in node.children {
+          let c = self.nodes[child]
+          if !c.named && c.text is Some("=" | ":") {
+            saw_sep = true
+            continue
+          }
+          if saw_sep && c.named {
+            exprs.push(child)
+          }
+        }
+      }
+      _ => self.extract_pattern_names(param_node, names)
     }
-    _ => self.extract_pattern_names(param_node, names, 0)
   }
 }
 
@@ -751,8 +780,8 @@ fn SemAnalyzer::is_param_container(self : SemAnalyzer, idx : Int32) -> Bool {
 ///|
 /// Pre-scan the lexical scope rooted at `root` for variables that are assigned
 /// more than once or mutated in place, without conflating independent bindings
-/// in nested functions/blocks/comprehensions. Uses push/pop shadow ref-counts
-/// so scanning is strictly O(N) with no map copying per nested function/block.
+/// in nested functions/blocks/comprehensions. Uses explicit work stacks and
+/// push/pop shadow ref-counts so scanning is strictly O(N) with O(1) call stack.
 fn SemAnalyzer::find_mutated_vars(
   self : SemAnalyzer,
   root : Int32,
@@ -796,470 +825,490 @@ fn SemAnalyzer::find_mutated_vars(
     }
   }
 
-  fn collect_nested_decls(
-    idx : Int32,
-    out : Array[String],
-    depth : Int32,
-  ) -> Unit {
-    if depth > 64 {
-      return
-    }
-    let node = self.nodes[idx]
-    for child in node.children {
-      let c = self.nodes[child]
-      if self.is_param_container(child) {
-        let dummy : Array[Int32] = []
-        self.collect_param_bindings_and_exprs(child, out, dummy)
-        continue
-      }
-      if c.kind
-        is ("lexical_declaration"
-        | "variable_declaration"
-        | "local_variable_declaration") {
-        for sub in c.children {
-          if self.ident_name(sub) is Some(name) {
-            out.push(name)
-          }
+  fn collect_nested_decls(start : Int32, out : Array[String]) -> Unit {
+    let stack : Array[Int32] = [start]
+    while stack.pop() is Some(idx) {
+      let node = self.nodes[idx]
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        let child = node.children[i]
+        let c = self.nodes[child]
+        if self.is_param_container(child) {
+          let dummy : Array[Int32] = []
+          self.collect_param_bindings_and_exprs(child, out, dummy)
+          continue
         }
-        collect_nested_decls(child, out, depth + 1)
-      } else if c.kind
-        is ("variable_declarator"
-        | "let_declaration"
-        | "const_item"
-        | "static_item"
-        | "var_spec"
-        | "const_spec"
-        | "short_var_declaration"
-        | "init_declarator") {
-        for sub in c.children {
-          let sc = self.nodes[sub]
-          if !sc.named && sc.text is Some("=" | ":=") {
-            break
+        if c.kind
+          is ("lexical_declaration"
+          | "variable_declaration"
+          | "local_variable_declaration") {
+          for sub in c.children {
+            if self.ident_name(sub) is Some(name) {
+              out.push(name)
+            }
           }
-          if sc.named {
-            self.extract_pattern_names(sub, out, 0)
-            break
+          stack.push(child)
+        } else if c.kind
+          is ("variable_declarator"
+          | "let_declaration"
+          | "const_item"
+          | "static_item"
+          | "var_spec"
+          | "const_spec"
+          | "short_var_declaration"
+          | "init_declarator") {
+          for sub in c.children {
+            let sc = self.nodes[sub]
+            if !sc.named && sc.text is Some("=" | ":=") {
+              break
+            }
+            if sc.named {
+              self.extract_pattern_names(sub, out)
+              break
+            }
           }
+        } else if self.enclosing_function_decl_name(child) is Some((_, name)) {
+          out.push(name)
+        } else if c.kind is ("class_declaration" | "class_definition") {
+          for sub in c.children {
+            if self.ident_name(sub) is Some(name) {
+              out.push(name)
+              break
+            }
+          }
+        } else if !is_function_scope_kind(c.kind) &&
+          !is_class_scope_kind(c.kind) {
+          stack.push(child)
         }
-      } else if self.enclosing_function_decl_name(child) is Some((_, name)) {
-        out.push(name)
-        continue
-      } else if c.kind is ("class_declaration" | "class_definition") {
-        for sub in c.children {
-          if self.ident_name(sub) is Some(name) {
-            out.push(name)
-            break
-          }
-        }
-        continue
-      } else if !is_function_scope_kind(c.kind) && !is_class_scope_kind(c.kind) {
-        collect_nested_decls(child, out, depth + 1)
       }
     }
   }
 
-  // Scan a nested function/closure for writes to non-local outer variables.
-  fn scan_nested_func(idx : Int32, depth : Int32) -> Unit {
-    if depth > 128 {
-      return
-    }
-    let node = self.nodes[idx]
+  // Iteratively scan a nested function/closure for writes to non-local outer variables.
+  fn scan_nested_func(start : Int32) -> Unit {
     if is_python {
-      if node.kind is ("global_statement" | "nonlocal_statement") {
-        for child in node.children {
-          if self.ident_name(child) is Some(name) {
-            mutated[name] = ()
+      let last = self.nodes[start].last
+      let mut i = start
+      while i <= last {
+        let node = self.nodes[i]
+        if node.kind is ("global_statement" | "nonlocal_statement") {
+          for child in node.children {
+            if self.ident_name(child) is Some(name) {
+              mutated[name] = ()
+            }
           }
+          i = node.last + 1
+          continue
         }
-        return
-      }
-      for child in node.children {
-        scan_nested_func(child, depth + 1)
+        i += 1
       }
       return
     }
-    match node.kind {
-      "augmented_assignment"
-      | "augmented_assignment_expression"
-      | "compound_assignment_expr"
-      | "update_expression"
-      | "inc_statement"
-      | "dec_statement" =>
-        for child in node.children {
-          if self.nodes[child].named {
-            if self.ident_name(child) is Some(name) && !is_shadowed(name) {
-              mutated[name] = ()
+    let stack : Array[NestedScanTask] = [ScanNode(start)]
+    while stack.pop() is Some(task) {
+      match task {
+        ScanPopShadows(names) => pop_shadows(names)
+        ScanNode(idx) => {
+          let node = self.nodes[idx]
+          match node.kind {
+            "augmented_assignment"
+            | "augmented_assignment_expression"
+            | "compound_assignment_expr"
+            | "update_expression"
+            | "inc_statement"
+            | "dec_statement" =>
+              for child in node.children {
+                if self.nodes[child].named {
+                  if self.ident_name(child) is Some(name) && !is_shadowed(name) {
+                    mutated[name] = ()
+                  }
+                  break
+                }
+              }
+            "assignment" | "assignment_expression" | "assignment_statement" => {
+              let mut lhs : Int32? = None
+              for child in node.children {
+                let c = self.nodes[child]
+                if !c.named && c.text is Some(op) && op.contains("=") {
+                  break
+                }
+                if c.named && lhs is None {
+                  lhs = Some(child)
+                }
+              }
+              if lhs is Some(l) &&
+                self.ident_name(l) is Some(name) &&
+                !is_shadowed(name) {
+                mutated[name] = ()
+              }
             }
-            break
+            "reference_expression" =>
+              if node.children
+                .iter()
+                .any(c => self.nodes[c].kind == "mutable_specifier") {
+                for child in node.children {
+                  if self.ident_name(child) is Some(name) && !is_shadowed(name) {
+                    mutated[name] = ()
+                  }
+                }
+              }
+            _ => ()
           }
-        }
-      "assignment" | "assignment_expression" | "assignment_statement" => {
-        let mut lhs : Int32? = None
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text is Some(op) && op.contains("=") {
-            break
-          }
-          if c.named && lhs is None {
-            lhs = Some(child)
-          }
-        }
-        if lhs is Some(l) &&
-          self.ident_name(l) is Some(name) &&
-          !is_shadowed(name) {
-          mutated[name] = ()
-        }
-      }
-      "reference_expression" =>
-        if node.children
-          .iter()
-          .any(c => self.nodes[c].kind == "mutable_specifier") {
-          for child in node.children {
-            if self.ident_name(child) is Some(name) && !is_shadowed(name) {
-              mutated[name] = ()
+          for i = node.children.length() - 1; i >= 0; i = i - 1 {
+            let child = node.children[i]
+            let c = self.nodes[child]
+            if is_function_scope_kind(c.kind) {
+              let local_names : Array[String] = []
+              if c.kind is ("arrow_function" | "fun_expression") {
+                for sub in c.children {
+                  let sc = self.nodes[sub]
+                  if !sc.named && sc.text is Some("=>" | "->") {
+                    break
+                  }
+                  if self.ident_name(sub) is Some(name) {
+                    local_names.push(name)
+                    break
+                  }
+                }
+              }
+              collect_nested_decls(child, local_names)
+              push_shadows(local_names)
+              stack.push(ScanPopShadows(local_names))
+              stack.push(ScanNode(child))
+            } else {
+              stack.push(ScanNode(child))
             }
           }
         }
-      _ => ()
-    }
-    for child in node.children {
-      let c = self.nodes[child]
-      if is_function_scope_kind(c.kind) {
-        let local_names : Array[String] = []
-        collect_nested_decls(child, local_names, 0)
-        push_shadows(local_names)
-        scan_nested_func(child, depth + 1)
-        pop_shadows(local_names)
-      } else {
-        scan_nested_func(child, depth + 1)
       }
     }
   }
 
-  fn walk(idx : Int32, is_root : Bool, depth : Int32) -> Unit {
-    if depth > 256 {
-      return
-    }
-    let node = self.nodes[idx]
-    if node.error {
-      return
-    }
-    if !is_root {
-      if is_python && is_python_comprehension_kind(node.kind) {
-        // Comprehensions have their own local scope in Python 3, except walrus
-        // `named_expression` targets which bind in the enclosing scope.
-        let last = node.last
-        for j in idx..<=last {
-          let cur = self.nodes[j]
-          if cur.kind == "named_expression" {
-            for child in cur.children {
+  let walk_stack : Array[MutWalkTask] = [WalkNode(root, true)]
+  while walk_stack.pop() is Some(task) {
+    match task {
+      PopShadows(names) => pop_shadows(names)
+      WalkNode(idx, is_root) => {
+        let node = self.nodes[idx]
+        if node.error {
+          continue
+        }
+        if !is_root {
+          if is_python && is_python_comprehension_kind(node.kind) {
+            let last = node.last
+            for j in idx..<=last {
+              let cur = self.nodes[j]
+              if cur.kind == "named_expression" {
+                for child in cur.children {
+                  if self.nodes[child].named {
+                    let names : Array[String] = []
+                    self.extract_pattern_names(child, names)
+                    for name in names {
+                      bump_write(name, true)
+                    }
+                    break
+                  }
+                }
+              }
+            }
+            continue
+          }
+          if is_function_scope_kind(node.kind) {
+            if self.enclosing_function_decl_name(idx) is Some((_, name)) &&
+              !is_shadowed(name) {
+              bump_write(name, false)
+            }
+            let local_names : Array[String] = []
+            if node.kind is ("arrow_function" | "fun_expression") {
+              for child in node.children {
+                let c = self.nodes[child]
+                if !c.named && c.text is Some("=>" | "->") {
+                  break
+                }
+                if self.ident_name(child) is Some(name) {
+                  local_names.push(name)
+                  break
+                }
+              }
+            }
+            collect_nested_decls(idx, local_names)
+            push_shadows(local_names)
+            scan_nested_func(idx)
+            pop_shadows(local_names)
+            continue
+          }
+          if is_class_scope_kind(node.kind) {
+            let is_enclosing_class = match (self.language.name, node.kind) {
+              ("javascript" | "typescript", "class_declaration") =>
+                self.is_js_statement_decl(idx)
+              (_, "class_definition" | "class_declaration") => true
+              _ => false
+            }
+            if is_enclosing_class {
+              for child in node.children {
+                if self.ident_name(child) is Some(name) && !is_shadowed(name) {
+                  bump_write(name, false)
+                  break
+                }
+              }
+            }
+            continue
+          }
+        }
+        match node.kind {
+          "augmented_assignment"
+          | "augmented_assignment_expression"
+          | "compound_assignment_expr"
+          | "update_expression"
+          | "inc_statement"
+          | "dec_statement" =>
+            for child in node.children {
               if self.nodes[child].named {
-                let names : Array[String] = []
-                self.extract_pattern_names(child, names, 0)
-                for name in names {
+                if self.ident_name(child) is Some(name) && !is_shadowed(name) {
                   bump_write(name, true)
                 }
                 break
               }
             }
-          }
-        }
-        return
-      }
-      if is_function_scope_kind(node.kind) {
-        if self.enclosing_function_decl_name(idx) is Some((_, name)) &&
-          !is_shadowed(name) {
-          bump_write(name, false)
-        }
-        let local_names : Array[String] = []
-        // Also collect direct arrow/fun parameter identifier before `=>` / `->`.
-        if node.kind is ("arrow_function" | "fun_expression") {
-          for child in node.children {
-            let c = self.nodes[child]
-            if !c.named && c.text is Some("=>" | "->") {
-              break
+          "assignment"
+          | "assignment_expression"
+          | "assignment_statement"
+          | "named_expression" => {
+            let mut lhs : Int32? = None
+            let mut is_compound = false
+            for child in node.children {
+              let c = self.nodes[child]
+              if !c.named && c.text is Some(op) && op.contains("=") {
+                if op != "=" && op != ":=" {
+                  is_compound = true
+                }
+                break
+              }
+              if c.named && lhs is None {
+                lhs = Some(child)
+              }
             }
-            if self.ident_name(child) is Some(name) {
-              local_names.push(name)
-              break
-            }
-          }
-        }
-        collect_nested_decls(idx, local_names, 0)
-        push_shadows(local_names)
-        scan_nested_func(idx, 0)
-        pop_shadows(local_names)
-        return
-      }
-      if is_class_scope_kind(node.kind) {
-        let is_enclosing_class = match (self.language.name, node.kind) {
-          ("javascript" | "typescript", "class_declaration") =>
-            self.is_js_statement_decl(idx)
-          (_, "class_definition" | "class_declaration") => true
-          _ => false
-        }
-        if is_enclosing_class {
-          for child in node.children {
-            if self.ident_name(child) is Some(name) && !is_shadowed(name) {
-              bump_write(name, false)
-              break
+            if lhs is Some(l) {
+              let names : Array[String] = []
+              self.extract_pattern_names(l, names)
+              for name in names {
+                if !is_shadowed(name) {
+                  bump_write(name, is_compound)
+                }
+              }
             }
           }
-        }
-        return
-      }
-    }
-    // Check mutations/writes at `node`.
-    match node.kind {
-      "augmented_assignment"
-      | "augmented_assignment_expression"
-      | "compound_assignment_expr"
-      | "update_expression"
-      | "inc_statement"
-      | "dec_statement" =>
-        for child in node.children {
-          if self.nodes[child].named {
-            if self.ident_name(child) is Some(name) && !is_shadowed(name) {
+          "reference_expression" =>
+            if node.children
+              .iter()
+              .any(c => self.nodes[c].kind == "mutable_specifier") {
+              for child in node.children {
+                if self.ident_name(child) is Some(name) && !is_shadowed(name) {
+                  bump_write(name, true)
+                }
+              }
+            }
+          "variable_declarator"
+          | "init_declarator"
+          | "let_declaration"
+          | "const_item"
+          | "static_item"
+          | "const_spec"
+          | "var_spec"
+          | "short_var_declaration"
+          | "let_expression" => {
+            let is_mut = node.children
+              .iter()
+              .any(c => {
+                self.nodes[c].kind == "mutable_specifier" ||
+                self.nodes[c].text == Some("mut")
+              })
+            let names : Array[String] = []
+            for child in node.children {
+              let c = self.nodes[child]
+              if !c.named && c.text is Some("=" | ":=") {
+                break
+              }
+              if c.named &&
+                (
+                  self.ident_name(child) is Some(_) ||
+                  c.kind == "object_pattern"
+                ) {
+                self.extract_pattern_names(child, names)
+                break
+              }
+            }
+            for name in names {
+              if !is_shadowed(name) {
+                bump_write(name, is_mut)
+              }
+            }
+          }
+          "for_in_statement" if self.language.name
+            is ("javascript" | "typescript") => {
+            let is_block_local = node.children
+              .iter()
+              .any(c => {
+                !self.nodes[c].named &&
+                self.nodes[c].text is Some("let" | "const")
+              })
+            if !is_block_local {
+              for child in node.children {
+                let c = self.nodes[child]
+                if !c.named && c.text is Some("in" | "of") {
+                  break
+                }
+                if c.named {
+                  let names : Array[String] = []
+                  self.extract_pattern_names(child, names)
+                  for name in names {
+                    if !is_shadowed(name) {
+                      bump_write(name, true)
+                    }
+                  }
+                }
+              }
+            }
+          }
+          "range_clause" if self.language.name == "go" => {
+            let is_assign = node.children
+              .iter()
+              .any(c => !self.nodes[c].named && self.nodes[c].text == Some("="))
+            if is_assign {
+              for child in node.children {
+                let c = self.nodes[child]
+                if !c.named && c.text == Some("=") {
+                  break
+                }
+                if c.named {
+                  let names : Array[String] = []
+                  self.extract_pattern_names(child, names)
+                  for name in names {
+                    if !is_shadowed(name) {
+                      bump_write(name, true)
+                    }
+                  }
+                }
+              }
+            }
+          }
+          "for_statement" if is_python =>
+            for child in node.children {
+              let c = self.nodes[child]
+              if !c.named && c.text == Some("in") {
+                break
+              }
+              if c.named {
+                let names : Array[String] = []
+                self.extract_pattern_names(child, names)
+                for name in names {
+                  bump_write(name, true)
+                }
+              }
+            }
+          "as_pattern" if is_python => {
+            let mut after_as = false
+            for child in node.children {
+              let c = self.nodes[child]
+              if !c.named && c.text == Some("as") {
+                after_as = true
+                continue
+              }
+              if after_as && c.named {
+                let names : Array[String] = []
+                self.extract_pattern_names(child, names)
+                for name in names {
+                  bump_write(name, true)
+                }
+              }
+            }
+          }
+          "as_pattern_target" if is_python => {
+            let names : Array[String] = []
+            self.extract_pattern_names(idx, names)
+            for name in names {
               bump_write(name, true)
             }
-            break
           }
-        }
-      "assignment"
-      | "assignment_expression"
-      | "assignment_statement"
-      | "named_expression" => {
-        let mut lhs : Int32? = None
-        let mut is_compound = false
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text is Some(op) && op.contains("=") {
-            if op != "=" && op != ":=" {
-              is_compound = true
+          "except_clause" if is_python => {
+            let mut after_as = false
+            for child in node.children {
+              let c = self.nodes[child]
+              if !c.named && c.text == Some("as") {
+                after_as = true
+                continue
+              }
+              if after_as && self.ident_name(child) is Some(name) {
+                bump_write(name, true)
+              }
             }
-            break
           }
-          if c.named && lhs is None {
-            lhs = Some(child)
-          }
+          _ => ()
         }
-        if lhs is Some(l) {
+        if is_python && node.outer_kind == "as_pattern_target" {
           let names : Array[String] = []
-          self.extract_pattern_names(l, names, 0)
+          self.extract_pattern_names(idx, names)
           for name in names {
-            if !is_shadowed(name) {
-              bump_write(name, is_compound)
-            }
-          }
-        }
-      }
-      "reference_expression" =>
-        if node.children
-          .iter()
-          .any(c => self.nodes[c].kind == "mutable_specifier") {
-          for child in node.children {
-            if self.ident_name(child) is Some(name) && !is_shadowed(name) {
-              bump_write(name, true)
-            }
-          }
-        }
-      "variable_declarator"
-      | "init_declarator"
-      | "let_declaration"
-      | "const_item"
-      | "static_item"
-      | "const_spec"
-      | "var_spec"
-      | "short_var_declaration"
-      | "let_expression" => {
-        let is_mut = node.children
-          .iter()
-          .any(c => {
-            self.nodes[c].kind == "mutable_specifier" ||
-            self.nodes[c].text == Some("mut")
-          })
-        let names : Array[String] = []
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text is Some("=" | ":=") {
-            break
-          }
-          if c.named &&
-            (self.ident_name(child) is Some(_) || c.kind == "object_pattern") {
-            self.extract_pattern_names(child, names, 0)
-            break
-          }
-        }
-        for name in names {
-          if !is_shadowed(name) {
-            bump_write(name, is_mut)
-          }
-        }
-      }
-      "for_in_statement" if self.language.name is ("javascript" | "typescript") => {
-        let is_block_local = node.children
-          .iter()
-          .any(c => {
-            !self.nodes[c].named && self.nodes[c].text is Some("let" | "const")
-          })
-        if !is_block_local {
-          for child in node.children {
-            let c = self.nodes[child]
-            if !c.named && c.text is Some("in" | "of") {
-              break
-            }
-            if c.named {
-              let names : Array[String] = []
-              self.extract_pattern_names(child, names, 0)
-              for name in names {
-                if !is_shadowed(name) {
-                  bump_write(name, true)
-                }
-              }
-            }
-          }
-        }
-      }
-      "range_clause" if self.language.name == "go" => {
-        let is_assign = node.children
-          .iter()
-          .any(c => !self.nodes[c].named && self.nodes[c].text == Some("="))
-        if is_assign {
-          for child in node.children {
-            let c = self.nodes[child]
-            if !c.named && c.text == Some("=") {
-              break
-            }
-            if c.named {
-              let names : Array[String] = []
-              self.extract_pattern_names(child, names, 0)
-              for name in names {
-                if !is_shadowed(name) {
-                  bump_write(name, true)
-                }
-              }
-            }
-          }
-        }
-      }
-      "for_statement" if is_python =>
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text == Some("in") {
-            break
-          }
-          if c.named {
-            let names : Array[String] = []
-            self.extract_pattern_names(child, names, 0)
-            for name in names {
-              bump_write(name, true)
-            }
-          }
-        }
-      "as_pattern" if is_python => {
-        let mut after_as = false
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text == Some("as") {
-            after_as = true
-            continue
-          }
-          if after_as && c.named {
-            let names : Array[String] = []
-            self.extract_pattern_names(child, names, 0)
-            for name in names {
-              bump_write(name, true)
-            }
-          }
-        }
-      }
-      "as_pattern_target" if is_python => {
-        let names : Array[String] = []
-        self.extract_pattern_names(idx, names, 0)
-        for name in names {
-          bump_write(name, true)
-        }
-      }
-      "except_clause" if is_python => {
-        let mut after_as = false
-        for child in node.children {
-          let c = self.nodes[child]
-          if !c.named && c.text == Some("as") {
-            after_as = true
-            continue
-          }
-          if after_as && self.ident_name(child) is Some(name) {
             bump_write(name, true)
           }
         }
-      }
-      _ => ()
-    }
-    if is_python && node.outer_kind == "as_pattern_target" {
-      let names : Array[String] = []
-      self.extract_pattern_names(idx, names, 0)
-      for name in names {
-        bump_write(name, true)
-      }
-    }
-    // For block-scoped languages, nested blocks/branches can shadow declarations
-    // locally without mutating outer variables, while still mutating outer
-    // variables via non-declaring assignments.
-    if !is_root &&
-      is_block_scoped &&
-      (is_block_scope_kind(node.kind) || is_branch_scope_kind(node.kind)) {
-      let local_names : Array[String] = []
-      for child in node.children {
-        let c = self.nodes[child]
-        if c.kind
-          is ("lexical_declaration"
-          | "local_variable_declaration"
-          | "let_declaration"
-          | "short_var_declaration"
-          | "var_declaration"
-          | "const_declaration") {
-          collect_nested_decls(child, local_names, 0)
-          for sub in c.children {
-            if self.ident_name(sub) is Some(name) {
-              local_names.push(name)
+        if !is_root &&
+          is_block_scoped &&
+          (is_block_scope_kind(node.kind) || is_branch_scope_kind(node.kind)) {
+          let local_names : Array[String] = []
+          for child in node.children {
+            let c = self.nodes[child]
+            if c.kind
+              is ("lexical_declaration"
+              | "local_variable_declaration"
+              | "let_declaration"
+              | "short_var_declaration"
+              | "var_declaration"
+              | "const_declaration") {
+              collect_nested_decls(child, local_names)
+              for sub in c.children {
+                if self.ident_name(sub) is Some(name) {
+                  local_names.push(name)
+                }
+              }
+            } else if c.kind
+              is ("variable_declarator" | "var_spec" | "const_spec") {
+              for sub in c.children {
+                if self.ident_name(sub) is Some(name) {
+                  local_names.push(name)
+                  break
+                }
+              }
             }
           }
-        } else if c.kind is ("variable_declarator" | "var_spec" | "const_spec") {
-          for sub in c.children {
-            if self.ident_name(sub) is Some(name) {
-              local_names.push(name)
-              break
-            }
+          push_shadows(local_names)
+          walk_stack.push(PopShadows(local_names))
+          for i = node.children.length() - 1; i >= 0; i = i - 1 {
+            walk_stack.push(WalkNode(node.children[i], false))
           }
+          continue
+        }
+        for i = node.children.length() - 1; i >= 0; i = i - 1 {
+          let child = node.children[i]
+          if is_root && self.is_param_container(child) {
+            continue
+          }
+          walk_stack.push(WalkNode(child, false))
         }
       }
-      push_shadows(local_names)
-      for child in node.children {
-        walk(child, false, depth + 1)
-      }
-      pop_shadows(local_names)
-      return
-    }
-    for child in node.children {
-      if is_root && self.is_param_container(child) {
-        continue
-      }
-      walk(child, false, depth + 1)
     }
   }
-
-  walk(root, true, 0)
   mutated
 }
 
 ///|
 /// Handle import / module alias statements. Returns true if `idx` was an import
-/// or alias statement whose children have already been handled.
+/// or alias statement whose children have already been handled (or pushed onto
+/// `work`).
 fn SemAnalyzer::handle_import(
   self : SemAnalyzer,
   idx : Int32,
   mutated : Map[String, Unit],
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Bool {
   let node = self.nodes[idx]
   let lang = self.language.name
@@ -1283,7 +1332,6 @@ fn SemAnalyzer::handle_import(
             }
           }
         } else if c.named {
-          // Both `import t` and `import t.submodule` bind `t` in Python.
           let segs : Array[String] = []
           self.extract_path_segments(child, segs)
           if segs.get(0) is Some(top) {
@@ -1294,7 +1342,6 @@ fn SemAnalyzer::handle_import(
       true
     }
     ("python", "import_from_statement") => {
-      // `from <mod> import <item1>, <item2 as alias>, ...`
       let mut module_segs : Array[String]? = None
       let mut is_relative = false
       let mut after_import = false
@@ -1362,8 +1409,6 @@ fn SemAnalyzer::handle_import(
         }
       }
       guard mod_name is Some(mod_str) else { return true }
-      // Check direct single-identifier default import (when normalization
-      // collapses `import_clause` -> `identifier`, e.g. `import cp from "child_process"`).
       for child in node.children {
         let c = self.nodes[child]
         if !c.named && c.text == Some("from") {
@@ -1388,8 +1433,6 @@ fn SemAnalyzer::handle_import(
               }
             }
           "named_imports" =>
-            // Single-identifier named imports (`import { readFileSync } from "node:fs"`)
-            // collapse `import_specifier` -> `identifier` during normalization.
             for c in cur.children {
               if self.ident_name(c) is Some(name) {
                 let segs = [mod_str, name]
@@ -1457,7 +1500,7 @@ fn SemAnalyzer::handle_import(
     ("rust", "use_declaration") => {
       for child in node.children {
         if self.nodes[child].named {
-          self.handle_rust_use_tree(child, [])
+          self.handle_rust_use_tree(child)
         }
       }
       true
@@ -1483,6 +1526,7 @@ fn SemAnalyzer::handle_import(
       true
     }
     ("ocaml", "module_definition") => {
+      let to_visit : Array[Int32] = []
       for child in node.children {
         let c = self.nodes[child]
         if c.kind != "module_binding" {
@@ -1501,16 +1545,19 @@ fn SemAnalyzer::handle_import(
             }
           }
           self.bind_current(alias_name, Dynamic)
-          self.visit(named[1], mutated, true, depth + 1)
+          to_visit.push(named[1])
         } else {
           if named.get(0) is Some(name_node) &&
             self.ident_name(name_node) is Some(mod_name) {
             self.bind_current(mod_name, Dynamic)
           }
           for i in 1..<named.length() {
-            self.visit(named[i], mutated, true, depth + 1)
+            to_visit.push(named[i])
           }
         }
+      }
+      for i = to_visit.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(to_visit[i], mutated, true))
       }
       true
     }
@@ -1532,65 +1579,65 @@ fn SemAnalyzer::handle_import(
 }
 
 ///|
-fn SemAnalyzer::handle_rust_use_tree(
-  self : SemAnalyzer,
-  idx : Int32,
-  prefix : Array[String],
-) -> Unit {
-  let node = self.nodes[idx]
-  match node.kind {
-    "use_as_clause" => {
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() >= 2 &&
-        self.ident_name(named[named.length() - 1]) is Some(alias_name) {
-        let segs : Array[String] = []
-        self.extract_path_segments(named[0], segs)
-        let full = [..prefix, ..segs]
-        if !full.is_empty() {
-          self.bind_current(alias_name, Alias(full))
-          self.register_alias_texts(full)
-        }
-      }
-    }
-    "scoped_use_list" => {
-      let named = node.children.filter(c => self.nodes[c].named)
-      if named.length() == 2 {
-        let segs : Array[String] = []
-        self.extract_path_segments(named[0], segs)
-        let next_prefix = [..prefix, ..segs]
-        self.handle_rust_use_tree(named[1], next_prefix)
-      }
-    }
-    "use_list" =>
-      for child in node.children {
-        if self.nodes[child].named {
-          self.handle_rust_use_tree(child, prefix)
-        }
-      }
-    "scoped_identifier" => {
-      let segs : Array[String] = []
-      self.extract_path_segments(idx, segs)
-      let full = [..prefix, ..segs]
-      if full.length() >= 2 && full.last() is Some(short) {
-        self.bind_current(short, Alias(full))
-        self.register_alias_texts(full)
-      }
-    }
-    _ =>
-      if self.ident_name(idx) is Some(name) {
-        if name == "self" {
-          if prefix.last() is Some(short) {
-            self.bind_current(short, Alias(prefix))
-            self.register_alias_texts(prefix)
-          }
-        } else {
-          let full = [..prefix, name]
-          if full.length() >= 2 {
-            self.bind_current(name, Alias(full))
+fn SemAnalyzer::handle_rust_use_tree(self : SemAnalyzer, root : Int32) -> Unit {
+  let stack : Array[(Int32, Array[String])] = [(root, [])]
+  while stack.pop() is Some((idx, prefix)) {
+    let node = self.nodes[idx]
+    match node.kind {
+      "use_as_clause" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() >= 2 &&
+          self.ident_name(named[named.length() - 1]) is Some(alias_name) {
+          let segs : Array[String] = []
+          self.extract_path_segments(named[0], segs)
+          let full = [..prefix, ..segs]
+          if !full.is_empty() {
+            self.bind_current(alias_name, Alias(full))
             self.register_alias_texts(full)
           }
         }
       }
+      "scoped_use_list" => {
+        let named = node.children.filter(c => self.nodes[c].named)
+        if named.length() == 2 {
+          let segs : Array[String] = []
+          self.extract_path_segments(named[0], segs)
+          let next_prefix = [..prefix, ..segs]
+          stack.push((named[1], next_prefix))
+        }
+      }
+      "use_list" =>
+        for i = node.children.length() - 1; i >= 0; i = i - 1 {
+          let child = node.children[i]
+          if self.nodes[child].named {
+            stack.push((child, prefix))
+          }
+        }
+      "scoped_identifier" => {
+        let segs : Array[String] = []
+        self.extract_path_segments(idx, segs)
+        let full = [..prefix, ..segs]
+        if full.length() >= 2 && full.last() is Some(short) {
+          self.bind_current(short, Alias(full))
+          self.register_alias_texts(full)
+        }
+      }
+      _ =>
+        if self.ident_name(idx) is Some(name) {
+          if name == "self" {
+            if prefix.last() is Some(short) {
+              self.bind_current(short, Alias(prefix))
+              self.register_alias_texts(prefix)
+            }
+          } else {
+            let full = [..prefix, name]
+            if full.length() >= 2 {
+              self.bind_current(name, Alias(full))
+              self.register_alias_texts(full)
+            }
+          }
+        }
+    }
   }
 }
 
@@ -1779,75 +1826,79 @@ fn SemAnalyzer::extract_binding_pair(
 }
 
 ///|
-/// Visit any evaluated subexpressions on an assignment LHS (such as receiver
-/// expressions in `obj.prop = v` or index expressions in `obj[t.run()] = v`),
-/// without treating the assigned target identifier itself as a variable read.
-fn SemAnalyzer::visit_assignment_target(
+/// Queue visits for any evaluated subexpressions on an assignment LHS (such as
+/// receiver expressions in `obj.prop = v` or index expressions in
+/// `obj[t.run()] = v`), without treating the assigned target identifier itself
+/// as a variable read.
+fn SemAnalyzer::push_assignment_target(
   self : SemAnalyzer,
-  idx : Int32,
+  root : Int32,
   mutated : Map[String, Unit],
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Unit {
-  if depth > 64 {
-    return
-  }
-  if self.ident_name(idx) is Some(_) {
-    return
-  }
-  let node = self.nodes[idx]
-  if is_qualified_kind(node.kind) || is_member_access_kind(node.kind) {
+  let eval_nodes : Array[Int32] = []
+  let stack : Array[Int32] = [root]
+  while stack.pop() is Some(idx) {
+    if self.ident_name(idx) is Some(_) {
+      continue
+    }
+    let node = self.nodes[idx]
+    if is_qualified_kind(node.kind) || is_member_access_kind(node.kind) {
+      for child in node.children {
+        if self.nodes[child].named {
+          eval_nodes.push(child)
+          break
+        }
+      }
+      continue
+    }
+    if node.kind
+      is ("subscript"
+      | "subscript_expression"
+      | "index_expression"
+      | "element_access_expression") {
+      for child in node.children {
+        if self.nodes[child].named {
+          eval_nodes.push(child)
+        }
+      }
+      continue
+    }
+    if node.kind
+      is ("tuple_pattern"
+      | "pattern_list"
+      | "list_pattern"
+      | "array_pattern"
+      | "object_pattern"
+      | "expression_list"
+      | "pair_pattern"
+      | "assignment_pattern") {
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        let child = node.children[i]
+        if self.nodes[child].named {
+          stack.push(child)
+        }
+      }
+      continue
+    }
     for child in node.children {
       if self.nodes[child].named {
-        self.visit(child, mutated, true, depth + 1)
-        break
+        eval_nodes.push(child)
       }
     }
-    return
   }
-  if node.kind
-    is ("subscript"
-    | "subscript_expression"
-    | "index_expression"
-    | "element_access_expression") {
-    for child in node.children {
-      if self.nodes[child].named {
-        self.visit(child, mutated, true, depth + 1)
-      }
-    }
-    return
-  }
-  if node.kind
-    is ("tuple_pattern"
-    | "pattern_list"
-    | "list_pattern"
-    | "array_pattern"
-    | "object_pattern"
-    | "expression_list"
-    | "pair_pattern"
-    | "assignment_pattern") {
-    for child in node.children {
-      if self.nodes[child].named {
-        self.visit_assignment_target(child, mutated, depth + 1)
-      }
-    }
-    return
-  }
-  for child in node.children {
-    if self.nodes[child].named {
-      self.visit(child, mutated, true, depth + 1)
-    }
+  for i = eval_nodes.length() - 1; i >= 0; i = i - 1 {
+    work.push(VisitNode(eval_nodes[i], mutated, true))
   }
 }
 
 ///|
-/// Handle an OCaml function `let_binding` (`let g x y = body`) by shadowing `g`
-/// in the enclosing scope and visiting `body` in a fresh scope with parameters
-/// `x`, `y` shadowed.
+/// Handle an OCaml function `let_binding` (`let g x y = body`).
 fn SemAnalyzer::handle_ocaml_let_function(
   self : SemAnalyzer,
   idx : Int32,
   mutated : Map[String, Unit],
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Bool {
   let node = self.nodes[idx]
   if self.language.name != "ocaml" || node.kind != "let_binding" {
@@ -1874,11 +1925,10 @@ fn SemAnalyzer::handle_ocaml_let_function(
     return false
   }
   let fn_names : Array[String] = []
-  self.extract_pattern_names(before_eq[0], fn_names, 0)
+  self.extract_pattern_names(before_eq[0], fn_names)
   for name in fn_names {
     self.bind_current(name, Dynamic)
   }
-  self.push_scope(Function)
   let param_names : Array[String] = []
   let param_exprs : Array[Int32] = []
   for i in 1..<before_eq.length() {
@@ -1888,29 +1938,27 @@ fn SemAnalyzer::handle_ocaml_let_function(
       param_exprs,
     )
   }
-  for expr in param_exprs {
-    self.visit(expr, mutated, true, depth + 1)
+  let inner_mutated = self.find_mutated_vars(idx)
+  work.push(PopScope)
+  for i = after_eq.length() - 1; i >= 0; i = i - 1 {
+    work.push(VisitNode(after_eq[i], inner_mutated, true))
   }
   for name in param_names {
-    self.bind_current(name, Dynamic)
+    work.push(BindDynamic(name, false))
   }
-  let inner_mutated = self.find_mutated_vars(idx)
-  for body_child in after_eq {
-    self.visit(body_child, inner_mutated, true, depth + 1)
+  work.push(PushScope(Function))
+  for i = param_exprs.length() - 1; i >= 0; i = i - 1 {
+    work.push(VisitNode(param_exprs[i], mutated, true))
   }
-  self.pop_scope()
   true
 }
 
 ///|
-/// Handle OCaml `match_case` (`| pattern [when guard] -> body`) by shadowing
-/// all variables bound in `pattern` for `guard` and `body` without treating
-/// `pattern` identifiers as variable reads.
+/// Handle OCaml `match_case` (`| pattern [when guard] -> body`).
 fn SemAnalyzer::handle_ocaml_match_case(
   self : SemAnalyzer,
   idx : Int32,
-  mutated : Map[String, Unit],
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Bool {
   let node = self.nodes[idx]
   if self.language.name != "ocaml" || node.kind != "match_case" {
@@ -1936,61 +1984,44 @@ fn SemAnalyzer::handle_ocaml_match_case(
   self.push_scope(Branch)
   for pat in pat_nodes {
     let names : Array[String] = []
-    self.extract_pattern_names(pat, names, 0)
+    self.extract_pattern_names(pat, names)
     for name in names {
       self.bind_current(name, Dynamic)
     }
   }
   let inner_mutated = self.find_mutated_vars(idx)
-  for body_child in body_nodes {
-    self.visit(body_child, inner_mutated, true, depth + 1)
+  work.push(PopScope)
+  for i = body_nodes.length() - 1; i >= 0; i = i - 1 {
+    work.push(VisitNode(body_nodes[i], inner_mutated, true))
   }
-  ignore(mutated)
-  self.pop_scope()
   true
 }
 
 ///|
 /// Handle uninitialized or destructuring declarations (`let r;`, `var r int`,
-/// `let (a, b) = ...`) and JS `var` function-scoped declarations so they shadow
-/// or invalidate outer aliases and constants appropriately.
+/// `let (a, b) = ...`) and JS `var` function-scoped declarations.
 fn SemAnalyzer::handle_uninitialized_declaration(
   self : SemAnalyzer,
   idx : Int32,
   mutated : Map[String, Unit],
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Bool {
   let node = self.nodes[idx]
   match node.kind {
     "variable_declaration" if self.language.name
       is ("javascript" | "typescript") => {
-      for child in node.children {
+      // Queue children in reverse so they execute left-to-right.
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        let child = node.children[i]
         if self.ident_name(child) is Some(name) {
-          self.record_reassignment(name, Dynamic, false)
+          work.push(BindDynamic(name, true))
         } else if self.extract_binding_pair(child)
           is Some((lhs, rhs, is_mut, _)) {
-          self.visit(rhs, mutated, true, depth + 1)
-          if !is_mut && self.try_js_require(lhs, rhs, false, mutated) {
-            continue
-          }
-          if self.ident_name(lhs) is Some(name) {
-            let val : SemBinding = if is_mut || mutated.contains(name) {
-              Dynamic
-            } else if self.resolve_const_rhs(rhs) is Some(val_idx) {
-              Const(val_idx)
-            } else {
-              Dynamic
-            }
-            self.record_reassignment(name, val, false)
-          } else {
-            let names : Array[String] = []
-            self.extract_pattern_names(lhs, names, 0)
-            for name in names {
-              self.record_reassignment(name, Dynamic, false)
-            }
-          }
+          work.push(FinishJsVarBinding(lhs, rhs, is_mut, mutated))
+          work.push(VisitNode(rhs, mutated, true))
         } else if self.nodes[child].kind == "variable_declarator" {
           let names : Array[String] = []
+          let rhs_list : Array[Int32] = []
           let mut saw_eq = false
           for sub in self.nodes[child].children {
             let sc = self.nodes[sub]
@@ -2000,27 +2031,31 @@ fn SemAnalyzer::handle_uninitialized_declaration(
             }
             if sc.named {
               if !saw_eq {
-                self.extract_pattern_names(sub, names, 0)
+                self.extract_pattern_names(sub, names)
               } else {
-                self.visit(sub, mutated, true, depth + 1)
+                rhs_list.push(sub)
               }
             }
           }
           for name in names {
-            self.record_reassignment(name, Dynamic, false)
+            work.push(BindDynamic(name, true))
+          }
+          for j = rhs_list.length() - 1; j >= 0; j = j - 1 {
+            work.push(VisitNode(rhs_list[j], mutated, true))
           }
         } else {
-          self.visit(child, mutated, true, depth + 1)
+          work.push(VisitNode(child, mutated, true))
         }
       }
       true
     }
     "lexical_declaration" | "local_variable_declaration" => {
-      for child in node.children {
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        let child = node.children[i]
         if self.ident_name(child) is Some(name) {
-          self.bind_current(name, Dynamic)
+          work.push(BindDynamic(name, false))
         } else {
-          self.visit(child, mutated, true, depth + 1)
+          work.push(VisitNode(child, mutated, true))
         }
       }
       true
@@ -2033,6 +2068,7 @@ fn SemAnalyzer::handle_uninitialized_declaration(
     | "short_var_declaration"
     | "local_declaration" => {
       let names : Array[String] = []
+      let rhs_list : Array[Int32] = []
       let mut saw_eq = false
       for child in node.children {
         let c = self.nodes[child]
@@ -2042,16 +2078,22 @@ fn SemAnalyzer::handle_uninitialized_declaration(
         }
         if c.named {
           if !saw_eq {
-            self.extract_pattern_names(child, names, 0)
+            self.extract_pattern_names(child, names)
           } else {
-            self.visit(child, mutated, true, depth + 1)
+            rhs_list.push(child)
           }
         }
       }
-      for name in names {
-        self.bind_current(name, Dynamic)
+      if names.is_empty() {
+        return false
       }
-      !names.is_empty()
+      for name in names {
+        work.push(BindDynamic(name, false))
+      }
+      for i = rhs_list.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(rhs_list[i], mutated, true))
+      }
+      true
     }
     "augmented_assignment"
     | "augmented_assignment_expression"
@@ -2059,19 +2101,15 @@ fn SemAnalyzer::handle_uninitialized_declaration(
     | "update_expression"
     | "inc_statement"
     | "dec_statement" => {
-      let mut first_named = true
-      for child in node.children {
-        if self.nodes[child].named {
-          if first_named {
-            first_named = false
-            self.visit_assignment_target(child, mutated, depth + 1)
-            if self.ident_name(child) is Some(name) {
-              self.record_reassignment(name, Dynamic, false)
-            }
-          } else {
-            self.visit(child, mutated, true, depth + 1)
-          }
+      let named = node.children.filter(c => self.nodes[c].named)
+      for i = named.length() - 1; i >= 1; i = i - 1 {
+        work.push(VisitNode(named[i], mutated, true))
+      }
+      if named.get(0) is Some(lhs) {
+        if self.ident_name(lhs) is Some(name) {
+          work.push(BindDynamic(name, true))
         }
+        self.push_assignment_target(lhs, mutated, work)
       }
       true
     }
@@ -2080,34 +2118,31 @@ fn SemAnalyzer::handle_uninitialized_declaration(
 }
 
 ///|
-fn SemAnalyzer::visit(
+fn SemAnalyzer::visit_step(
   self : SemAnalyzer,
   idx : Int32,
   mutated : Map[String, Unit],
   in_rvalue : Bool,
-  depth : Int32,
+  work : Array[VisitTask],
 ) -> Unit {
-  if depth > 256 {
-    return
-  }
   let node = self.nodes[idx]
   if node.error {
     return
   }
-  if self.handle_import(idx, mutated, depth) {
+  if self.handle_import(idx, mutated, work) {
     return
   }
-  if self.handle_ocaml_let_function(idx, mutated, depth) {
+  if self.handle_ocaml_let_function(idx, mutated, work) {
     return
   }
-  if self.handle_ocaml_match_case(idx, mutated, depth) {
+  if self.handle_ocaml_match_case(idx, work) {
     return
   }
-  // Python `with expr as target:` / `as_pattern` / `as_pattern_target`:
-  // visit the value expression before `as`, bind target names as writes
-  // without treating target identifiers as variable reads.
+  // Python `with expr as target:` / `as_pattern` / `except_clause`.
   if self.language.name == "python" {
     if node.kind == "as_pattern" {
+      let before_as : Array[Int32] = []
+      let target_names : Array[String] = []
       let mut after_as = false
       for child in node.children {
         let c = self.nodes[child]
@@ -2117,22 +2152,24 @@ fn SemAnalyzer::visit(
         }
         if c.named {
           if !after_as {
-            self.visit(child, mutated, true, depth + 1)
+            before_as.push(child)
           } else {
-            let names : Array[String] = []
-            self.extract_pattern_names(child, names, 0)
-            for name in names {
-              self.record_reassignment(name, Dynamic, false)
-            }
+            self.extract_pattern_names(child, target_names)
           }
         }
+      }
+      for name in target_names {
+        work.push(BindDynamic(name, true))
+      }
+      for i = before_as.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(before_as[i], mutated, true))
       }
       return
     }
     if node.kind == "as_pattern_target" ||
       node.outer_kind == "as_pattern_target" {
       let names : Array[String] = []
-      self.extract_pattern_names(idx, names, 0)
+      self.extract_pattern_names(idx, names)
       for name in names {
         self.record_reassignment(name, Dynamic, false)
       }
@@ -2162,20 +2199,20 @@ fn SemAnalyzer::visit(
         } else if !after_as {
           exc_exprs.push(child)
         } else {
-          self.extract_pattern_names(child, target_names, 0)
+          self.extract_pattern_names(child, target_names)
         }
       }
-      for e in exc_exprs {
-        self.visit(e, mutated, true, depth + 1)
+      work.push(PopScope)
+      for i = body_nodes.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(body_nodes[i], mutated, true))
       }
-      self.push_scope(Branch)
       for name in target_names {
-        self.record_reassignment(name, Dynamic, false)
+        work.push(BindDynamic(name, true))
       }
-      for b in body_nodes {
-        self.visit(b, mutated, true, depth + 1)
+      work.push(PushScope(Branch))
+      for i = exc_exprs.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(exc_exprs[i], mutated, true))
       }
-      self.pop_scope()
       return
     }
   }
@@ -2196,7 +2233,7 @@ fn SemAnalyzer::visit(
           }
           if sc.named {
             if !after_in {
-              self.extract_pattern_names(sub, target_names, 0)
+              self.extract_pattern_names(sub, target_names)
             } else {
               iterables.push(sub)
             }
@@ -2206,20 +2243,20 @@ fn SemAnalyzer::visit(
         other_children.push(child)
       }
     }
-    if iterables.get(0) is Some(first_iter) {
-      self.visit(first_iter, mutated, true, depth + 1)
+    work.push(PopScope)
+    for i = other_children.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(other_children[i], mutated, true))
     }
-    self.push_scope(Branch)
+    for i = iterables.length() - 1; i >= 1; i = i - 1 {
+      work.push(VisitNode(iterables[i], mutated, true))
+    }
     for name in target_names {
-      self.bind_current(name, Dynamic)
+      work.push(BindDynamic(name, false))
     }
-    for i in 1..<iterables.length() {
-      self.visit(iterables[i], mutated, true, depth + 1)
+    work.push(PushScope(Branch))
+    if iterables.get(0) is Some(first_iter) {
+      work.push(VisitNode(first_iter, mutated, true))
     }
-    for child in other_children {
-      self.visit(child, mutated, true, depth + 1)
-    }
-    self.pop_scope()
     return
   }
   // Python `for target in iterable:` binds `target` in the enclosing scope.
@@ -2245,26 +2282,26 @@ fn SemAnalyzer::visit(
         body_children.push(child)
       }
     }
-    if iterable is Some(iter_node) {
-      self.visit(iter_node, mutated, true, depth + 1)
+    work.push(PopScope)
+    for i = body_children.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(body_children[i], mutated, true))
     }
-    for t in targets {
-      self.visit_assignment_target(t, mutated, depth + 1)
+    work.push(PushScope(Branch))
+    for i = targets.length() - 1; i >= 0; i = i - 1 {
+      let t = targets[i]
       let names : Array[String] = []
-      self.extract_pattern_names(t, names, 0)
+      self.extract_pattern_names(t, names)
       for name in names {
-        self.record_reassignment(name, Dynamic, false)
+        work.push(BindDynamic(name, true))
       }
+      self.push_assignment_target(t, mutated, work)
     }
-    self.push_scope(Branch)
-    for body_child in body_children {
-      self.visit(body_child, mutated, true, depth + 1)
+    if iterable is Some(iter_node) {
+      work.push(VisitNode(iter_node, mutated, true))
     }
-    self.pop_scope()
     return
   }
-  // JS/TS `for (let/const/var? target in/of iterable) body`: distinguish
-  // block-local `let`/`const` declarations from `var`/bare reassignments.
+  // JS/TS `for (let/const/var? target in/of iterable) body`.
   if self.language.name is ("javascript" | "typescript") &&
     node.kind == "for_in_statement" {
     let is_block_local = node.children
@@ -2293,30 +2330,27 @@ fn SemAnalyzer::visit(
         body_children.push(child)
       }
     }
-    if iterable is Some(iter_node) {
-      self.visit(iter_node, mutated, true, depth + 1)
-    }
-    self.push_scope(Branch)
-    for t in targets {
-      self.visit_assignment_target(t, mutated, depth + 1)
-      let names : Array[String] = []
-      self.extract_pattern_names(t, names, 0)
-      for name in names {
-        if is_block_local {
-          self.bind_current(name, Dynamic)
-        } else {
-          self.record_reassignment(name, Dynamic, false)
-        }
-      }
-    }
     let inner_mutated = self.find_mutated_vars(idx)
-    for b in body_children {
-      self.visit(b, inner_mutated, true, depth + 1)
+    work.push(PopScope)
+    for i = body_children.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(body_children[i], inner_mutated, true))
     }
-    self.pop_scope()
+    for i = targets.length() - 1; i >= 0; i = i - 1 {
+      let t = targets[i]
+      let names : Array[String] = []
+      self.extract_pattern_names(t, names)
+      for name in names {
+        work.push(BindDynamic(name, !is_block_local))
+      }
+      self.push_assignment_target(t, mutated, work)
+    }
+    work.push(PushScope(Branch))
+    if iterable is Some(iter_node) {
+      work.push(VisitNode(iter_node, mutated, true))
+    }
     return
   }
-  // Go `for` with `range_clause` (`for _, n := range ns` vs `for _, n = range ns`).
+  // Go `for` with `range_clause`.
   if self.language.name == "go" && node.kind == "for_statement" {
     let mut range_idx : Int32? = None
     for child in node.children {
@@ -2347,57 +2381,33 @@ fn SemAnalyzer::visit(
           }
         }
       }
-      for r in rhs_nodes {
-        self.visit(r, mutated, true, depth + 1)
-      }
-      self.push_scope(Branch)
-      for t in targets {
-        self.visit_assignment_target(t, mutated, depth + 1)
-        let names : Array[String] = []
-        self.extract_pattern_names(t, names, 0)
-        for name in names {
-          if is_short_decl {
-            self.bind_current(name, Dynamic)
-          } else {
-            self.record_reassignment(name, Dynamic, false)
-          }
-        }
-      }
       let inner_mutated = self.find_mutated_vars(idx)
-      for child in node.children {
+      work.push(PopScope)
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        let child = node.children[i]
         if child != r_idx && self.nodes[child].named {
-          self.visit(child, inner_mutated, true, depth + 1)
+          work.push(VisitNode(child, inner_mutated, true))
         }
       }
-      self.pop_scope()
+      for i = targets.length() - 1; i >= 0; i = i - 1 {
+        let t = targets[i]
+        let names : Array[String] = []
+        self.extract_pattern_names(t, names)
+        for name in names {
+          work.push(BindDynamic(name, !is_short_decl))
+        }
+        self.push_assignment_target(t, mutated, work)
+      }
+      work.push(PushScope(Branch))
+      for i = rhs_nodes.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(rhs_nodes[i], mutated, true))
+      }
       return
     }
   }
   // Declarations and simple assignments.
   if self.extract_binding_pair(idx) is Some((lhs, rhs, is_mut, is_decl)) {
-    // Visit evaluated subexpressions on LHS (e.g. `obj[t.run()] = 0`) and RHS
-    // before the binding takes effect.
-    self.visit_assignment_target(lhs, mutated, depth + 1)
-    self.visit(rhs, mutated, true, depth + 1)
-    if !is_mut && self.try_js_require(lhs, rhs, is_decl, mutated) {
-      return
-    }
-    if self.ident_name(lhs) is Some(name) {
-      let val : SemBinding = if is_mut || mutated.contains(name) {
-        Dynamic
-      } else if self.resolve_const_rhs(rhs) is Some(val_idx) {
-        Const(val_idx)
-      } else {
-        Dynamic
-      }
-      self.record_reassignment(name, val, is_decl)
-    } else {
-      let names : Array[String] = []
-      self.extract_pattern_names(lhs, names, 0)
-      for name in names {
-        self.record_reassignment(name, Dynamic, is_decl)
-      }
-    }
+    let after_rhs_nodes : Array[Int32] = []
     let mut after_rhs = false
     for child in node.children {
       if child == rhs {
@@ -2405,13 +2415,18 @@ fn SemAnalyzer::visit(
         continue
       }
       if after_rhs {
-        self.visit(child, mutated, true, depth + 1)
+        after_rhs_nodes.push(child)
       }
     }
+    for i = after_rhs_nodes.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(after_rhs_nodes[i], mutated, true))
+    }
+    work.push(FinishBinding(lhs, rhs, is_mut, is_decl, mutated))
+    work.push(VisitNode(rhs, mutated, true))
+    self.push_assignment_target(lhs, mutated, work)
     return
   }
-  // Uninitialized declarations (`let r;`), JS `var`, and compound/update mutations.
-  if self.handle_uninitialized_declaration(idx, mutated, depth) {
+  if self.handle_uninitialized_declaration(idx, mutated, work) {
     return
   }
   // Record identifier references in expression/rvalue positions, excluding
@@ -2440,16 +2455,14 @@ fn SemAnalyzer::visit(
     }
     return
   }
-  // Qualified accesses & member/field accesses: only the receiver (first named
-  // child) is an expression in scope; field/property names are not variable reads.
-  // Special case: OCaml record `field_expression` (`{ n = val }`) has `"="`,
-  // where only the RHS after `"="` is an rvalue.
+  // Qualified accesses & member/field accesses.
   if is_qualified_kind(node.kind) || is_member_access_kind(node.kind) {
     if node.kind == "field_expression" &&
       node.children
       .iter()
       .any(c => !self.nodes[c].named && self.nodes[c].text == Some("=")) {
       let mut saw_eq = false
+      let pairs : Array[(Int32, Bool)] = []
       for child in node.children {
         let c = self.nodes[child]
         if !c.named && c.text == Some("=") {
@@ -2457,26 +2470,21 @@ fn SemAnalyzer::visit(
           continue
         }
         if c.named {
-          self.visit(child, mutated, saw_eq, depth + 1)
+          pairs.push((child, saw_eq))
         }
+      }
+      for i = pairs.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(pairs[i].0, mutated, pairs[i].1))
       }
       return
     }
-    let mut first_named = true
-    for child in node.children {
-      if self.nodes[child].named {
-        if first_named {
-          first_named = false
-          self.visit(child, mutated, true, depth + 1)
-        } else {
-          self.visit(child, mutated, false, depth + 1)
-        }
-      }
+    let named = node.children.filter(c => self.nodes[c].named)
+    for i = named.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(named[i], mutated, i == 0))
     }
     return
   }
-  // Method invocations & dot-apply calls: receiver and arguments are rvalues,
-  // while the method/accessor name itself is NOT a standalone variable reference.
+  // Method invocations & dot-apply calls.
   if node.kind
     is ("method_invocation"
     | "dot_apply_expression"
@@ -2484,17 +2492,12 @@ fn SemAnalyzer::visit(
     | "member_call_expression"
     | "scoped_call_expression") {
     if node.kind == "method_invocation" && self.language.name == "ocaml" {
-      // OCaml `obj#method`: first named child is receiver, second is method name.
-      let mut first_named = true
-      for child in node.children {
-        if self.nodes[child].named {
-          self.visit(child, mutated, first_named, depth + 1)
-          first_named = false
-        }
+      let named = node.children.filter(c => self.nodes[c].named)
+      for i = named.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(named[i], mutated, i == 0))
       }
       return
     }
-    // Java `obj.m(args)` or `m(args)`, MoonBit `x.f(args)`, PHP `$x->m(args)`.
     let has_dot = node.children
       .iter()
       .any(c => {
@@ -2503,6 +2506,7 @@ fn SemAnalyzer::visit(
       })
     let mut seen_sep = false
     let mut skipped_method_name = false
+    let to_visit : Array[Int32] = []
     for child in node.children {
       let c = self.nodes[child]
       if !c.named && c.text is Some("." | ".." | "->" | "::") {
@@ -2520,12 +2524,14 @@ fn SemAnalyzer::visit(
           continue
         }
       }
-      self.visit(child, mutated, true, depth + 1)
+      to_visit.push(child)
+    }
+    for i = to_visit.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(to_visit[i], mutated, true))
     }
     return
   }
-  // Keyword/labelled arguments, struct/record field initializers, Go keyed
-  // struct elements: only the value after `=` or `:` is a variable reference.
+  // Keyword/labelled arguments, struct/record field initializers, Go keyed elements.
   if node.kind
     is ("keyword_argument"
     | "labeled_argument"
@@ -2534,6 +2540,7 @@ fn SemAnalyzer::visit(
     | "keyed_element"
     | "initializer_pair") {
     let mut saw_sep = false
+    let pairs : Array[(Int32, Bool)] = []
     for child in node.children {
       let c = self.nodes[child]
       if !c.named && c.text is Some("=" | ":") {
@@ -2541,17 +2548,15 @@ fn SemAnalyzer::visit(
         continue
       }
       if c.named {
-        self.visit(child, mutated, saw_sep, depth + 1)
+        pairs.push((child, saw_sep))
       }
+    }
+    for i = pairs.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(pairs[i].0, mutated, pairs[i].1))
     }
     return
   }
-  // Function / lambda / closure / method definitions:
-  // 1. Bind the function's own name in the ENCLOSING scope ONLY when the
-  //    language actually declares that name in the enclosing scope.
-  // 2. Visit parameter default values & type annotations in the ENCLOSING scope.
-  // 3. Push a fresh `Function` scope, shadow ONLY the parameter binding names
-  //    (plus named function expression self-name), and visit the body.
+  // Function / lambda / closure / method definitions.
   if is_function_scope_kind(node.kind) {
     let mut skip_name_child : Int32? = None
     let mut self_name : String? = None
@@ -2564,9 +2569,6 @@ fn SemAnalyzer::visit(
       | "function_expression"
       | "function_declaration"
       | "generator_function_declaration") {
-      // Skip visiting the method/expression name identifier as an rvalue;
-      // for JS/TS named function expressions, bind its name inside its own
-      // function scope only (never in the enclosing scope).
       let mut last_ident : (Int32, String)? = None
       for child in node.children {
         if self.is_param_container(child) {
@@ -2632,53 +2634,50 @@ fn SemAnalyzer::visit(
       }
     }
     let inner_mutated = self.find_mutated_vars(idx)
-    if self.language.name is ("javascript" | "typescript") {
-      // JS/TS parameter defaults evaluate in parameter scope and can see
-      // earlier parameters (e.g. `function f(t, x = t.run()) {}`).
-      self.push_scope(Function)
-      if self_name is Some(name) {
-        self.bind_current(name, Dynamic)
+    work.push(PopScope)
+    for i = node.children.length() - 1; i >= 0; i = i - 1 {
+      let child = node.children[i]
+      if skip_name_child == Some(child) || param_children.contains(child) {
+        continue
       }
-      for p in param_items {
+      work.push(VisitNode(child, inner_mutated, true))
+    }
+    if self.language.name is ("javascript" | "typescript") {
+      for i = param_items.length() - 1; i >= 0; i = i - 1 {
         let p_names : Array[String] = []
         let p_exprs : Array[Int32] = []
-        self.collect_param_bindings_and_exprs(p, p_names, p_exprs)
-        for expr in p_exprs {
-          self.visit(expr, inner_mutated, true, depth + 1)
-        }
+        self.collect_param_bindings_and_exprs(param_items[i], p_names, p_exprs)
         for name in p_names {
-          self.bind_current(name, Dynamic)
+          work.push(BindDynamic(name, false))
+        }
+        for j = p_exprs.length() - 1; j >= 0; j = j - 1 {
+          work.push(VisitNode(p_exprs[j], inner_mutated, true))
         }
       }
+      if self_name is Some(name) {
+        work.push(BindDynamic(name, false))
+      }
+      work.push(PushScope(Function))
     } else {
-      // Python/OCaml/etc.: defaults and type annotations evaluate in enclosing scope.
       let param_names : Array[String] = []
       let param_exprs : Array[Int32] = []
       for p in param_items {
         self.collect_param_bindings_and_exprs(p, param_names, param_exprs)
       }
-      for expr in param_exprs {
-        self.visit(expr, mutated, true, depth + 1)
-      }
-      self.push_scope(Function)
-      if self_name is Some(name) {
-        self.bind_current(name, Dynamic)
-      }
       for name in param_names {
-        self.bind_current(name, Dynamic)
+        work.push(BindDynamic(name, false))
+      }
+      if self_name is Some(name) {
+        work.push(BindDynamic(name, false))
+      }
+      work.push(PushScope(Function))
+      for i = param_exprs.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(param_exprs[i], mutated, true))
       }
     }
-    for child in node.children {
-      if skip_name_child == Some(child) || param_children.contains(child) {
-        continue
-      }
-      self.visit(child, inner_mutated, true, depth + 1)
-    }
-    self.pop_scope()
     return
   }
-  // Class / impl / module structure definitions: bind name in enclosing scope,
-  // then push a `Class` scope.
+  // Class / impl / module structure definitions.
   if is_class_scope_kind(node.kind) {
     let mut class_name_child : Int32? = None
     let mut class_self_name : String? = None
@@ -2706,23 +2705,23 @@ fn SemAnalyzer::visit(
       self.bind_current(name, Dynamic)
     }
     let inner_mutated = self.find_mutated_vars(idx)
-    for child in node.children {
+    work.push(PopScope)
+    for i = node.children.length() - 1; i >= 0; i = i - 1 {
+      let child = node.children[i]
       if class_name_child == Some(child) {
         continue
       }
-      self.visit(child, inner_mutated, true, depth + 1)
+      work.push(VisitNode(child, inner_mutated, true))
     }
-    self.pop_scope()
     return
   }
-  // Mutually exclusive `if` / `elif` / `else` branches: analyze each sibling
-  // branch from the same incoming environment, and merge invalidations only
-  // after all branches finish.
+  // Mutually exclusive `if` / `elif` / `else` branches.
   if node.kind is ("if_statement" | "if_expression") {
     let named = node.children.filter(c => self.nodes[c].named)
     let is_go = self.language.name == "go"
     if is_go {
       self.push_scope(Branch)
+      work.push(PopScope)
     }
     let cond_end = if is_go {
       let mut idx_b = named.length()
@@ -2743,28 +2742,19 @@ fn SemAnalyzer::visit(
     } else {
       self.find_mutated_vars(idx)
     }
-    for i in 0..<cond_end {
-      self.visit(named[i], inner_mutated, true, depth + 1)
-    }
     let merged_reassigned : Map[String, Unit] = Map([])
-    for i in cond_end..<named.length() {
-      self.push_scope(Branch)
-      self.visit(named[i], inner_mutated, true, depth + 1)
-      let branch_reassigned = self.pop_scope_reassigned()
-      for name, _ in branch_reassigned {
-        merged_reassigned[name] = ()
-      }
+    work.push(ApplyMerged(merged_reassigned))
+    for i = named.length() - 1; i >= cond_end; i = i - 1 {
+      work.push(PopBranchInto(merged_reassigned))
+      work.push(VisitNode(named[i], inner_mutated, true))
+      work.push(PushScope(Branch))
     }
-    for name, _ in merged_reassigned {
-      self.invalidate_enclosing(name)
-    }
-    if is_go {
-      self.pop_scope()
+    for i = cond_end - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(named[i], inner_mutated, true))
     }
     return
   }
-  // Conditional / loop / try / match branches: push a `Branch` scope so any
-  // reassignment to an enclosing binding invalidates it upon exit.
+  // Conditional / loop / try / match branches.
   if is_branch_scope_kind(node.kind) {
     self.push_scope(Branch)
     let skip_children : Map[Int32, Unit] = Map([])
@@ -2773,7 +2763,7 @@ fn SemAnalyzer::visit(
       if c.kind is ("catch_formal_parameter" | "exception_pattern" | "pattern") {
         skip_children[child] = ()
         let names : Array[String] = []
-        self.extract_pattern_names(child, names, 0)
+        self.extract_pattern_names(child, names)
         for name in names {
           self.bind_current(name, Dynamic)
         }
@@ -2789,34 +2779,109 @@ fn SemAnalyzer::visit(
     } else {
       self.find_mutated_vars(idx)
     }
-    for child in node.children {
+    work.push(PopScope)
+    for i = node.children.length() - 1; i >= 0; i = i - 1 {
+      let child = node.children[i]
       if skip_children.contains(child) {
         continue
       }
-      self.visit(child, inner_mutated, true, depth + 1)
+      work.push(VisitNode(child, inner_mutated, true))
     }
-    self.pop_scope()
     return
   }
   // Plain lexical blocks (`{ ... }`, `let ... in ...`).
   if is_block_scope_kind(node.kind) {
     if self.language.name == "python" {
-      for child in node.children {
-        self.visit(child, mutated, true, depth + 1)
+      for i = node.children.length() - 1; i >= 0; i = i - 1 {
+        work.push(VisitNode(node.children[i], mutated, true))
       }
       return
     }
     self.push_scope(Normal)
     let inner_mutated = self.find_mutated_vars(idx)
-    for child in node.children {
-      self.visit(child, inner_mutated, true, depth + 1)
+    work.push(PopScope)
+    for i = node.children.length() - 1; i >= 0; i = i - 1 {
+      work.push(VisitNode(node.children[i], inner_mutated, true))
     }
-    self.pop_scope()
     return
   }
-  // Default: recurse on all children.
-  for child in node.children {
-    self.visit(child, mutated, in_rvalue, depth + 1)
+  // Default: traverse all children iteratively.
+  for i = node.children.length() - 1; i >= 0; i = i - 1 {
+    work.push(VisitNode(node.children[i], mutated, in_rvalue))
+  }
+}
+
+///|
+fn SemAnalyzer::run(
+  self : SemAnalyzer,
+  root_mutated : Map[String, Unit],
+) -> Unit {
+  let work : Array[VisitTask] = [VisitNode(0, root_mutated, true)]
+  while work.pop() is Some(task) {
+    match task {
+      VisitNode(idx, mutated, in_rvalue) =>
+        self.visit_step(idx, mutated, in_rvalue, work)
+      PushScope(kind) => self.push_scope(kind)
+      PopScope => self.pop_scope()
+      PopBranchInto(merged) => {
+        let reassigned = self.pop_scope_reassigned()
+        for name, _ in reassigned {
+          merged[name] = ()
+        }
+      }
+      ApplyMerged(merged) =>
+        for name, _ in merged {
+          self.invalidate_enclosing(name)
+        }
+      BindDynamic(name, is_reassignment) =>
+        if is_reassignment {
+          self.record_reassignment(name, Dynamic, false)
+        } else {
+          self.bind_current(name, Dynamic)
+        }
+      FinishBinding(lhs, rhs, is_mut, is_decl, mutated) => {
+        if !is_mut && self.try_js_require(lhs, rhs, is_decl, mutated) {
+          continue
+        }
+        if self.ident_name(lhs) is Some(name) {
+          let val : SemBinding = if is_mut || mutated.contains(name) {
+            Dynamic
+          } else if self.resolve_const_rhs(rhs) is Some(val_idx) {
+            Const(val_idx)
+          } else {
+            Dynamic
+          }
+          self.record_reassignment(name, val, is_decl)
+        } else {
+          let names : Array[String] = []
+          self.extract_pattern_names(lhs, names)
+          for name in names {
+            self.record_reassignment(name, Dynamic, is_decl)
+          }
+        }
+      }
+      FinishJsVarBinding(lhs, rhs, is_mut, mutated) => {
+        if !is_mut && self.try_js_require(lhs, rhs, false, mutated) {
+          continue
+        }
+        if self.ident_name(lhs) is Some(name) {
+          let val : SemBinding = if is_mut || mutated.contains(name) {
+            Dynamic
+          } else if self.resolve_const_rhs(rhs) is Some(val_idx) {
+            Const(val_idx)
+          } else {
+            Dynamic
+          }
+          self.record_reassignment(name, val, false)
+        } else {
+          let names : Array[String] = []
+          self.extract_pattern_names(lhs, names)
+          for name in names {
+            self.record_reassignment(name, Dynamic, false)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -2868,6 +2933,6 @@ fn analyze_semantics(
     scopes: [SemScope::new(Normal, Empty)],
   }
   let mutated = analyzer.find_mutated_vars(0)
-  analyzer.visit(0, mutated, true, 0)
+  analyzer.run(mutated)
   (analyzer.constants, analyzer.alias_refs, analyzer.open_refs)
 }
