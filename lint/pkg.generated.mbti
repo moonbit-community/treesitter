@@ -98,8 +98,9 @@ pub(all) struct Finding {
 pub(all) enum Formula {
   Pattern(Pattern)
   Inside(Pattern)
+  Regex(PatternRegex)
   Either(Array[Formula])
-  All(positive~ : Array[Formula], negative~ : Array[Formula], conditions~ : Array[MetavariableRegex])
+  All(positive~ : Array[Formula], negative~ : Array[Formula], negative_regexes~ : Array[PatternRegex], conditions~ : Array[MetavariableRegex], metavariable_patterns~ : Array[MetavariablePattern], focus~ : Array[Array[String]])
 }
 
 type IgnoreRules
@@ -145,6 +146,13 @@ pub(all) enum Literal {
   Opaque(Int32)
 }
 
+pub(all) struct MetavariablePattern {
+  metavariable : String
+  language : Language?
+  language_name : String?
+  formula : Formula
+}
+
 pub struct MetavariableRegex {
   metavariable : String
   source : String
@@ -186,6 +194,12 @@ pub(all) struct PatternContext {
   suffix : String
   select : Selection
 }
+
+pub struct PatternRegex {
+  source : String
+  // private fields
+}
+pub fn PatternRegex::new(String) -> Result[Self, String]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Position {

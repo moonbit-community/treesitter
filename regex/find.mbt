@@ -39,6 +39,11 @@ priv struct FindProgram {
   /// `NFA::has_empty`), which is when UTF-8 mode must skip empty matches
   /// that split a code point.
   has_empty : Bool
+  /// Reusable scratch buffers so successive searches do not reallocate
+  /// O(|states|) stamp tables on every match.
+  mut clist : Threads
+  mut nlist : Threads
+  stack : Array[Int32]
 }
 
 ///|
@@ -333,7 +338,16 @@ fn compile_find(hir : @hir.Hir) -> FindProgram {
     Some(0) => true
     _ => false
   }
-  { states, start: compiled.start, anchored, has_empty, }
+  let n = states.length()
+  {
+    states,
+    start: compiled.start,
+    anchored,
+    has_empty,
+    clist: Threads(n),
+    nlist: Threads(n),
+    stack: [],
+  }
 }
 
 ///|
@@ -356,7 +370,12 @@ fn Threads::Threads(n : Int32) -> Threads {
 fn Threads::clear(self : Threads) -> Unit {
   self.states.clear()
   self.starts.clear()
-  self.generation += 1
+  if self.generation == 0x7FFF_FFFF {
+    self.stamps.fill(-1)
+    self.generation = 0
+  } else {
+    self.generation += 1
+  }
 }
 
 ///|
@@ -400,10 +419,12 @@ fn FindProgram::search(
   hay : BytesView,
   from : Int32,
 ) -> (Int32, Int32)? {
-  let n = self.states.length()
-  let mut clist = Threads(n)
-  let mut nlist = Threads(n)
-  let stack = []
+  self.clist.clear()
+  self.nlist.clear()
+  self.stack.clear()
+  let mut clist = self.clist
+  let mut nlist = self.nlist
+  let stack = self.stack
   let len = hay.length()
   let mut matched : (Int32, Int32)? = None
   for pos = from; pos <= len; pos = pos + 1 {
@@ -440,6 +461,8 @@ fn FindProgram::search(
     clist = nlist
     nlist = tmp
   }
+  self.clist = clist
+  self.nlist = nlist
   matched
 }
 
@@ -487,6 +510,171 @@ fn Regex::search_at(
     }
   }
   m
+}
+
+///|
+/// Like `FindProgram::add_thread`, charging every popped epsilon/consuming
+/// state to `budget` and returning `false` when the budget runs out.
+fn FindProgram::add_thread_bounded(
+  self : FindProgram,
+  list : Threads,
+  stack : Array[Int32],
+  hay : BytesView,
+  pos : Int32,
+  state : Int32,
+  start : Int32,
+  budget : Ref[Int32],
+) -> Bool {
+  stack.push(state)
+  while stack.pop() is Some(s) {
+    budget.val -= 1
+    if budget.val < 0 {
+      stack.clear()
+      return false
+    }
+    if list.stamps[s] == list.generation {
+      continue
+    }
+    list.stamps[s] = list.generation
+    match self.states[s] {
+      FSplit(targets) =>
+        for i = targets.length() - 1; i >= 0; i = i - 1 {
+          stack.push(targets[i])
+        }
+      FLook(look, next) => if look_matches(look, hay, pos) { stack.push(next) }
+      FFail => ()
+      FByte(_) | FMatch => {
+        list.states.push(s)
+        list.starts.push(start)
+      }
+    }
+  }
+  true
+}
+
+///|
+/// Like `FindProgram::search`, but charges NFA search steps (including epsilon
+/// closures) to `budget` and returns `Err(())` if the budget runs out.
+fn FindProgram::search_bounded(
+  self : FindProgram,
+  hay : BytesView,
+  from : Int32,
+  budget : Ref[Int32],
+) -> Result[(Int32, Int32)?, Unit] {
+  self.clist.clear()
+  self.nlist.clear()
+  self.stack.clear()
+  let mut clist = self.clist
+  let mut nlist = self.nlist
+  let stack = self.stack
+  let len = hay.length()
+  let mut matched : (Int32, Int32)? = None
+  for pos = from; pos <= len; pos = pos + 1 {
+    if matched is None && (!self.anchored || pos == from) {
+      if !self.add_thread_bounded(
+          clist,
+          stack,
+          hay,
+          pos,
+          self.start,
+          pos,
+          budget,
+        ) {
+        self.clist = clist
+        self.nlist = nlist
+        return Err(())
+      }
+    }
+    budget.val -= 1 + clist.states.length()
+    if budget.val < 0 {
+      self.clist = clist
+      self.nlist = nlist
+      return Err(())
+    }
+    if clist.states.length() == 0 {
+      if matched is Some(_) || self.anchored {
+        break
+      }
+      clist.clear()
+      continue
+    }
+    nlist.clear()
+    for i in 0..<clist.states.length() {
+      let start = clist.starts[i]
+      match self.states[clist.states[i]] {
+        FMatch => {
+          matched = Some((start, pos))
+          break
+        }
+        FByte(lo, hi, next) =>
+          if pos < len {
+            let b = hay[pos].to_int()
+            if b >= lo && b <= hi {
+              if !self.add_thread_bounded(
+                  nlist,
+                  stack,
+                  hay,
+                  pos + 1,
+                  next,
+                  start,
+                  budget,
+                ) {
+                self.clist = clist
+                self.nlist = nlist
+                return Err(())
+              }
+            }
+          }
+        _ => ()
+      }
+    }
+    let tmp = clist
+    clist = nlist
+    nlist = tmp
+  }
+  self.clist = clist
+  self.nlist = nlist
+  Ok(matched)
+}
+
+///|
+/// Like `Regex::find_at`, but charges scanning work against `budget` and
+/// returns `Err(())` if `budget` is exhausted.
+pub fn Regex::find_at_bounded(
+  self : Regex,
+  haystack : BytesView,
+  start : Int32,
+  budget : Ref[Int32],
+) -> Result[(Int32, Int32)?, Unit] {
+  let len = haystack.length()
+  if start < 0 || start > len + 1 {
+    abort("invalid span \{start}..\{len} for haystack of length \{len}")
+  }
+  if start > len {
+    return Ok(None)
+  }
+  if self.literals is Some(literals) {
+    return literals.find_bounded(haystack, start, budget)
+  }
+  let program = self.find_program()
+  let mut from = start
+  let mut m = match program.search_bounded(haystack, from, budget) {
+    Ok(found) => found
+    Err(_) => return Err(())
+  }
+  if self.utf8 && program.has_empty {
+    while m is Some((_, end)) && !is_char_boundary(haystack, end) {
+      from += 1
+      if from > len {
+        return Ok(None)
+      }
+      m = match program.search_bounded(haystack, from, budget) {
+        Ok(found) => found
+        Err(_) => return Err(())
+      }
+    }
+  }
+  Ok(m)
 }
 
 ///|

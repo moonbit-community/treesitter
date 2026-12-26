@@ -134,6 +134,9 @@ test "documentation lint rules" {
         ),
       ],
       negative=[],
+      negative_regexes=[],
+      metavariable_patterns=[],
+      focus=[],
       conditions=[
         @lint.MetavariableRegex::new("$CODE", "curl.*\\|\\s*(ba)?sh").unwrap(),
       ],

@@ -98,9 +98,9 @@ rules:
     fix: "$X :: $L"
 ```
 
-`id`, `message`, `severity`, `languages` and one of `pattern`, `patterns` and
-`pattern-either` are required; `fix`, `metadata`, `paths` and `mode: search` are
-optional.
+`id`, `message`, `severity`, `languages` and one of `pattern`, `patterns`,
+`pattern-either` and `pattern-regex` are required; `fix`, `metadata`, `paths`
+and `mode: search` are optional.
 
 `paths` limits a rule to some files, with [patterns](#which-files-are-checked)
 under `include`, `exclude` or both; `exclude` wins. `treesitter-lint test` runs
@@ -114,20 +114,23 @@ rules whatever their `paths`.
 
 | Operator | Meaning |
 | --- | --- |
-| `pattern` | code that matches the pattern |
+| `pattern` | code that matches the pattern (supports `<... P ...>` deep sub-expression matching) |
 | `pattern-either` | one of several operators |
+| `pattern-regex` | regular expression matching file text (multiline mode) |
 | `patterns` | all of several operators, with equal metavariables; the smaller range is kept |
 | `pattern-inside` | under `patterns` or `pattern-either`: the code is inside a match |
 | `pattern-not` | under `patterns`: removes code that also matches this |
 | `pattern-not-inside` | under `patterns`: removes code inside a match |
+| `pattern-not-regex` | under `patterns`: removes matches whose text matches the regular expression |
 | `metavariable-regex` | under `patterns`: the code of a metavariable matches, from its start |
+| `metavariable-pattern` | under `patterns`: matches a formula against a metavariable's code, optionally in another `language` (or `language: generic` for regex-only) |
+| `focus-metavariable` | under `patterns`: narrows the finding to one metavariable, a union list `[$X, $Y]`, or the intersection of multiple `focus-metavariable` entries |
 
 Any other key is an error with its line and column, and so are invalid
 patterns and regular expressions: a rule is never run without one of its
 conditions. The other rules of the file still run. Rules for other languages
-only are not looked into. In particular `pattern-regex`,
-`pattern-not-regex`, `focus-metavariable`, `metavariable-pattern`,
-`metavariable-comparison`, `metavariable-type`, `options`, `fix-regex` and `mode: taint` are not supported.
+only are not looked into. In particular `metavariable-comparison`,
+`metavariable-type`, `options`, `fix-regex` and `mode: taint` are not supported.
 
 A ` nosemgrep` (or ` nosem`) comment on the line where the code starts, or alone
 on the line before, suppresses findings. `nosemgrep: id-1, id-2` does so for

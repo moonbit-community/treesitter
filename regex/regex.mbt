@@ -44,6 +44,9 @@ struct Regex {
   hir : @hir.Hir
   /// UTF-8 mode (`regex::Regex` rather than `regex::bytes::Regex`).
   utf8 : Bool
+  /// Whether the original parsed AST contained any named capture group
+  /// (recorded before HIR simplification can drop zero-count repetitions).
+  has_named_capture : Bool
   /// The Aho-Corasick automaton that answers every search when the meta
   /// engine uses its literal-alternation strategy (aho_corasick.mbt).
   literals : AhoCorasick?
@@ -51,6 +54,31 @@ struct Regex {
   mut program : Program?
   /// The NFA used by `find`, compiled on first use (find.mbt).
   mut find_program : FindProgram?
+}
+
+///|
+fn ast_has_named_capture(root : @ast.Ast) -> Bool {
+  let stack = [root]
+  while stack.pop() is Some(node) {
+    match node {
+      Group(group) =>
+        match group.kind {
+          CaptureName(..) => return true
+          _ => stack.push(group.ast)
+        }
+      Repetition(rep) => stack.push(rep.ast)
+      Alternation(alt) =>
+        for sub in alt.asts {
+          stack.push(sub)
+        }
+      Concat(cat) =>
+        for sub in cat.asts {
+          stack.push(sub)
+        }
+      _ => ()
+    }
+  }
+  false
 }
 
 ///|
@@ -70,6 +98,7 @@ pub fn Regex::Regex(
   let ast = parser.parse(pattern) catch {
     err => raise Syntax(format_ast_error(err))
   }
+  let has_named_capture = ast_has_named_capture(ast)
   let translator = @hir.TranslatorBuilder()
     .utf8(utf8)
     .unicode(true)
@@ -87,7 +116,21 @@ pub fn Regex::Regex(
   if literals is None && exceeds_size_limit(hir) {
     raise CompiledTooBig(nfa_size_limit)
   }
-  { pattern, hir, utf8, literals, program: None, find_program: None, }
+  {
+    pattern,
+    hir,
+    utf8,
+    has_named_capture,
+    literals,
+    program: None,
+    find_program: None,
+  }
+}
+
+///|
+/// Whether the regular expression contains any named capture group.
+pub fn Regex::has_named_capture(self : Regex) -> Bool {
+  self.has_named_capture
 }
 
 ///|

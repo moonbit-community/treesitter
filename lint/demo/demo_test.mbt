@@ -24,7 +24,7 @@ test "rules, fixes and errors" {
     #|    message: m
     #|    severity: INFO
     #|    languages: [ocaml]
-    #|    pattern-regex: x
+    #|    fix-regex: x
   let result = @json.parse(@demo.lint("a.ml", "let x = f 1", rules))
   guard result
     is {
@@ -104,5 +104,39 @@ test "new languages work in the demo" {
   )
   guard js is { "errors": [], "total": Number(1, ..), .. } else {
     fail(js.stringify())
+  }
+}
+
+///|
+test "cross-language metavariable-pattern works in the demo" {
+  let rules =
+    #|rules:
+    #|  - id: embedded-json
+    #|    message: insecure TLS in embedded JSON
+    #|    severity: ERROR
+    #|    languages: [ocaml]
+    #|    patterns:
+    #|      - pattern: parse_cfg $RAW
+    #|      - metavariable-pattern:
+    #|          metavariable: $RAW
+    #|          language: json
+    #|          pattern: '"rejectUnauthorized": $VAL'
+    #|      - focus-metavariable: $VAL
+    #|    fix: "true"
+  let result = @json.parse(
+    @demo.lint(
+      "a.ml", "let _ = parse_cfg \"{\\\"rejectUnauthorized\\\": false}\"", rules,
+    ),
+  )
+  guard result
+    is {
+      "errors": [],
+      "total": Number(1, ..),
+      "fixed": String(
+        "let _ = parse_cfg \"{\\\"rejectUnauthorized\\\": true}\"",
+      ),
+      ..
+    } else {
+    fail(result.stringify())
   }
 }

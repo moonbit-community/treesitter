@@ -9,6 +9,10 @@ pub(all) suberror PatternError {
 }
 
 ///|
+/// How deeply `<... ...>` deep expressions can be nested.
+let max_deep_depth = 8
+
+///|
 /// The most nodes a pattern can have. The matcher recurses on patterns (and
 /// only on them), so this also bounds its stack.
 let max_pattern_nodes = 1000
@@ -48,6 +52,8 @@ priv enum PatternNode {
   StringRegex(@regex.Regex)
   /// `"$X"`: a string literal, recording its content.
   StringMetavariable(String)
+  /// `<... P ...>`: matches any node whose subtree contains a match of `P`.
+  Deep(Pattern)
   Tree(PatternTree)
 }
 
@@ -112,6 +118,8 @@ pub struct Pattern {
   priv roots : Array[PatternRoot]
   /// For each root, texts without which a file cannot match.
   priv required : Array[Array[String]]
+  /// Total syntax nodes across this pattern and its `<... ...>` subpatterns.
+  priv node_count : Int32
 }
 
 ///|
@@ -124,6 +132,8 @@ priv enum Placeholder {
   /// `...` that needs more than a name in its place.
   ItemDots
   Str(PatternNode)
+  /// `<... P ...>`, with the original UTF-16 length in the pattern.
+  Deep(Pattern, Int32)
 }
 
 ///|
@@ -228,7 +238,29 @@ priv suberror InvalidRegex {
 ///|
 /// Compile a regular expression of a rule. `\/`, which PCRE accepts, is `/`.
 fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
+  compile_regex_with_mode(source, utf8=false, multiline=false)
+}
+
+///|
+/// Compile a regular expression in UTF-8 mode so matches always lie on UTF-8
+/// character boundaries.
+fn compile_utf8_regex(
+  source : String,
+  multiline~ : Bool = false,
+) -> @regex.Regex raise InvalidRegex {
+  compile_regex_with_mode(source, utf8=true, multiline~)
+}
+
+///|
+fn compile_regex_with_mode(
+  source : String,
+  utf8~ : Bool,
+  multiline~ : Bool,
+) -> @regex.Regex raise InvalidRegex {
   let text = StringBuilder()
+  if multiline {
+    text.write_string("(?m)")
+  }
   let mut escaped = false
   for c in source {
     if escaped {
@@ -246,7 +278,7 @@ fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
   if escaped {
     text.write_char('\\')
   }
-  Regex(text.to_string()) catch {
+  Regex(text.to_string(), utf8~) catch {
     Syntax(message) =>
       raise InvalidRegex(
         "invalid or unsupported regular expression `\{source}`: \{message}",
@@ -257,6 +289,38 @@ fn compile_regex(source : String) -> @regex.Regex raise InvalidRegex {
 }
 
 ///|
+/// Find the matching `...>` for a `<...` starting at `start` (right after `<...`),
+/// skipping literals/comments and tracking nested `<... ...>`.
+fn find_deep_end(language : Language, text : String, start : Int32) -> Int32? {
+  let mut depth = 1
+  let mut i = start
+  while i < text.length() {
+    match (language.literal_at)(text, i) {
+      Some(Opaque(end) | StringLiteral(end~, ..)) if end > i => {
+        i = end
+        continue
+      }
+      _ => ()
+    }
+    if text[i] == '<' && text.clamped_view(start=i, end=i + 4) == "<..." {
+      depth += 1
+      i += 4
+      continue
+    }
+    if text[i] == '.' && text.clamped_view(start=i, end=i + 4) == "...>" {
+      depth -= 1
+      if depth == 0 {
+        return Some(i)
+      }
+      i += 4
+      continue
+    }
+    i += 1
+  }
+  None
+}
+
+///|
 /// Find the metavariables and ellipses of a pattern.
 ///
 /// Every `$_` is another placeholder, unless `share_wildcards`.
@@ -264,12 +328,16 @@ fn lex_pattern(
   language : Language,
   text : String,
   share_wildcards : Bool,
+  deep_depth : Int32,
+  node_budget : Int32,
+  deep_cache : Map[String, Pattern],
 ) -> Lexed raise PatternError {
   let pieces : Array[Piece] = []
   let placeholders : Array[Placeholder] = []
   let indices : Map[String, Int32] = Map([])
   let items = (language.ellipsis_items)(text)
   let mut next_item = 0
+  let mut remaining_nodes = node_budget
   let mut copied = 0
   let mut previous_word = ""
   let mut i = 0
@@ -336,13 +404,80 @@ fn lex_pattern(
       None => ()
     }
     let c = text[i]
-    if c == '.' && text.clamped_view(start=i, end=i + 3) == "..." {
-      if i > 0 && text[i - 1] == '<' {
+    if c == '<' && text.clamped_view(start=i, end=i + 4) == "<..." {
+      if deep_depth >= max_deep_depth {
         raise PatternError(
-          message="the deep expression operator `<... ...>` is not supported",
-          offset=i - 1,
+          message="deep expression operators `<... ...>` are nested too deeply",
+          offset=i,
         )
       }
+      guard find_deep_end(language, text, i + 4) is Some(close) else {
+        raise PatternError(
+          message="unclosed deep expression operator `<... ...>`",
+          offset=i,
+        )
+      }
+      let raw_inner = text.clamped_view(start=i + 4, end=close)
+      let trimmed_start = raw_inner.trim_start()
+      let leading_ws = raw_inner.length() - trimmed_start.length()
+      let inner_text = trimmed_start.trim_end().to_owned()
+      if inner_text.is_empty() {
+        raise PatternError(
+          message="empty deep expression operator `<... ...>`",
+          offset=i,
+        )
+      }
+      if remaining_nodes <= 1 {
+        raise PatternError(
+          message="the pattern is too large (more than \{max_pattern_nodes} nodes)",
+          offset=i,
+        )
+      }
+      let inner = match deep_cache.get(inner_text) {
+        Some(cached) => {
+          if cached.node_count > remaining_nodes - 1 {
+            raise PatternError(
+              message="the pattern is too large (more than \{max_pattern_nodes} nodes)",
+              offset=i,
+            )
+          }
+          cached
+        }
+        None => {
+          let compiled = compile_pattern(
+            language,
+            inner_text,
+            deep_depth + 1,
+            remaining_nodes - 1,
+            deep_cache,
+          ) catch {
+            PatternError(message~, offset~) =>
+              raise PatternError(message~, offset=i + 4 + leading_ws + offset)
+          }
+          deep_cache[inner_text] = compiled
+          compiled
+        }
+      }
+      remaining_nodes -= inner.node_count
+      if remaining_nodes < 0 {
+        raise PatternError(
+          message="the pattern is too large (more than \{max_pattern_nodes} nodes)",
+          offset=i,
+        )
+      }
+      let end = close + 4
+      while items.get(next_item) is Some({ offset, .. }) && offset < end {
+        next_item += 1
+      }
+      copy(i)
+      let index = placeholder("<...\{i}", Deep(inner, end - i))
+      pieces.push(Placeholder(index~, readings=Lower))
+      i = end
+      copied = i
+      previous_word = ""
+      continue
+    }
+    if c == '.' && text.clamped_view(start=i, end=i + 3) == "..." {
       check_start(i)
       copy(i)
       if items.get(next_item) is Some({ offset, before, after, }) && offset == i {
@@ -514,6 +649,7 @@ fn Lexed::placeholder_of(
           EllipsisName(name) => EllipsisMetavariable(name)
           Dots | LineDots | ItemDots => Ellipsis
           Str(node) => node
+          Deep(inner, _) => Deep(inner)
         },
       )
     }
@@ -668,13 +804,26 @@ fn Lexed::item_name(self : Lexed) -> String? {
 }
 
 ///|
+/// Total syntax nodes used by `<... ...>` subpatterns in `self`.
+fn Lexed::deep_node_count(self : Lexed) -> Int32 {
+  let mut total = 0
+  for placeholder in self.placeholders {
+    if placeholder is Deep(inner, _) {
+      total += inner.node_count
+    }
+  }
+  total
+}
+
+///|
 /// Parse one reading of a pattern. `None` when it is not valid code.
 fn parse_reading(
   language : Language,
   lexed : Lexed,
   text : String,
   context : PatternContext,
-) -> PatternRoot? raise PatternError {
+  node_budget : Int32,
+) -> (PatternRoot, Int32)? raise PatternError {
   guard SyntaxTree::parse(
       language,
       (language.pattern_grammar)(),
@@ -695,7 +844,8 @@ fn parse_reading(
       }
     }
   }
-  if tree.nodes.length() > max_pattern_nodes {
+  let total_nodes = tree.nodes.length() + lexed.deep_node_count()
+  if total_nodes > node_budget {
     raise PatternError(
       message="the pattern is too large (more than \{max_pattern_nodes} nodes)",
       offset=0,
@@ -717,9 +867,12 @@ fn parse_reading(
         [index] => index
         _ =>
           return Some(
-            pattern_window(
-              statements.map(i => build_pattern(language, lexed, tree, i)),
-              whole_file=false,
+            (
+              pattern_window(
+                statements.map(i => build_pattern(language, lexed, tree, i)),
+                whole_file=false,
+              ),
+              total_nodes,
             ),
           )
       }
@@ -749,12 +902,15 @@ fn parse_reading(
     Tree(root) if language.sequences.contains(root.kind) &&
       node.children.iter().all(i => tree.nodes[i].named) =>
       Some(
-        pattern_window(
-          root.children,
-          whole_file=language.wrappers.contains(root.kind),
+        (
+          pattern_window(
+            root.children,
+            whole_file=language.wrappers.contains(root.kind),
+          ),
+          total_nodes,
         ),
       )
-    root => Some(One(root))
+    root => Some((One(root), total_nodes))
   }
 }
 
@@ -798,6 +954,7 @@ fn Lexed::error_offset(self : Lexed, language : Language) -> Int32 {
       Placeholder(index~, readings~) => {
         let original = match self.placeholders[index] {
           Name(name) | EllipsisName(name) => name.length()
+          Deep(_, length) => length
           _ => 3
         }
         let capital = if readings == Upper { 1 } else { 0 }
@@ -865,12 +1022,27 @@ pub fn Pattern::compile(
   language : Language,
   text : String,
 ) -> Pattern raise PatternError {
+  compile_pattern(language, text, 0, max_pattern_nodes, Map([]))
+}
+
+///|
+fn compile_pattern(
+  language : Language,
+  text : String,
+  deep_depth : Int32,
+  node_budget : Int32,
+  deep_cache : Map[String, Pattern],
+) -> Pattern raise PatternError {
   let mut share_wildcards = false
-  let mut lexed = lex_pattern(language, text, share_wildcards)
+  let mut lexed = lex_pattern(
+    language, text, share_wildcards, deep_depth, node_budget, deep_cache,
+  )
   let mut ambiguous = lexed.ambiguous()
   if ambiguous.length() > max_ambiguous_metavariables {
     share_wildcards = true
-    lexed = lex_pattern(language, text, share_wildcards)
+    lexed = lex_pattern(
+      language, text, share_wildcards, deep_depth, node_budget, deep_cache,
+    )
     ambiguous = lexed.ambiguous()
   }
   if ambiguous.length() > max_ambiguous_metavariables {
@@ -880,6 +1052,7 @@ pub fn Pattern::compile(
     )
   }
   let roots = []
+  let mut node_count = 0
   for context in language.contexts {
     if !ends_with_word(text, context.after) ||
       !text.trim_start().has_prefix(context.before) {
@@ -892,6 +1065,9 @@ pub fn Pattern::compile(
         language,
         context.prefix + text + context.suffix,
         share_wildcards,
+        deep_depth,
+        node_budget,
+        deep_cache,
       )
     }
     let seen = []
@@ -899,8 +1075,12 @@ pub fn Pattern::compile(
       let reading = lexed.render(ambiguous, upper, [])
       if !seen.contains(reading) {
         seen.push(reading)
-        if parse_reading(language, lexed, reading, context) is Some(root) {
+        if parse_reading(language, lexed, reading, context, node_budget)
+          is Some((root, count)) {
           roots.push(root)
+          if count > node_count {
+            node_count = count
+          }
         }
       }
     }
@@ -914,8 +1094,12 @@ pub fn Pattern::compile(
         for upper in 0..<(1 << ambiguous.length()) {
           let reading = lexed.render(ambiguous, upper, capitals)
           tried += reading.length()
-          if parse_reading(language, lexed, reading, context) is Some(root) {
+          if parse_reading(language, lexed, reading, context, node_budget)
+            is Some((root, count)) {
             roots.push(root)
+            if count > node_count {
+              node_count = count
+            }
           }
         }
         if !roots.is_empty() {
@@ -935,11 +1119,18 @@ pub fn Pattern::compile(
   }
   let metavariables = []
   for placeholder in lexed.placeholders {
-    if placeholder
-      is (Name(name) | EllipsisName(name) | Str(StringMetavariable(name))) &&
-      name != "$_" &&
-      !metavariables.contains(name) {
-      metavariables.push(name)
+    match placeholder {
+      Name(name) | EllipsisName(name) | Str(StringMetavariable(name)) =>
+        if name != "$_" && !metavariables.contains(name) {
+          metavariables.push(name)
+        }
+      Deep(inner, _) =>
+        for name in inner.metavariables {
+          if !metavariables.contains(name) {
+            metavariables.push(name)
+          }
+        }
+      _ => ()
     }
   }
   let required = roots.map(root => {
@@ -953,7 +1144,7 @@ pub fn Pattern::compile(
     }
     texts
   })
-  { text, metavariables, roots, required, }
+  { text, metavariables, roots, required, node_count, }
 }
 
 ///|
@@ -962,6 +1153,17 @@ fn PatternNode::required_texts(
   self : PatternNode,
   texts : Array[String],
 ) -> Unit {
+  if self is Deep(inner) {
+    if inner.required.get(0) is Some(first) {
+      for text in first {
+        if inner.required.iter().all(req => req.contains(text)) &&
+          !texts.contains(text) {
+          texts.push(text)
+        }
+      }
+    }
+    return
+  }
   guard self is Tree(tree) else { return }
   if tree.text is Some(text) && !texts.contains(text) {
     texts.push(text)

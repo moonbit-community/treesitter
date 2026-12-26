@@ -28,7 +28,8 @@ fn shown_line(
 ) -> String {
   let (start, end) = source.line_range(line)
   if end - start > max_shown_line && finding.start > start + max_shown_line / 2 {
-    "..." + source.excerpt(finding.start, end, max_bytes=max_shown_line)
+    let from = if finding.start < end { finding.start } else { end }
+    "..." + source.excerpt(from, end, max_bytes=max_shown_line)
   } else {
     source.excerpt(start, end, max_bytes=max_shown_line)
   }
@@ -97,7 +98,11 @@ fn finding_json(
   let (first, _) = source.line_range(source.position(finding.start).line)
   let (_, last) = source.line_range(source.position(finding.end).line)
   let from = if finding.start - first > max_json_code {
-    finding.start
+    if finding.start < last {
+      finding.start
+    } else {
+      last
+    }
   } else {
     first
   }

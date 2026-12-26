@@ -29,10 +29,80 @@ fn Budget::step(self : Budget) -> Unit raise BudgetExceeded {
 }
 
 ///|
+fn Budget::charge(self : Budget, steps : Int32) -> Unit raise BudgetExceeded {
+  self.steps -= steps
+  if self.steps < 0 {
+    raise BudgetExceeded
+  }
+}
+
+///|
+
+///|
+/// A composed byte-offset mapping from an embedded syntax tree's coordinates to
+/// its enclosing tree's coordinates. `Parent(inner)` marks coordinates that
+/// already live in the parent tree (one frame up, e.g. from an outer binding
+/// seeded into a reparsed sub-tree) so lifting up one level unwraps `Parent`
+/// instead of re-indexing through the sub-tree's table.
+priv enum OffsetMap {
+  Identity
+  Step(Array[Int32], OffsetMap)
+  Parent(OffsetMap)
+}
+
+///|
+fn OffsetMap::at(self : OffsetMap, pos : Int32) -> Int32 {
+  match self {
+    Identity => pos
+    Parent(inner) => inner.at(pos)
+    Step(table, inner) => {
+      let p = inner.at(pos)
+      if p >= 0 && p < table.length() {
+        table[p]
+      } else if !table.is_empty() {
+        table[table.length() - 1]
+      } else {
+        0
+      }
+    }
+  }
+}
+
+///|
+fn OffsetMap::is_parent(self : OffsetMap) -> Bool {
+  match self {
+    Parent(_) => true
+    _ => false
+  }
+}
+
+///|
+fn OffsetMap::wrap_parent(self : OffsetMap, table : Array[Int32]) -> OffsetMap {
+  match self {
+    Parent(inner) => inner
+    _ => Step(table, self)
+  }
+}
+
+///|
 priv enum Bound {
   Node(Int32)
   Nodes(ArrayView[Int32])
-  Content(String)
+  /// String content captured by `"$X"`, carrying the originating string literal
+  /// node index so embedded parsing knows the exact host literal syntax.
+  Content(String, Int32)
+  /// A binding lifted from a re-parsed embedded syntax tree.
+  /// `bytes` is a zero-copy slice into the embedded tree's source bytes, and
+  /// `(text_base, offsets)` maps byte index `i` of `bytes` to `offsets.at(text_base + i)`
+  /// in the enclosing tree's coordinates. When the embedded node was a string
+  /// literal (or string-content capture), `content` holds its zero-copy
+  /// unquoted bytes, base offset in `offsets`, and escape flag.
+  Embedded(
+    bytes~ : BytesView,
+    text_base~ : Int32,
+    offsets~ : OffsetMap,
+    content~ : (BytesView, Int32, Bool)?,
+  )
 }
 
 ///|
@@ -47,6 +117,14 @@ pub struct Binding {
 }
 
 ///|
+fn SyntaxTree::binding_bytes(self : SyntaxTree, binding : Binding) -> BytesView {
+  match binding.bound {
+    Embedded(bytes~, ..) => bytes
+    _ => self.source.bytes[binding.start:binding.end]
+  }
+}
+
+///|
 /// Whether two metavariables of the same name are bound to the same code.
 fn SyntaxTree::same_binding(
   self : SyntaxTree,
@@ -56,7 +134,10 @@ fn SyntaxTree::same_binding(
 ) -> Bool raise BudgetExceeded {
   match (a.bound, b.bound) {
     (Node(x), Node(y)) => self.same_code(x, y, () => budget.step())
-    (Content(x), Content(y)) => x == y
+    (Content(x, _), Content(y, _)) => x == y
+    (Embedded(bytes=x, ..), Embedded(bytes=y, ..)) => x == y
+    (Embedded(bytes=x, ..), _) => x == self.binding_bytes(b)
+    (_, Embedded(bytes=y, ..)) => self.binding_bytes(a) == y
     (Nodes(xs), Nodes(ys)) => {
       if xs.length() != ys.length() {
         return false
@@ -210,7 +291,7 @@ fn Matcher::node(
       self.bind(
         name,
         {
-          bound: Content(node.text.unwrap_or("")),
+          bound: Content(node.text.unwrap_or(""), index),
           start,
           end,
           outer_start: start,
@@ -222,8 +303,148 @@ fn Matcher::node(
     Ellipsis => node.named && k()
     EllipsisMetavariable(name) =>
       node.named && self.bind_nodes(name, [index][:], node.start, k)
+    Deep(inner) =>
+      node.named &&
+      !self.language.calls.labeled_arguments.contains(node.kind) &&
+      self.deep(inner, index, k)
     Tree(tree) => self.subtree(tree, index, k)
   }
+}
+
+///|
+/// Match `<... inner ...>` against `index` by finding any match of `inner`
+/// anywhere within the subtree `index..=nodes[index].last`.
+fn Matcher::deep(
+  self : Matcher,
+  inner : Pattern,
+  index : Int32,
+  k : Continuation,
+) -> Bool raise BudgetExceeded {
+  let nodes = self.tree.nodes
+  let last = nodes[index].last
+  for r, root in inner.roots {
+    if inner.required[r].iter().any(text => !self.tree.texts.contains(text)) {
+      continue
+    }
+    match root {
+      One(pat) =>
+        match pat {
+          Tree(root_tree) => {
+            let candidates = self.tree.by_outer_kind.get_or_default(
+              root_tree.outer_kind,
+              [],
+            )
+            // Binary search for the first candidate >= index.
+            let mut lo = 0
+            let mut hi = candidates.length()
+            while lo < hi {
+              let mid = lo + (hi - lo) / 2
+              if candidates[mid] < index {
+                lo = mid + 1
+              } else {
+                hi = mid
+              }
+            }
+            let mut pos = lo
+            while pos < candidates.length() && candidates[pos] <= last {
+              self.budget.step()
+              let sub = candidates[pos]
+              pos += 1
+              if self.constrained(pat, nodes[sub]) is Some(_) {
+                continue
+              }
+              if self.node(pat, sub, k) {
+                return true
+              }
+            }
+          }
+          _ =>
+            for sub in index..<=last {
+              self.budget.step()
+              let node = nodes[sub]
+              if self.language.wrappers.contains(node.kind) {
+                continue
+              }
+              if self.constrained(pat, node) is Some(_) {
+                continue
+              }
+              if self.node(pat, sub, k) {
+                return true
+              }
+            }
+        }
+      Window(patterns, whole_file~) => {
+        let leading = patterns[0] is Ellipsis
+        let trailing = patterns.last() is Some(Ellipsis)
+        let core = patterns[if leading {
+          1
+        } else {
+          0
+        }:patterns.length() - (if trailing { 1 } else { 0 })].to_owned()
+        let shortest = core.iter().filter(p => !p.is_ellipsis()).count()
+        let mut stopped = false
+        fn on_window(_s : Int32, _e : Int32) -> Bool raise BudgetExceeded {
+          if stopped {
+            return true
+          }
+          if k() {
+            stopped = true
+            true
+          } else {
+            false
+          }
+        }
+
+        for sub in index..<=last {
+          if stopped {
+            return true
+          }
+          self.budget.step()
+          let node = nodes[sub]
+          if (node.broken && sub != 0) ||
+            node.children.length() < shortest ||
+            !self.language.sequences.contains(node.kind) {
+            continue
+          }
+          let children = node.children.filter(i => {
+            nodes[i].named || nodes[i].error
+          })
+          self.windows(
+            core,
+            children,
+            leading,
+            trailing,
+            false,
+            on_window,
+            stop_all=true,
+          )
+        }
+        if stopped {
+          return true
+        }
+        if whole_file &&
+          shortest <= 1 &&
+          nodes[index].named &&
+          !nodes[index].error &&
+          !self.language.wrappers.contains(nodes[index].kind) &&
+          !self.language.sequences.contains(nodes[index].kind) {
+          self.windows(
+            core,
+            [index],
+            leading,
+            trailing,
+            false,
+            on_window,
+            stop_all=true,
+          )
+          if stopped {
+            return true
+          }
+        }
+      }
+    }
+  }
+  false
 }
 
 ///|
@@ -754,6 +975,7 @@ fn Matcher::windows(
   trailing : Bool,
   first_only : Bool,
   record : (Int32, Int32) -> Bool raise BudgetExceeded,
+  stop_all~ : Bool = false,
 ) -> Unit raise BudgetExceeded {
   let nodes = self.tree.nodes
   // Where the code without errors around each child starts and ends.
@@ -767,6 +989,7 @@ fn Matcher::windows(
   }
   let recorded : Map[(Int32, Int32), Unit] = Map([])
   for first in 0..<children.length() {
+    let mut halted = false
     fn from(i : Int32, j : Int32) -> Bool raise BudgetExceeded {
       self.budget.step()
       if i == patterns.length() {
@@ -783,12 +1006,14 @@ fn Matcher::windows(
           }
           recorded[(start, end)] = ()
         }
-        ignore(
-          record(
-            nodes[children[start]].outer_start,
-            nodes[children[end]].outer_end,
-          ),
+        let stop = record(
+          nodes[children[start]].outer_start,
+          nodes[children[end]].outer_end,
         )
+        if stop_all && stop {
+          halted = true
+          return true
+        }
         return first_only && trailing
       }
       match patterns[i] {
@@ -828,5 +1053,8 @@ fn Matcher::windows(
     }
 
     ignore(from(0, first))
+    if halted {
+      return
+    }
   }
 }
