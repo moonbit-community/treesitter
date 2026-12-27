@@ -11,6 +11,8 @@ port of Tree-sitter. The parse tables are generated from the grammar's
 as `tree-sitter generate` 0.28.0. External scanners come from `@scanners.scanner_for` in
 `moonbit-community/tree-sitter-markdown/scanner`, the MoonBit ports of the C scanners.
 
+The module version 0.5.5 packages the grammar's release v0.5.4.
+
 ## API
 
 The package mirrors the grammar's Rust binding (`bindings/rust/lib.rs`):

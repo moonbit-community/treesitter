@@ -1,6 +1,6 @@
 name = "moonbit-community/tree-sitter-toml"
 
-version = "0.7.0"
+version = "0.7.1"
 
 readme = "README.mbt.md"
 
@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "toml" ]
 description = "TOML grammar for tree-sitter (tree-sitter-grammars/tree-sitter-toml v0.7.0), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.1.0",
+  "moonbit-community/treesitter@0.2.0",
 }

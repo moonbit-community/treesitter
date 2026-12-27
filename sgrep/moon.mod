@@ -1,6 +1,6 @@
 name = "moonbit-community/sgrep"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 
@@ -20,5 +20,5 @@ keywords = [
 description = "Search and lint code across 28 languages with Semgrep rules and patterns."
 
 import {
-  "moonbit-community/treesitter-lint@0.2.0",
+  "moonbit-community/treesitter-lint@0.3.0",
 }

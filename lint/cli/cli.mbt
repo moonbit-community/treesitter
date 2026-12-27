@@ -18,7 +18,7 @@ let exit_error = 2
 
 ///|
 /// The version of the module, which `tools/lint/check.sh` compares.
-let version = "0.2.0"
+let version = "0.3.0"
 
 ///|
 fn command() -> @argparse.Command {

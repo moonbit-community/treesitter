@@ -1,6 +1,6 @@
 name = "moonbit-community/tree-sitter-python"
 
-version = "0.23.6"
+version = "0.23.7"
 
 readme = "README.mbt.md"
 
@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "python" ]
 description = "Python grammar for tree-sitter (tree-sitter/tree-sitter-python v0.23.6), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.1.0",
+  "moonbit-community/treesitter@0.2.0",
 }

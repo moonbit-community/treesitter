@@ -5,7 +5,7 @@ version = "0.1.0"
 import {
   "bobzhang/open_in_browser@0.2.0",
   "moonbit-community/clap@0.1.0",
-  "moonbit-community/treesitter@0.1.4",
+  "moonbit-community/treesitter@0.2.0",
 }
 
 readme = "README.mbt.md"
