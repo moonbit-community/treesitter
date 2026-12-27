@@ -8,7 +8,7 @@ import {
 // Values
 pub fn language() -> @treesitter.Language
 
-pub fn parse_and_eval(String) -> (String, Int32) raise
+pub fn parse_and_eval(StringView) -> (String, Int32) raise
 
 // Errors
 

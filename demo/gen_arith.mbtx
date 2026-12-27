@@ -50,11 +50,13 @@ async fn main {
     $|let arith_tables : String = "\{b64}"
     $|
     $|///|
+    $|let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
+    $|  Language(try! @language.Language::from_compact_base64(arith_tables))
+    $|})
+    $|
+    $|///|
     $|pub fn language() -> @treesitter.Language {
-    $|  let raw = @language.Language::from_compact_base64(arith_tables) catch {
-    $|    e => abort(Show::to_string(e))
-    $|  }
-    $|  Language(raw)
+    $|  arith_language.force()
     $|}
     $|
   let out_path = "demo/arith/arith_tables.mbt"

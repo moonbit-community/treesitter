@@ -4,9 +4,11 @@
 let arith_tables : String = "AaIDDg8JAAgACwgCAwNILQABCgELAgMFBQAGAAcBBwADAQUCCQEJAAMBBQILAQsAAAEDDQANBQsJCwALAg8CEQARABUDBBMAAwkLHgMDAQEFAQcHAQgDCQEEBQkQBQEIAwAUFBUAAAABCAEBAgADCAIBAQYIAQAAAAYBAwQGTAEBAQIKAQEHAQECCQEBAgMJA2VuZAEoASkBKwEtASoBLwZudW1iZXIEZXhwcgQABGxlZnQCb3AFcmlnaHQCAAAAAwMBAAICAwQJAgEBAAQDAwkABAAFAQAGAAsFDQAUADAJAgEACAgCA1AACAMDUgAIBgNUAAgEA1YACAUDWgAIBwNeAAkABRIEJgAICANgCQEAWAAAxgEEAgAAAQDHAQ8EAAABBQAAAQYAAAEHAAEBJAABWAAIegYFYXJpdGgFDgA="
 
 ///|
+let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
+  Language(try! @language.Language::from_compact_base64(arith_tables))
+})
+
+///|
 pub fn language() -> @treesitter.Language {
-  let raw = @language.Language::from_compact_base64(arith_tables) catch {
-    e => abort(Show::to_string(e))
-  }
-  Language(raw)
+  arith_language.force()
 }
