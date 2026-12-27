@@ -11,7 +11,9 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @javascript.javascript,
-    formula: Pattern(@lint.Pattern::compile(@javascript.javascript, pattern)),
+    body: Search(
+      Pattern(@lint.Pattern::compile(@javascript.javascript, pattern)),
+    ),
     fix,
     fix_regex: None,
     metadata: Json::null(),

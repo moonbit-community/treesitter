@@ -11,7 +11,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @make.make,
-    formula: Pattern(@lint.Pattern::compile(@make.make, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@make.make, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),
@@ -130,16 +130,18 @@ test "security and build hygiene rules" {
     message: "Avoid piping remote scripts directly to a shell",
     severity: Error,
     language: @make.make,
-    formula: All(
-      positive=[Pattern(@lint.Pattern::compile(@make.make, "$(shell $CMD)"))],
-      negative=[],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[
-        @lint.MetavariableRegex::new("$CMD", ".*curl.*\\|\\s*(ba)?sh").unwrap(),
-      ],
+    body: Search(
+      All(
+        positive=[Pattern(@lint.Pattern::compile(@make.make, "$(shell $CMD)"))],
+        negative=[],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[
+          @lint.MetavariableRegex::new("$CMD", ".*curl.*\\|\\s*(ba)?sh").unwrap(),
+        ],
+      ),
     ),
     fix: None,
     fix_regex: None,

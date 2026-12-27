@@ -383,7 +383,7 @@ pub(all) struct Rule {
   message : String
   severity : Severity
   language : Language
-  formula : Formula
+  body : RuleBody
   /// The replacement for the matched code.
   fix : String?
   /// Regex-based replacement for the matched code.
@@ -419,6 +419,11 @@ pub(all) struct Finding {
 priv struct Range {
   start : Int32
   end : Int32
+  /// Full outer match span before `focus-metavariable` narrowed `start..end`.
+  /// Preserved across `apply_focus` so taint `by-side-effect` and propagators
+  /// know both the enclosing call/guard anchor and the focused target span.
+  match_start : Int32
+  match_end : Int32
   bindings : Map[String, Binding]
   /// Comes from `pattern-inside`.
   inside : Bool
@@ -487,7 +492,25 @@ fn Rule::used_metavariables(self : Rule) -> Map[String, Unit] {
     }
   }
 
-  visit(self.formula)
+  match self.body {
+    Search(formula) => visit(formula)
+    Taint(spec) => {
+      for s in spec.sources {
+        visit(s.formula)
+      }
+      for s in spec.sinks {
+        visit(s.formula)
+      }
+      for s in spec.sanitizers {
+        visit(s.formula)
+      }
+      for p in spec.propagators {
+        visit(p.formula)
+        count(p.from)
+        count(p.to)
+      }
+    }
+  }
   let used : Map[String, Unit] = Map([])
   for name, n in counts {
     if n > 1 ||
@@ -608,7 +631,7 @@ fn Evaluation::distinct(
 ///|
 /// Whether `formula` uses only regular expressions and boolean combinators
 /// (no syntactic `Pattern` or `Inside`).
-fn Formula::is_regex_only(self : Formula) -> Bool {
+pub fn Formula::is_regex_only(self : Formula) -> Bool {
   match self {
     Pattern(_) | Inside(_) => false
     Regex(_) => true
@@ -655,6 +678,8 @@ fn Evaluation::regex_matches(
     result.push({
       start: base + start,
       end: base + end,
+      match_start: base + start,
+      match_end: base + end,
       bindings: Map([]),
       inside: false,
       errors: [],
@@ -789,6 +814,8 @@ fn Evaluation::eval_regex_bytes(
           {
             start: 0,
             end: bytes.length(),
+            match_start: 0,
+            match_end: bytes.length(),
             bindings: Map([]),
             inside: false,
             errors: [],
@@ -1762,6 +1789,8 @@ fn Evaluation::formula_in_scope(
           {
             start: scope_start,
             end: scope_end,
+            match_start: scope_start,
+            match_end: scope_end,
             bindings: match seed {
               Some(s) => s.copy()
               None => Map([])
@@ -1879,6 +1908,8 @@ fn Evaluation::pattern_in_scope(
   let scope : Range = {
     start: scope_start,
     end: scope_end,
+    match_start: scope_start,
+    match_end: scope_end,
     bindings: Map([]),
     inside: false,
     errors: [],
@@ -1905,6 +1936,8 @@ fn Evaluation::pattern(
   .map(found => {
     start: found.start,
     end: found.end,
+    match_start: found.start,
+    match_end: found.end,
     bindings: found.bindings,
     inside,
     errors: [],
@@ -2011,7 +2044,10 @@ pub fn Rule::check(
     used: self.used_metavariables(),
     pattern_cache: Map([]),
   }
-  let ranges = evaluation.formula(self.formula)
+  let ranges = match self.body {
+    Search(formula) => evaluation.formula(formula)
+    Taint(spec) => evaluation.taint(spec)
+  }
   let source = tree.source
   let suppressions = Suppressions(source)
   let seen : Map[(Int32, Int32, String), Unit] = Map([])

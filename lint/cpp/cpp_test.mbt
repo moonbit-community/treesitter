@@ -20,7 +20,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @cpp.cpp,
-    formula: Pattern(@lint.Pattern::compile(@cpp.cpp, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@cpp.cpp, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),

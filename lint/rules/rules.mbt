@@ -79,9 +79,11 @@ pub fn load(
         file.skipped.push(name)
         continue
       }
+      let compiled : Array[@lint.Rule] = []
       for language in targets {
-        file.rules.push(load_rule(item, entries, name, language, embedded))
+        compiled.push(load_rule(item, entries, name, language, embedded))
       }
+      file.rules.append(compiled)
     } catch {
       LoadError(message, location) =>
         file.errors.push({ rule_id, location, message, })
@@ -152,6 +154,20 @@ fn load_rule(
   language : @lint.Language,
   languages : Array[@lint.Language],
 ) -> @lint.Rule raise LoadError {
+  for entry in entries {
+    if entry.0 == "mode" {
+      let mode = entry.1.text("`mode`")
+      if mode == "taint" {
+        return load_taint_rule(item, entries, id, language, languages, entry.2)
+      }
+      if mode != "search" {
+        raise LoadError(
+          "`mode: \{mode}` is not supported: expected `search` or `taint`",
+          entry.2,
+        )
+      }
+    }
+  }
   let message = required(entries, "message", item).text("`message`")
   let severity = load_severity(required(entries, "severity", item))
   let mut metadata = Json::empty_object()
@@ -162,7 +178,7 @@ fn load_rule(
   for entry in entries {
     let (key, node, location) = entry
     match key {
-      "id" | "message" | "severity" | "languages" => ()
+      "id" | "message" | "severity" | "languages" | "mode" => ()
       "metadata" => {
         ignore(node.entries("`metadata`"))
         metadata = node.to_json_value(Ref(0), 0)
@@ -186,15 +202,6 @@ fn load_rule(
         fix_regex = Some(load_fix_regex(node))
       }
       "paths" => paths = load_paths(node)
-      "mode" => {
-        let mode = node.text("`mode`")
-        if mode != "search" {
-          raise LoadError(
-            "`mode: \{mode}` is not supported: only syntactic search is",
-            location,
-          )
-        }
-      }
       "pattern" | "patterns" | "pattern-either" | "pattern-regex" => {
         if formula is Some(_) {
           raise LoadError(
@@ -216,6 +223,14 @@ fn load_rule(
           ),
         )
       }
+      "pattern-sources"
+      | "pattern-sinks"
+      | "pattern-sanitizers"
+      | "pattern-propagators" =>
+        raise LoadError(
+          "`\{key}` is only allowed under `mode: taint`",
+          location,
+        )
       "pattern-not"
       | "pattern-inside"
       | "pattern-not-inside"
@@ -234,7 +249,17 @@ fn load_rule(
       item.location,
     )
   }
-  { id, message, severity, language, formula, fix, fix_regex, metadata, paths, }
+  {
+    id,
+    message,
+    severity,
+    language,
+    body: Search(formula),
+    fix,
+    fix_regex,
+    metadata,
+    paths,
+  }
 }
 
 ///|
@@ -319,7 +344,6 @@ fn load_severity(node : Node) -> @lint.Severity raise LoadError {
 ///|
 /// The keys of Semgrep rules that this linter knows it does not support.
 let unsupported_keys : ReadOnlyArray[String] = [
-  "pattern-sources", "pattern-sinks", "pattern-sanitizers", "pattern-propagators",
   "pattern-where-python", "metavariable-type", "metavariable-analysis", "metavariable-name",
   "options", "min-version", "max-version", "match", "taint", "join", "extract", "equivalences",
   "validators", "r2c-internal-project-depends-on", "product", "interfile",

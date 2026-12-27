@@ -11,7 +11,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @php.php,
-    formula: Pattern(@lint.Pattern::compile(@php.php, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@php.php, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),

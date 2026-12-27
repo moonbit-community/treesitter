@@ -322,7 +322,7 @@ test "invalid rule files" {
       #|--
       #|7:5 [r] unknown key `patern`
       #|--
-      #|6:5 [r] `mode: taint` is not supported: only syntactic search is
+      #|6:5 [r] `mode: taint` is not supported for language `ocaml`
       #|--
       #|6:5 [r] `options` is not supported
       #|--

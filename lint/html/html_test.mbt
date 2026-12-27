@@ -11,7 +11,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @html.html,
-    formula: Pattern(@lint.Pattern::compile(@html.html, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@html.html, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),
@@ -148,22 +148,26 @@ test "security rules" {
     message: "Add rel=\"noopener noreferrer\" to target=\"_blank\" links",
     severity: Warning,
     language: @html.html,
-    formula: All(
-      positive=[
-        Pattern(
-          @lint.Pattern::compile(@html.html, "<a target=\"_blank\">...</a>"),
-        ),
-      ],
-      negative=[
-        Pattern(
-          @lint.Pattern::compile(@html.html, "<a rel=\"=~/noopener/\">...</a>"),
-        ),
-      ],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[],
+    body: Search(
+      All(
+        positive=[
+          Pattern(
+            @lint.Pattern::compile(@html.html, "<a target=\"_blank\">...</a>"),
+          ),
+        ],
+        negative=[
+          Pattern(
+            @lint.Pattern::compile(
+              @html.html, "<a rel=\"=~/noopener/\">...</a>",
+            ),
+          ),
+        ],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[],
+      ),
     ),
     fix: None,
     fix_regex: None,
@@ -185,26 +189,28 @@ test "security rules" {
     message: "External script missing integrity attribute",
     severity: Warning,
     language: @html.html,
-    formula: All(
-      positive=[
-        Pattern(
-          @lint.Pattern::compile(
-            @html.html, "<script src=\"=~/^https?:\\/\\//\">...</script>",
+    body: Search(
+      All(
+        positive=[
+          Pattern(
+            @lint.Pattern::compile(
+              @html.html, "<script src=\"=~/^https?:\\/\\//\">...</script>",
+            ),
           ),
-        ),
-      ],
-      negative=[
-        Pattern(
-          @lint.Pattern::compile(
-            @html.html, "<script integrity=\"...\">...</script>",
+        ],
+        negative=[
+          Pattern(
+            @lint.Pattern::compile(
+              @html.html, "<script integrity=\"...\">...</script>",
+            ),
           ),
-        ),
-      ],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[],
+        ],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[],
+      ),
     ),
     fix: None,
     fix_regex: None,

@@ -8,8 +8,13 @@ Rust, C, C++, Java, C#, Zig, Scala, Haskell, Julia, Bash, Verilog, HTML, CSS,
 JSON, YAML, TOML, Make, Markdown, and ERB/EJS (`embedded_template`). The
 examples below are in OCaml; [MoonBit](#moonbit) has a section of its own.
 
-It is syntactic only: there is no type checking, no typed metavariables, no
-name resolution, no taint tracking and no constant propagation.
+Syntactic `mode: search` works across all 28 languages (no type checking, no
+typed metavariables, and no cross-file name resolution). Intraprocedural
+`mode: taint` is supported for MoonBit (`pattern-sources`, `pattern-sinks`,
+`pattern-sanitizers`, `pattern-propagators`, `exact`, `by-side-effect`,
+`label`, and `requires`), tracking flow across `let`/`mut` reassignments,
+`guard` early exits, `..` cascades, `match`/struct destructuring, loops,
+`try`/`catch`/`noraise`, and `defer`.
 
 Try it in the browser: <https://moonbit-community.github.io/treesitter/>.
 `sh tools/lint/demo.sh DIRECTORY` builds that page from [demo](demo), and every push
@@ -98,9 +103,12 @@ rules:
     fix: "$X :: $L"
 ```
 
-`id`, `message`, `severity`, `languages` and one of `pattern`, `patterns`,
-`pattern-either` and `pattern-regex` are required; `fix`, `metadata`, `paths`
-and `mode: search` are optional.
+`id`, `message`, `severity` and `languages` are required on every rule, along
+with either a search formula (`pattern`, `patterns`, `pattern-either`, or
+`pattern-regex`, with optional `mode: search` and `fix`) or `mode: taint`
+(with `pattern-sources` and `pattern-sinks`, plus optional
+`pattern-sanitizers` and `pattern-propagators`; currently supported for
+MoonBit). `metadata` and `paths` are optional on both modes.
 
 `paths` limits a rule to some files, with [patterns](#which-files-are-checked)
 under `include`, `exclude` or both; `exclude` wins. `treesitter-lint test` runs
@@ -131,8 +139,9 @@ rules whatever their `paths`.
 Any other key is an error with its line and column, and so are invalid
 patterns and regular expressions: a rule is never run without one of its
 conditions. The other rules of the file still run. Rules for other languages
-only are not looked into. In particular `metavariable-type`, `options`, and
-`mode: taint` are not supported.
+only are not looked into. In particular `metavariable-type` and `options` are
+not supported, and `mode: taint` is rejected on languages without a flow
+adapter (currently only MoonBit supports `mode: taint`).
 
 The matcher also performs intraprocedural import/alias resolution (e.g.
 `import subprocess as sp`, `from os.path import join as j`,
