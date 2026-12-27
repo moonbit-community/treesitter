@@ -1,0 +1,6 @@
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/grammar",
+  "moonbit-community/treesitter-cli/generate",
+  "moonbitlang/core/encoding/utf8",
+} for "test"

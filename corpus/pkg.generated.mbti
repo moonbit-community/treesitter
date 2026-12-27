@@ -1,0 +1,55 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/corpus"
+
+import {
+  "moonbit-community/treesitter",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn flatten_tests(TestEntry) -> Array[FlattenedTest]
+
+pub async fn parse_tests(String) -> TestEntry
+
+pub fn render_test_output(Bytes, @treesitter.Tree, Bool, Bool) -> String
+
+pub fn strip_sexp_fields(String) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct FlattenedTest {
+  name : String
+  input : Bytes
+  output : String
+  languages : Array[String]
+  expectation : TestExpectation
+  has_fields : Bool
+  cst : Bool
+}
+pub fn FlattenedTest::check_initial_parse(Self, @treesitter.Language, String, Bool) -> Bool raise
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TestAttributes {
+  fail_fast : Bool
+  expectation : TestExpectation
+  cst : Bool
+  languages : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestEntry {
+  Group(name~ : String, children~ : Array[TestEntry], file_path~ : String?)
+  Example(name~ : String, input~ : Bytes, output~ : String, has_fields~ : Bool, attributes~ : TestAttributes, file_name~ : String?)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestExpectation {
+  Pass
+  Error
+  Skip
+}
+
+// Type aliases
+
+// Traits

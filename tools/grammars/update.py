@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/oracle'))
 import grammars as G  # noqa: E402
 
-TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter/tools/grammar_modules/grammar_modules.exe'
+TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter-cli/tools/grammar_modules/grammar_modules.exe'
 CORE = 'moonbit-community/treesitter'
 CORE_VERSION = '0.1.0'
 REPOSITORY = 'https://github.com/moonbit-community/treesitter'
@@ -311,7 +311,7 @@ def tests_moon_pkg(entry):
     return ('import {\n'
             f'  "moonbit-community/tree-sitter-{entry["name"]}" @{alias},\n'
             f'  "{CORE}",\n'
-            f'  "{CORE}/cli/testing",\n'
+            f'  "{CORE}/corpus",\n'
             '  "moonbitlang/core/async",\n'
             '  "moonbitlang/core/async/fs",\n'
             '} for "test"\n'
@@ -381,11 +381,7 @@ def corpus_test_file(entry, languages):
             '    guard find_dir(path) is Some(dir) else {\n'
             '      fail("corpus directory \\{path} not found")\n'
             '    }\n'
-            '    let tests = @testing.flatten_tests(\n'
-            '      @testing.parse_tests(dir),\n'
-            '      None,\n'
-            '      None,\n'
-            '    )\n'
+            '    let tests = @corpus.flatten_tests(@corpus.parse_tests(dir))\n'
             '    for test_case in tests {\n'
             '      let applies = if test_case.languages[0].is_empty() {\n'
             '        default_language == name\n'
@@ -762,7 +758,7 @@ def main():
         for name in pool.map(generate, entries):
             print(f'grammars/{name}')
     # The workspace: the core module, the linter, its command line and every grammar module.
-    members = ['.', './parallel', './lint_core', './lint', './lint/demo/highlight', './sgrep'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
+    members = ['.', './treesitter_cli', './parallel', './lint_core', './lint', './lint/demo/highlight', './sgrep'] + [f'./grammars/{e["name"]}' for e in G.entries() if (ROOT / 'grammars' / e['name']).is_dir()]
     (ROOT / 'moon.work').write_text('members = [\n' + ''.join(f'  "{m}",\n' for m in members) + ']\n')
 
 

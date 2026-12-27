@@ -3,8 +3,4 @@ import {
   "moonbitlang/core/encoding/utf8",
 }
 
-import {
-  "moonbit-community/treesitter/generate",
-} for "wbtest"
-
 warnings = "-reserved_keyword"

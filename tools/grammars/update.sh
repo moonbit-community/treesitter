@@ -11,6 +11,6 @@
 # Usage: sh tools/grammars/update.sh [name...]
 set -eu
 cd "$(dirname "$0")/../.."
-moon build --target native --release tools/grammar_modules
+moon build --target native --release treesitter_cli/tools/grammar_modules
 python3 tools/grammars/update.py "$@"
 moon info

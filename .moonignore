@@ -9,4 +9,6 @@ lint_core/
 lint/
 parallel/
 sgrep/
+tools/
+treesitter_cli/
 moon.work

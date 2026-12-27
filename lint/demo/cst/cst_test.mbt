@@ -1,22 +1,12 @@
 ///|
 test "load scannerless grammar, walk CST and run query" {
-  let g = @grammar.Grammar("words", [
-    ("document", Repeat(Symbol("pair"))),
-    (
-      "pair",
-      Seq([
-        Field("key", Symbol("word")),
-        Literal("="),
-        Field("value", Symbol("number")),
-      ]),
-    ),
-    ("word", @grammar.pattern("[a-z]+")),
-    ("number", @grammar.pattern("[0-9]+")),
-  ])
-  let generated = @generate.generate_from_grammar_json(
-    ToJson::to_json(g).stringify(),
-  )
-  let tables = generated.language.to_compact_base64()
+  // Compact tables for a 4-rule `words` (`pair = key: word "=" value: number`)
+  // grammar, keeping `lint` independent of `treesitter-cli/generate`.
+  let tables =
+    #|AcgCDg8HAAQACAQCAgMcEQABAgEWAwMBBQEGAAIAAgAHAQUCAwADAAkBCwAHIREBDgIAAgEQAQEBEgEAARQBAwQACggIFgAA
+    #|AAEIAQEGBAAIAwECBQAKAQEACgcGBgIAAAECAQYBBAAWMQUDAAEBAQIHAQEHAQECBAcDZW5kAT0Ed29yZAZudW1iZXIIZG9j
+    #|dW1lbnQEcGFpchAEDShfcmVwZWF0MQMAA2tleQV2YWx1ZQIAAAACAgEAAgQHAgEDAwMDAAcAAgAFAQAGAAgDCwANAB0FAgEA
+    #|BAgCA3oACQAFEgQmAAgEA2AJCAMDwgEZAQHBAQAAswECAAEDEQMDAAEBIAABOwAFVAEFALIBAXMFUwA=
   let loaded = @json.parse(@cst.load_language("words", tables))
   guard loaded
     is { "ok": True, "name": "words", "hasExternalScanner": False, .. } else {

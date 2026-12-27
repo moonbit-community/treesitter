@@ -1,0 +1,14 @@
+import {
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/scanners",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+native"

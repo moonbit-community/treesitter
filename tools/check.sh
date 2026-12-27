@@ -49,8 +49,8 @@ case ${1:-all} in
     ;;
 esac
 moon test --target native --deny-warn
-moon build --target native --release cmd/treesitter
-ts=$PWD/_build/native/release/build/moonbit-community/treesitter/cmd/treesitter/treesitter.exe
+moon build --target native --release treesitter_cli/cmd/treesitter
+ts=$PWD/_build/native/release/build/moonbit-community/treesitter-cli/cmd/treesitter/treesitter.exe
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/treesitter-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM

@@ -127,7 +127,7 @@ jobs:
       - name: Grammar modules match upstream's tables
         if: matrix.steps == 'generate ucc'
         run: |
-          moon build --target native --release tools/grammar_modules
+          moon build --target native --release treesitter_cli/tools/grammar_modules
           python3 tools/oracle/compare_modules.py
       - name: Grammar modules are up to date
         if: matrix.steps == 'generate ucc'

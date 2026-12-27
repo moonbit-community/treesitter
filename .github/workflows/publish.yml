@@ -36,8 +36,26 @@ jobs:
           mkdir -p "$HOME/.moon"
           trap 'rm -f "$HOME/.moon/credentials.json"' EXIT
           printf '%s' "$MOONCAKES_CREDENTIALS" > "$HOME/.moon/credentials.json"
-          moon publish --dry-run
-          moon publish
+          core_name=$(sed -n 's/^name = "\(.*\)"/\1/p' moon.mod)
+          core_version=$(sed -n 's/^version = "\(.*\)"/\1/p' moon.mod)
+          if grep -q -F "\"version\":\"$core_version\"" "$HOME/.moon/registry/index/user/$core_name.index" 2>/dev/null; then
+            echo "$core_name@$core_version is on the registry already"
+          else
+            moon publish --dry-run
+            moon publish
+            moon update
+          fi
+          cli_name=$(sed -n 's/^name = "\(.*\)"/\1/p' treesitter_cli/moon.mod)
+          cli_version=$(sed -n 's/^version = "\(.*\)"/\1/p' treesitter_cli/moon.mod)
+          if grep -q -F "\"version\":\"$cli_version\"" "$HOME/.moon/registry/index/user/$cli_name.index" 2>/dev/null; then
+            echo "$cli_name@$cli_version is on the registry already"
+          else
+            # Outside the workspace so it resolves core from the registry and
+            # is not excluded by the root .moonignore.
+            cp -R treesitter_cli "$RUNNER_TEMP/treesitter_cli"
+            (cd "$RUNNER_TEMP/treesitter_cli" && moon publish --dry-run && moon publish)
+            moon update
+          fi
       - name: Verify registry installation and mbtx execution
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' moon.mod)

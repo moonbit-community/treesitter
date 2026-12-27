@@ -7,8 +7,6 @@ import {
 
 import {
   "moonbit-community/tree-sitter-moonbit" @tree_sitter_moonbit,
-  "moonbit-community/treesitter/generate",
-  "moonbit-community/treesitter/grammar",
   "moonbitlang/core/json",
 } for "test"
 
