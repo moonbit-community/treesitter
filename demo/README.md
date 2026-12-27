@@ -11,7 +11,7 @@ disk.
   `moonbit-community/treesitter` and `moonbit-community/treesitter-cli` directly
   from Mooncakes) that writes `arith/arith_tables.mbt`.
 - `arith/` — minimal runnable MoonBit project that depends **only** on
-  `moonbit-community/treesitter@0.2.0` (no generator dependency) and parses &
+  `moonbit-community/treesitter@0.2.1` (no generator dependency) and parses &
   evaluates arithmetic expressions.
 
 ## Run
