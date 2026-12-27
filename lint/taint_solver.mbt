@@ -69,19 +69,28 @@ fn TaintSet::union(self : TaintSet, other : TaintSet) -> TaintSet {
   }
   let out = self.facts.copy()
   for f in other.facts {
-    if out.length() >= max_taint_facts {
-      break
+    if out.contains(f) {
+      continue
     }
-    if !out.contains(f) {
+    if out.length() < max_taint_facts {
       out.push(f)
+    } else {
+      // Conservatively widen overflow into the last summary slot so no
+      // incoming label is ever silently dropped.
+      let last = out[out.length() - 1]
+      out[out.length() - 1] = {
+        source_idx: last.source_idx,
+        labels: last.labels | f.labels,
+      }
     }
   }
   { facts: out, }
 }
 
 ///|
-/// Combine two taint sets in a single computation (e.g. `a + b`), preserving
-/// individual facts and adding merged label combinations for multi-label rules.
+/// Combine two taint sets in a single computation (e.g. `a + b`), always
+/// preserving all individual facts and a combined-labels summary so multi-arg
+/// calls with many distinct labels never lose any label at the fact limit.
 fn TaintSet::combine(self : TaintSet, other : TaintSet) -> TaintSet {
   if self.facts.is_empty() {
     return other
@@ -90,10 +99,37 @@ fn TaintSet::combine(self : TaintSet, other : TaintSet) -> TaintSet {
     return self
   }
   let out = self.union(other).facts
+  let mut all_labels = 0UL
+  for f in self.facts {
+    all_labels = all_labels | f.labels
+  }
+  for f in other.facts {
+    all_labels = all_labels | f.labels
+  }
+  let combined_all : TaintFact = {
+    source_idx: self.facts[0].source_idx,
+    labels: all_labels,
+  }
+  if !out.contains(combined_all) {
+    if out.length() < max_taint_facts {
+      out.push(combined_all)
+    } else {
+      let last = out[out.length() - 1]
+      out[out.length() - 1] = {
+        source_idx: last.source_idx,
+        labels: last.labels | all_labels,
+      }
+    }
+  }
+  // Reserve headroom for individual facts when adding pairwise combinations.
+  let pair_cap = max_taint_facts - 8
   for a in self.facts {
+    if out.length() >= pair_cap {
+      break
+    }
     for b in other.facts {
-      if out.length() >= max_taint_facts {
-        return { facts: out, }
+      if out.length() >= pair_cap {
+        break
       }
       let merged : TaintFact = {
         source_idx: a.source_idx,
@@ -487,7 +523,13 @@ fn AbsVal::write_path(
   if effective_strong &&
     updated.collapse_local().is_empty() &&
     updated.objects.is_empty() {
-    next_fields.remove(step)
+    // Keep clean `Index(_)` entries so `IndexFromEnd`/`Rest` preserve exact
+    // array length after overwriting a trailing element with a clean value.
+    if step is Index(_) {
+      next_fields[step] = AbsVal::empty()
+    } else {
+      next_fields.remove(step)
+    }
     if !self.direct.is_empty() {
       next_clean[step] = ()
     }
@@ -499,7 +541,14 @@ fn AbsVal::write_path(
     }
   } else {
     next_fields[step] = updated
-    next_clean.remove(step)
+    // Any strong write on a tainted parent marks the field as overriding the
+    // parent's inherited `direct` taint (including clean heap references like
+    // `r.secret = public_value()`).
+    if effective_strong && !self.direct.is_empty() {
+      next_clean[step] = ()
+    } else {
+      next_clean.remove(step)
+    }
   }
   { ..self, fields: next_fields, clean_overrides: next_clean, }
 }
@@ -1094,6 +1143,72 @@ fn ProcEvents::check_sinks(
 }
 
 ///|
+/// Write a newly allocated object at site `dst`. If `dst` already exists in
+/// `self.heap` (re-executing inside a loop while a previous instance may still
+/// be referenced by a loop-carried variable), weakly join instead of erasing
+/// the previous iteration's object.
+fn DataflowState::write_alloc(
+  self : DataflowState,
+  dst : Int32,
+  obj_val : AbsVal,
+) -> Unit {
+  match self.heap.get(dst) {
+    Some(prev) => self.heap[dst] = prev.join(obj_val, 0, self.heap)
+    None => self.heap[dst] = obj_val
+  }
+}
+
+///|
+/// Apply matched source facts to `val` without breaking pure heap-reference
+/// aliasing: when `val` uniquely references one heap object, update that
+/// object's `direct` taint in place so subsequent side-effect sanitizers and
+/// relabeling remain consistent across aliases.
+fn apply_source_to_val(
+  state : DataflowState,
+  val : AbsVal,
+  src : TaintSet,
+) -> AbsVal {
+  if val.is_pure_ref() && val.objects.length() == 1 {
+    let oid = val.objects[0]
+    let cur_h = state.heap.get(oid).unwrap_or(AbsVal::empty())
+    state.heap[oid] = { ..cur_h, direct: src, }
+    val
+  } else {
+    { ..val, direct: src, }
+  }
+}
+
+///|
+/// Apply `by-side-effect` sources and sanitizers anchored at a non-call
+/// statement span (e.g. `let $STATUS = fill_secret($BUF)` focused on `$BUF`).
+fn apply_site_side_effects(
+  site_span : (Int32, Int32),
+  state : DataflowState,
+  cfg : Cfg,
+  events : ProcEvents,
+  budget : Budget,
+) -> Unit raise BudgetExceeded {
+  if events.side_effect_sources_by_site.get(site_span) is Some(src_list) {
+    for sm in src_list {
+      budget.step()
+      let target_span = (sm.range.start, sm.range.end)
+      if cfg.places_by_span.get(target_span) is Some(place) {
+        apply_side_effect_source_to_place(state, sm, place, events.label_bits)
+      }
+    }
+  }
+  if events.side_effect_sanitizers_by_site.get(site_span) is Some(san_list) {
+    for san in san_list {
+      budget.step()
+      let target_span = (san.range.start, san.range.end)
+      if cfg.places_by_span.get(target_span) is Some(place) {
+        state.mutate_place_by_side_effect(place, AbsVal::empty(), true)
+      }
+    }
+  }
+}
+
+///|
 /// Apply propagators anchored at a non-call statement/expression span (such as
 /// `let $V = $BUF..write_string($DATA)` or `$X = $Y`). Returns updated value.
 fn apply_site_propagators(
@@ -1114,6 +1229,9 @@ fn apply_site_propagators(
     let from_val = if span_equals(prop.from_span, site_span) {
       Some(out_val)
     } else if values_by_span.get(prop.from_span) is Some(v) {
+      Some(v)
+    } else if cfg.values_by_span.get(prop.from_span) is Some(vid) &&
+      state.values.get(vid) is Some(v) {
       Some(v)
     } else if cfg.places_by_span.get(prop.from_span) is Some(fp) {
       Some(state.read_place(fp))
@@ -1213,6 +1331,9 @@ fn transfer_block(
           budget,
         )
         if matched {
+          // Do not mutate the loaded object's heap entry on a read (e.g.
+          // reading `raw` inside a non-exact source `approve(raw)` must not
+          // retroactively relabel `raw` itself).
           val = { ..val, direct: src, }
         }
         if events.is_sanitized(span, budget) {
@@ -1244,11 +1365,12 @@ fn transfer_block(
           budget,
         )
         if matched {
-          val = { ..val, direct: src, }
+          val = apply_source_to_val(state, val, src)
         }
         if events.is_sanitized(span, budget) {
           val = AbsVal::empty()
         }
+        apply_site_side_effects(span, state, cfg, events, budget)
         if collect_findings {
           events.check_sinks(
             span,
@@ -1275,12 +1397,13 @@ fn transfer_block(
           budget,
         )
         if matched {
-          val = { ..val, direct: src, }
+          val = apply_source_to_val(state, val, src)
         }
         if events.is_sanitized(span, budget) {
           val = AbsVal::empty()
         }
         state.write_place(place, val, true)
+        apply_site_side_effects(span, state, cfg, events, budget)
         if collect_findings {
           events.check_sinks(
             span,
@@ -1315,6 +1438,7 @@ fn transfer_block(
         }
         combined = AbsVal::from_taint(acc)
         state.write_place(place, combined, true)
+        apply_site_side_effects(span, state, cfg, events, budget)
         if collect_findings {
           events.check_sinks(span, acc, false, findings, budget)
         }
@@ -1370,10 +1494,14 @@ fn transfer_block(
         let mut overflow = TaintSet::empty()
         for entry in fields {
           let fv = state.values.get(entry.1).unwrap_or(AbsVal::empty())
-          if map.length() >= max_fields_per_value {
+          if map.length() >= max_fields_per_value && !map.contains(entry.0) {
             overflow = overflow.union(state.collapse_val(fv))
           } else {
-            map[entry.0] = fv.truncate(1)
+            let truncated = fv.truncate(1)
+            match map.get(entry.0) {
+              Some(prev) => map[entry.0] = prev.join(truncated, 1, state.heap)
+              None => map[entry.0] = truncated
+            }
           }
         }
         let mut obj_val : AbsVal = {
@@ -1396,7 +1524,7 @@ fn transfer_block(
         if events.is_sanitized(span, budget) {
           obj_val = AbsVal::empty()
         }
-        state.heap[dst] = obj_val
+        state.write_alloc(dst, obj_val)
         let val = AbsVal::empty().with_object(dst)
         if collect_findings {
           events.check_sinks(
@@ -1443,7 +1571,7 @@ fn transfer_block(
         if events.is_sanitized(span, budget) {
           obj_val = AbsVal::empty()
         }
-        state.heap[dst] = obj_val
+        state.write_alloc(dst, obj_val)
         let val = AbsVal::empty().with_object(dst)
         if collect_findings {
           events.check_sinks(
@@ -1588,6 +1716,11 @@ fn transfer_block(
               from_val = Some(v)
             }
             if from_val is None &&
+              cfg.values_by_span.get(prop.from_span) is Some(vid) &&
+              state.values.get(vid) is Some(v) {
+              from_val = Some(v)
+            }
+            if from_val is None &&
               cfg.places_by_span.get(prop.from_span) is Some(fp) {
               from_val = Some(state.read_place(fp))
             }
@@ -1703,7 +1836,7 @@ fn transfer_block(
         } else {
           match info.result {
             ReturnValue => {
-              state.heap[dst] = ret_obj
+              state.write_alloc(dst, ret_obj)
               AbsVal::empty().with_object(dst)
             }
             ReceiverValue => {
@@ -1850,6 +1983,96 @@ fn solve_proc_taint(
 }
 
 ///|
+/// Prefix-max sorted interval index for O(log M + K) budgeted range overlap
+/// queries per procedure.
+priv struct SpanIndex[T] {
+  items : Array[(Int32, Int32, T)]
+  prefix_max_end : Array[Int32]
+}
+
+///|
+fn[T] SpanIndex::build(entries : Array[(Int32, Int32, T)]) -> SpanIndex[T] {
+  entries.sort_by((a, b) => {
+    if a.0 != b.0 {
+      a.0.compare(b.0)
+    } else {
+      a.1.compare(b.1)
+    }
+  })
+  let prefix_max_end = Array::make(entries.length(), 0)
+  let mut cur_max = -1
+  for i, entry in entries {
+    if entry.1 > cur_max {
+      cur_max = entry.1
+    }
+    prefix_max_end[i] = cur_max
+  }
+  { items: entries, prefix_max_end, }
+}
+
+///|
+fn[T] SpanIndex::upper_bound_start(self : SpanIndex[T], limit : Int32) -> Int32 {
+  let mut lo = 0
+  let mut hi = self.items.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if self.items[mid].0 <= limit {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
+}
+
+///|
+fn[T] SpanIndex::has_overlap(
+  self : SpanIndex[T],
+  p_start : Int32,
+  p_end : Int32,
+  budget : Budget,
+) -> Bool raise BudgetExceeded {
+  let hi = self.upper_bound_start(p_end)
+  for i in hi>..0 {
+    if self.prefix_max_end[i] < p_start {
+      break
+    }
+    budget.step()
+    if self.items[i].1 >= p_start {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn[T] SpanIndex::query_overlapping(
+  self : SpanIndex[T],
+  p_start : Int32,
+  p_end : Int32,
+  budget : Budget,
+  on_match : (T) -> Unit,
+) -> Unit raise BudgetExceeded {
+  let hi = self.upper_bound_start(p_end)
+  for i in hi>..0 {
+    if self.prefix_max_end[i] < p_start {
+      break
+    }
+    budget.step()
+    if self.items[i].1 >= p_start {
+      on_match(self.items[i].2)
+    }
+  }
+}
+
+///|
+fn range_envelope(r : Range) -> (Int32, Int32) {
+  let s = if r.start < r.match_start { r.start } else { r.match_start }
+  let e = if r.end > r.match_end { r.end } else { r.match_end }
+  (s, e)
+}
+
+///|
 /// Evaluate a `TaintSpec` rule on the file's `SyntaxTree` via its `FlowProgram`.
 fn Evaluation::taint(
   self : Evaluation,
@@ -1871,63 +2094,92 @@ fn Evaluation::taint(
     }
   }
 
-  let sources : Array[SourceMatch] = []
+  let source_entries : Array[(Int32, Int32, SourceMatch)] = []
   for idx, s in spec.sources {
     let label_bit = bit_for(s.label)
     for r in self.formula(s.formula) {
-      sources.push({ source_idx: idx, spec: s, label_bit, range: r, })
+      let (env_s, env_e) = range_envelope(r)
+      source_entries.push(
+        (env_s, env_e, { source_idx: idx, spec: s, label_bit, range: r, }),
+      )
     }
   }
-  if sources.is_empty() {
+  if source_entries.is_empty() {
     return []
   }
-  let sinks : Array[SinkMatch] = []
+  let sink_entries : Array[(Int32, Int32, SinkMatch)] = []
   for s in spec.sinks {
     for r in self.formula(s.formula) {
-      sinks.push({ spec: s, range: r, })
+      sink_entries.push((r.start, r.end, { spec: s, range: r, }))
     }
   }
-  if sinks.is_empty() {
+  if sink_entries.is_empty() {
     return []
   }
   guard self.tree.flow_program_bounded(self.language, self.budget)
     is Some(program) else {
     return []
   }
-  let sanitizers : Array[SanitizerMatch] = []
+  let sanitizer_entries : Array[(Int32, Int32, SanitizerMatch)] = []
   for s in spec.sanitizers {
     for r in self.formula(s.formula) {
-      sanitizers.push({ spec: s, range: r, })
+      let (env_s, env_e) = range_envelope(r)
+      sanitizer_entries.push((env_s, env_e, { spec: s, range: r, }))
     }
   }
-  let propagators : Array[PropagatorMatch] = []
+  let propagator_entries : Array[(Int32, Int32, PropagatorMatch)] = []
   for p in spec.propagators {
     for r in self.formula(p.formula) {
       guard r.bindings.get(p.from) is Some(fb) else { continue }
       guard r.bindings.get(p.to) is Some(tb) else { continue }
-      propagators.push({
-        spec: p,
-        range: r,
-        from_span: (fb.start, fb.end),
-        to_span: (tb.start, tb.end),
-      })
+      propagator_entries.push(
+        (
+          r.match_start,
+          r.match_end,
+          {
+            spec: p,
+            range: r,
+            from_span: (fb.start, fb.end),
+            to_span: (tb.start, tb.end),
+          },
+        ),
+      )
     }
   }
+  let source_idx = SpanIndex::build(source_entries)
+  let sink_idx = SpanIndex::build(sink_entries)
+  let sanitizer_idx = SpanIndex::build(sanitizer_entries)
+  let propagator_idx = SpanIndex::build(propagator_entries)
   let findings : Array[Range] = []
   for proc in program.procs {
+    self.budget.step()
     let p_start = proc.origin.start
     let p_end = proc.origin.end
-    // Skip procedures that contain no sink matches (on-demand CFG building).
-    let has_sink = sinks
-      .iter()
-      .any(s => s.range.start >= p_start && s.range.end <= p_end)
-    if !has_sink {
+    // O(log M + K) budgeted check to skip procedures without sinks.
+    if !sink_idx.has_overlap(p_start, p_end, self.budget) {
       continue
     }
+    let proc_sources : Array[SourceMatch] = []
+    source_idx.query_overlapping(p_start, p_end, self.budget, sm => {
+      proc_sources.push(sm)
+    })
+    let proc_sinks : Array[SinkMatch] = []
+    sink_idx.query_overlapping(p_start, p_end, self.budget, sm => {
+      proc_sinks.push(sm)
+    })
+    let proc_sanitizers : Array[SanitizerMatch] = []
+    sanitizer_idx.query_overlapping(p_start, p_end, self.budget, san => {
+      proc_sanitizers.push(san)
+    })
+    let proc_propagators : Array[PropagatorMatch] = []
+    propagator_idx.query_overlapping(p_start, p_end, self.budget, prop => {
+      proc_propagators.push(prop)
+    })
     let proc_events = build_proc_events(
-      p_start, p_end, sources, sinks, sanitizers, propagators, label_bits,
+      p_start, p_end, proc_sources, proc_sinks, proc_sanitizers, proc_propagators,
+      label_bits,
     )
-    let cfg = Cfg::build(proc, self.budget)
+    let cfg = Cfg::build(proc, proc_events.propagators_by_site, self.budget)
     solve_proc_taint(cfg, proc_events, self.budget, findings)
   }
   findings

@@ -286,6 +286,13 @@ fn FlowBuilder::with_budget(budget : Budget) -> FlowBuilder {
 }
 
 ///|
+/// Mark lowering as incomplete/abandoned (e.g. when recursion depth exceeds
+/// safety limits) so callers report the rule as abandoned instead of clean.
+pub fn FlowBuilder::abandon(self : FlowBuilder) -> Unit {
+  self.abandoned = true
+}
+
+///|
 /// Charge one lowering step against the active analysis budget. Returns `false`
 /// once the budget is exhausted so adapters stop lowering promptly.
 pub fn FlowBuilder::step(self : FlowBuilder) -> Bool {

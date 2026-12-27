@@ -67,6 +67,9 @@ priv struct Cfg {
   /// Source byte span -> `Place` index built during lowering so `GuardPass`
   /// and `Call` side-effect / propagator targets resolve across basic blocks.
   places_by_span : Map[(Int32, Int32), Place]
+  /// Source byte span -> SSA value ID index for cross-block propagator operand
+  /// lookup.
+  values_by_span : Map[(Int32, Int32), Int32]
   /// SSA temporary value IDs live at the exit of each basic block.
   live_out_values : Array[Array[Int32]]
 }
@@ -511,15 +514,19 @@ fn CfgBuilder::lower_sequence(
         if !self.terminated {
           match self.find_loop(label) {
             Some(lp) =>
-              // Simultaneous update for loop binders (`continue a, b`).
+              // Evaluate continuation arguments first, run current-iteration
+              // defers with the current bindings, and ONLY THEN commit the
+              // next-iteration binder values (`continue a, b`).
               if !vals.is_empty() && !lp.matrix_locals.is_empty() {
-                for j, local_id in lp.matrix_locals {
-                  if vals.get(j) is Some(v) {
-                    self.emit(Store(Place::local_var(local_id), v, c_origin))
-                  }
-                }
                 self.emit_cleanups_down_to(lp.cleanup_depth, false)
-                self.terminate(Jump(lp.explicit_continue_target))
+                if !self.terminated {
+                  for j, local_id in lp.matrix_locals {
+                    if vals.get(j) is Some(v) {
+                      self.emit(Store(Place::local_var(local_id), v, c_origin))
+                    }
+                  }
+                  self.terminate(Jump(lp.explicit_continue_target))
+                }
               } else {
                 self.emit_cleanups_down_to(lp.cleanup_depth, false)
                 self.terminate(Jump(lp.continue_target))
@@ -1191,7 +1198,11 @@ fn CfgBuilder::lower_expr(
 }
 
 ///|
-fn Cfg::build(proc : FlowProc, budget : Budget) -> Cfg raise BudgetExceeded {
+fn Cfg::build(
+  proc : FlowProc,
+  propagators_by_site : Map[(Int32, Int32), Array[PropagatorMatch]],
+  budget : Budget,
+) -> Cfg raise BudgetExceeded {
   let builder : CfgBuilder = {
     proc,
     budget,
@@ -1244,21 +1255,55 @@ fn Cfg::build(proc : FlowProc, budget : Budget) -> Cfg raise BudgetExceeded {
       Return | Raise | Stop => ()
     }
   }
-  let live_out_values = compute_live_out_values(builder.blocks, budget)
+  let values_by_span : Map[(Int32, Int32), Int32] = Map([])
+  for block in builder.blocks {
+    for inst in block.insts {
+      match inst {
+        Const(dst, o)
+        | Load(dst, _, o)
+        | BindAnchor(dst, _, o)
+        | Project(dst, _, _, o)
+        | Aggregate(dst, _, o)
+        | StructUpdate(dst, _, _, o)
+        | Compute(dst, _, o) =>
+          if o.start < o.end {
+            values_by_span[(o.start, o.end)] = dst
+          }
+        Call(dst, info) =>
+          if info.origin.start < info.origin.end {
+            values_by_span[(info.origin.start, info.origin.end)] = dst
+          }
+        Store(_, _, _)
+        | CompoundStore(_, _, _)
+        | CheckSink(_, _)
+        | BindParam(_, _)
+        | GuardPass(_) => ()
+      }
+    }
+  }
+  let live_out_values = compute_live_out_values(
+    builder.blocks,
+    values_by_span,
+    propagators_by_site,
+    budget,
+  )
   {
     entry,
     blocks: builder.blocks,
     places_by_span: builder.places_by_span,
+    values_by_span,
     live_out_values,
   }
 }
 
 ///|
 /// Backward liveness analysis over SSA temporary value IDs so dataflow states
-/// drop dead temporaries at every block boundary instead of growing
-/// quadratically across long control-flow chains.
+/// drop dead temporaries at every block boundary while retaining any SSA values
+/// needed by cross-block `pattern-propagators`.
 fn compute_live_out_values(
   blocks : Array[BasicBlock],
+  values_by_span : Map[(Int32, Int32), Int32],
+  propagators_by_site : Map[(Int32, Int32), Array[PropagatorMatch]],
   budget : Budget,
 ) -> Array[Array[Int32]] raise BudgetExceeded {
   let n = blocks.length()
@@ -1273,33 +1318,51 @@ fn compute_live_out_values(
       }
     }
 
+    fn use_site_propagators(o : Origin) {
+      if o.start < o.end &&
+        propagators_by_site.get((o.start, o.end)) is Some(props) {
+        for prop in props {
+          if values_by_span.get(prop.from_span) is Some(v) {
+            use_val(v)
+          }
+        }
+      }
+    }
+
     for inst in block.insts {
       budget.step()
       match inst {
         Const(dst, _) | Load(dst, _, _) => defs[dst] = ()
-        Store(_, src, _) | CompoundStore(_, src, _) | CheckSink(src, _) =>
+        Store(_, src, o) | CompoundStore(_, src, o) => {
           use_val(src)
-        BindAnchor(dst, src, _) | Project(dst, src, _, _) => {
+          use_site_propagators(o)
+        }
+        CheckSink(src, _) => use_val(src)
+        BindAnchor(dst, src, o) | Project(dst, src, _, o) => {
           use_val(src)
+          use_site_propagators(o)
           defs[dst] = ()
         }
-        Aggregate(dst, fields, _) => {
+        Aggregate(dst, fields, o) => {
           for f in fields {
             use_val(f.1)
           }
+          use_site_propagators(o)
           defs[dst] = ()
         }
-        StructUpdate(dst, base, fields, _) => {
+        StructUpdate(dst, base, fields, o) => {
           use_val(base)
           for f in fields {
             use_val(f.1)
           }
+          use_site_propagators(o)
           defs[dst] = ()
         }
-        Compute(dst, args, _) => {
+        Compute(dst, args, o) => {
           for a in args {
             use_val(a)
           }
+          use_site_propagators(o)
           defs[dst] = ()
         }
         Call(dst, info) => {
@@ -1309,6 +1372,7 @@ fn compute_live_out_values(
           for a in info.args {
             use_val(a.value)
           }
+          use_site_propagators(info.origin)
           defs[dst] = ()
         }
         BindParam(_, _) | GuardPass(_) => ()

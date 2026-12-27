@@ -12,7 +12,7 @@ fn init {
 }
 
 ///|
-let max_lower_depth = 128
+let max_lower_depth = 256
 
 ///|
 priv struct MoonbitLower {
@@ -72,35 +72,6 @@ fn MoonbitLower::forwarded_arg_origin(
   let name_len = name.length()
   let end = if o.start + name_len <= o.end { o.start + name_len } else { o.end }
   { raw: o.raw, start: o.start, end, }
-}
-
-///|
-fn MoonbitLower::has_dynamic_index(self : MoonbitLower, node : Int32) -> Bool {
-  let cur = self.unwrap_expr(node)
-  match self.tree.kind(cur) {
-    "left_value" =>
-      match self.tree.named_children(cur).get(0) {
-        Some(inner) => self.has_dynamic_index(inner)
-        None => false
-      }
-    "access_expression" =>
-      match self.tree.named_children(cur).get(0) {
-        Some(base) => self.has_dynamic_index(base)
-        None => false
-      }
-    "array_access_expression" => {
-      let named = self.tree.named_children(cur)
-      if named.get(0) is Some(base) && self.has_dynamic_index(base) {
-        return true
-      }
-      if named.get(1) is Some(raw_idx) {
-        self.tree.kind(self.unwrap_expr(raw_idx)) != "integer_literal"
-      } else {
-        true
-      }
-    }
-    _ => false
-  }
 }
 
 ///|
@@ -1020,7 +991,11 @@ fn MoonbitLower::lower_case_clause(
 
 ///|
 fn MoonbitLower::lower_expr(self : MoonbitLower, node : Int32) -> Int32 {
-  if self.depth >= max_lower_depth || !self.builder.step() {
+  if self.depth >= max_lower_depth {
+    self.builder.abandon()
+    return self.builder.expr(Literal(self.tree.origin(node)))
+  }
+  if !self.builder.step() {
     return self.builder.expr(Literal(self.tree.origin(node)))
   }
   self.depth += 1
@@ -1075,11 +1050,9 @@ fn MoonbitLower::lower_expr_inner(self : MoonbitLower, node : Int32) -> Int32 {
         None => self.builder.expr(Literal(origin))
       }
     "access_expression" => {
-      if !self.has_dynamic_index(cur) {
-        if self.try_extract_place(cur) is Some(place) {
-          return self.builder.expr(Read(place, origin))
-        }
-      }
+      // Always lower recursively through `Project` so intermediate accesses
+      // (e.g. `$X.secret` in `x.secret.data`) and dynamic nested indices
+      // (`items[get_index(secret)].secret`) are evaluated for taint events.
       let named = self.tree.named_children(cur)
       guard named.length() >= 2 else {
         return self.builder.expr(Literal(origin))
@@ -1123,12 +1096,6 @@ fn MoonbitLower::lower_expr_inner(self : MoonbitLower, node : Int32) -> Int32 {
           return self.builder.expr(Literal(origin))
         }
         let idx_node = self.unwrap_expr(named[1])
-        if self.tree.kind(idx_node) == "integer_literal" {
-          match self.try_extract_place(cur) {
-            Some(place) => return self.builder.expr(Read(place, origin))
-            None => ()
-          }
-        }
         let base = self.lower_expr(named[0])
         let idx_e = self.lower_expr(idx_node)
         let proj = if self.tree.kind(idx_node) == "integer_literal" {
@@ -1865,18 +1832,10 @@ fn MoonbitLower::lower_apply(self : MoonbitLower, node : Int32) -> Int32 {
 }
 
 ///|
-fn MoonbitLower::lower_dot_apply(
+fn MoonbitLower::lower_dot_apply_args(
   self : MoonbitLower,
-  node : Int32,
-  result : @lint.CallResult,
-) -> Int32 {
-  let named = self.tree.named_children(node)
-  guard named.length() >= 2 else {
-    return self.builder.expr(Literal(self.tree.origin(node)))
-  }
-  let recv_node = named[0]
-  let receiver = self.lower_expr(recv_node)
-  let receiver_place = self.try_extract_place(recv_node)
+  named : Array[Int32],
+) -> Array[@lint.CallArg] {
   let arguments : Array[@lint.CallArg] = []
   for i in 2..<named.length() {
     let c = named[i]
@@ -1925,6 +1884,23 @@ fn MoonbitLower::lower_dot_apply(
       }
     }
   }
+  arguments
+}
+
+///|
+fn MoonbitLower::lower_dot_apply(
+  self : MoonbitLower,
+  node : Int32,
+  result : @lint.CallResult,
+) -> Int32 {
+  let named = self.tree.named_children(node)
+  guard named.length() >= 2 else {
+    return self.builder.expr(Literal(self.tree.origin(node)))
+  }
+  let recv_node = named[0]
+  let receiver = self.lower_expr(recv_node)
+  let receiver_place = self.try_extract_place(recv_node)
+  let arguments = self.lower_dot_apply_args(named)
   self.builder.expr(
     Call({
       callee: None,
@@ -1973,23 +1949,91 @@ fn MoonbitLower::lower_binary(self : MoonbitLower, node : Int32) -> Int32 {
         ),
       )
     "|>" => {
-      // `lhs |> rhs`: pass `lhs` into `rhs`.
+      // `lhs |> f(arg1, ...)` or `lhs |> f`: lower as a single call containing
+      // both the piped argument and any explicit arguments in evaluation order.
       let lhs_val = self.lower_expr(named[0])
       let lhs_place = self.try_extract_place(named[0])
-      let rhs_val = self.lower_expr(named[1])
+      let piped_arg : @lint.CallArg = {
+        value: lhs_val,
+        label: None,
+        place: lhs_place,
+        origin: self.tree.origin(named[0]),
+      }
+      let rhs_node = self.unwrap_expr(named[1])
+      match self.tree.kind(rhs_node) {
+        "apply_expression" => {
+          let rhs_named = self.tree.named_children(rhs_node)
+          if rhs_named.length() >= 2 {
+            let callee_node = self.unwrap_expr(rhs_named[0])
+            let mut args_node = rhs_named[rhs_named.length() - 1]
+            for c in rhs_named {
+              if self.tree.kind(c) == "arguments" {
+                args_node = c
+                break
+              }
+            }
+            let explicit_args = self.lower_arguments(args_node)
+            let arguments = [piped_arg, ..explicit_args]
+            if self.tree.kind(callee_node) == "constructor_expression" {
+              let ctor_name = normalize_ctor_name(self.tree.text(callee_node))
+              let payload_fields : Array[(@lint.Projection, Int32)] = []
+              for i, a in arguments {
+                let step = match a.label {
+                  Some(l) => @lint.Projection::Field(l)
+                  None => Payload(i)
+                }
+                payload_fields.push((step, a.value))
+              }
+              let inner_agg = self.builder.expr(
+                Aggregate(payload_fields, origin),
+              )
+              return self.builder.expr(
+                Aggregate([(Variant(ctor_name), inner_agg)], origin),
+              )
+            }
+            let callee = self.lower_expr(callee_node)
+            return self.builder.expr(
+              Call({
+                callee: Some(callee),
+                receiver: None,
+                receiver_place: None,
+                arguments,
+                result: ReturnValue,
+                may_raise: true,
+                origin,
+              }),
+            )
+          }
+        }
+        "dot_apply_expression" => {
+          let rhs_named = self.tree.named_children(rhs_node)
+          if rhs_named.length() >= 2 {
+            let recv_node = rhs_named[0]
+            let receiver = self.lower_expr(recv_node)
+            let receiver_place = self.try_extract_place(recv_node)
+            let explicit_args = self.lower_dot_apply_args(rhs_named)
+            return self.builder.expr(
+              Call({
+                callee: None,
+                receiver: Some(receiver),
+                receiver_place,
+                arguments: [piped_arg, ..explicit_args],
+                result: ReturnValue,
+                may_raise: true,
+                origin,
+              }),
+            )
+          }
+        }
+        _ => ()
+      }
+      let rhs_val = self.lower_expr(rhs_node)
       self.builder.expr(
         Call({
           callee: Some(rhs_val),
           receiver: None,
           receiver_place: None,
-          arguments: [
-            {
-              value: lhs_val,
-              label: None,
-              place: lhs_place,
-              origin: self.tree.origin(named[0]),
-            },
-          ],
+          arguments: [piped_arg],
           result: ReturnValue,
           may_raise: true,
           origin,
@@ -1997,22 +2041,48 @@ fn MoonbitLower::lower_binary(self : MoonbitLower, node : Int32) -> Int32 {
       )
     }
     "<|" => {
-      let lhs_val = self.lower_expr(named[0])
+      let lhs_node = self.unwrap_expr(named[0])
       let rhs_val = self.lower_expr(named[1])
       let rhs_place = self.try_extract_place(named[1])
+      let piped_arg : @lint.CallArg = {
+        value: rhs_val,
+        label: None,
+        place: rhs_place,
+        origin: self.tree.origin(named[1]),
+      }
+      if self.tree.kind(lhs_node) == "apply_expression" {
+        let lhs_named = self.tree.named_children(lhs_node)
+        if lhs_named.length() >= 2 {
+          let callee_node = self.unwrap_expr(lhs_named[0])
+          let mut args_node = lhs_named[lhs_named.length() - 1]
+          for c in lhs_named {
+            if self.tree.kind(c) == "arguments" {
+              args_node = c
+              break
+            }
+          }
+          let explicit_args = self.lower_arguments(args_node)
+          let callee = self.lower_expr(callee_node)
+          return self.builder.expr(
+            Call({
+              callee: Some(callee),
+              receiver: None,
+              receiver_place: None,
+              arguments: [..explicit_args, piped_arg],
+              result: ReturnValue,
+              may_raise: true,
+              origin,
+            }),
+          )
+        }
+      }
+      let lhs_val = self.lower_expr(lhs_node)
       self.builder.expr(
         Call({
           callee: Some(lhs_val),
           receiver: None,
           receiver_place: None,
-          arguments: [
-            {
-              value: rhs_val,
-              label: None,
-              place: rhs_place,
-              origin: self.tree.origin(named[1]),
-            },
-          ],
+          arguments: [piped_arg],
           result: ReturnValue,
           may_raise: true,
           origin,

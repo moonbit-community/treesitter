@@ -1130,3 +1130,191 @@ test "taint codex round-2 regression: indexed for-in, param aliases, overflow, n
     content="L2: [let-sink] let x = read_secret()",
   )
 }
+
+///|
+test "taint codex round-3 regression: intermediate access, spread join, loop alloc, cross-block prop, continue defer, pipeline, overrides, 8 labels" {
+  // 1. Intermediate field access (`$X.secret` in `x.secret.data` & `x.secret[0]`),
+  //    spread + trailing clean element (`[..a, "clean"]`), loop-carried alloc (`prev = cur`),
+  //    defer before explicit continue, pipeline explicit args (`"public" |> concat(read_secret())`),
+  //    dynamic index beneath constant array projection (`items[get_index(read_secret())][0]`),
+  //    strong clean heap-ref field override (`r.secret = public_value()`),
+  //    and array length preservation after clean write (`a[2] = ""`).
+  let yaml =
+    #|rules:
+    #|  - id: leak
+    #|    mode: taint
+    #|    languages: [moonbit]
+    #|    severity: ERROR
+    #|    message: leak
+    #|    pattern-sources:
+    #|      - pattern: read_secret()
+    #|      - pattern: $X.secret
+    #|    pattern-sinks:
+    #|      - pattern: publish(...)
+    #|      - pattern: get_index(...)
+  let code =
+    #|fn round3(x : Holder, items : Array[Array[String]]) -> Unit {
+    #|  // Intermediate field sources in chained projections
+    #|  publish(x.secret.data)
+    #|  publish(x.secret[0])
+    #|  // Spread followed by clean element retains spread taint
+    #|  let a = [read_secret()]
+    #|  let b = [..a, "clean"]
+    #|  publish(b[0])
+    #|  // Loop-carried object not overwritten by next-iteration allocation
+    #|  let mut prev = Box::{ secret: "" }
+    #|  for i = 0; i < 3; i = i + 1 {
+    #|    let cur = Box::{ secret: "" }
+    #|    publish(prev.secret)
+    #|    cur.secret = read_secret()
+    #|    prev = cur
+    #|  }
+    #|  // Defer runs before explicit continue commits next-iteration values
+    #|  for i = 0, v = read_secret(); i < 3; {
+    #|    defer publish(v)
+    #|    continue i + 1, "clean"
+    #|  }
+    #|  // Pipeline passes both piped value and explicit arguments
+    #|  publish("public" |> concat(read_secret()))
+    #|  // Dynamic index beneath constant array projection is evaluated
+    #|  ignore(items[get_index(read_secret())][0])
+    #|  // Strong field write with clean heap-returning call overrides parent taint
+    #|  let r = read_secret()
+    #|  r.field = public_value()
+    #|  publish(r.field)
+    #|  // Clean trailing element write preserves array length for IndexFromEnd
+    #|  let arr = ["x", read_secret(), ""]
+    #|  arr[2] = ""
+    #|  match arr {
+    #|    [.., last] => publish(last)
+    #|    _ => ()
+    #|  }
+    #|  match arr {
+    #|    [.., second, _] => publish(second)
+    #|    _ => ()
+    #|  }
+    #|}
+  inspect(
+    moonbit_taint_findings(yaml, code).join("\n"),
+    content=(
+      #|L3: [leak] publish(x.secret.data)
+      #|L4: [leak] publish(x.secret[0])
+      #|L8: [leak] publish(b[0])
+      #|L13: [leak] publish(prev.secret)
+      #|L19: [leak] publish(v)
+      #|L23: [leak] publish("public" |> concat(read_secret()))
+      #|L25: [leak] get_index(read_secret())
+      #|L38: [leak] publish(second)
+    ),
+  )
+
+  // 2. Cross-block propagator with `defer` splitting the block, binding-source
+  //    alias consistency after `clean(b)`, and non-call binding `by-side-effect: only`.
+  let yaml2 =
+    #|rules:
+    #|  - id: cross-block
+    #|    mode: taint
+    #|    languages: [moonbit]
+    #|    severity: ERROR
+    #|    message: leak
+    #|    pattern-sources:
+    #|      - pattern: read_secret()
+    #|      - patterns:
+    #|          - pattern: let $X = make_tainted()
+    #|          - focus-metavariable: $X
+    #|      - by-side-effect: only
+    #|        patterns:
+    #|          - pattern: let $STATUS = fill_buf($BUF)
+    #|          - focus-metavariable: $BUF
+    #|    pattern-sanitizers:
+    #|      - by-side-effect: true
+    #|        patterns:
+    #|          - pattern: clean($X)
+    #|          - focus-metavariable: $X
+    #|    pattern-propagators:
+    #|      - pattern: let $V = $BUF..write_string($DATA)
+    #|        from: $DATA
+    #|        to: $BUF
+    #|    pattern-sinks:
+    #|      - pattern: publish(...)
+  let code2 =
+    #|fn cross_block_cases() -> Unit {
+    #|  // Propagator operand survives CFG block split caused by `defer`
+    #|  defer log("done")
+    #|  let buf = StringBuilder()
+    #|  let v = buf..write_string(read_secret())
+    #|  ignore(v)
+    #|  publish(buf.to_string())
+    #|  // Focused binding source remains consistent across aliases after `clean(b)`
+    #|  let a = make_tainted()
+    #|  let b = a
+    #|  clean(b)
+    #|  publish(a)
+    #|  // Side-effect source anchored on `let` binding
+    #|  let out = make_buf()
+    #|  let status = fill_buf(out)
+    #|  publish(status)
+    #|  publish(out)
+    #|}
+  inspect(
+    moonbit_taint_findings(yaml2, code2).join("\n"),
+    content=(
+      #|L7: [cross-block] publish(buf.to_string())
+      #|L17: [cross-block] publish(out)
+    ),
+  )
+
+  // 3. Eight independently labeled arguments in one call never drop the 8th label
+  let yaml_8 =
+    #|rules:
+    #|  - id: eight-labels
+    #|    mode: taint
+    #|    languages: [moonbit]
+    #|    severity: ERROR
+    #|    message: leak
+    #|    pattern-sources:
+    #|      - label: L1
+    #|        pattern: a()
+    #|      - label: L2
+    #|        pattern: b()
+    #|      - label: L3
+    #|        pattern: c()
+    #|      - label: L4
+    #|        pattern: d()
+    #|      - label: L5
+    #|        pattern: e()
+    #|      - label: L6
+    #|        pattern: f()
+    #|      - label: L7
+    #|        pattern: g()
+    #|      - label: L8
+    #|        pattern: h()
+    #|    pattern-sinks:
+    #|      - requires: L8
+    #|        pattern: publish(...)
+  let code_8 =
+    #|fn eight() -> Unit {
+    #|  publish(a(), b(), c(), d(), e(), f(), g(), h())
+    #|}
+  inspect(
+    moonbit_taint_findings(yaml_8, code_8).join("\n"),
+    content="L2: [eight-labels] publish(a(), b(), c(), d(), e(), f(), g(), h())",
+  )
+
+  // 4. Reaching lowering recursion depth cap marks rule abandoned (incomplete)
+  let sb = StringBuilder()
+  sb.write_string("fn deep_expr() -> Unit {\n  publish(read_secret()")
+  for _ in 0..<270 {
+    sb.write_string(" + \"x\"")
+  }
+  sb.write_string(")\n}\n")
+  let loaded = @rules.load(yaml, [@moonbit.moonbit])
+  assert_eq(loaded.errors, [])
+  let tree = @lint.SyntaxTree::parse(
+    @moonbit.moonbit,
+    (@moonbit.moonbit.grammars[0].1)(),
+    @utf8.encode(sb.to_string()),
+  ).unwrap()
+  let out = @lint.check_file(tree, loaded.rules)
+  assert_eq(out.abandoned.map(r => r.id), ["leak"])
+}

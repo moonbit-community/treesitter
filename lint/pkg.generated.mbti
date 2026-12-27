@@ -149,6 +149,7 @@ pub(all) struct FlowArm {
 
 type FlowBuilder
 pub fn FlowBuilder::FlowBuilder() -> Self
+pub fn FlowBuilder::abandon(Self) -> Unit
 pub fn FlowBuilder::begin_proc(Self, String, Origin) -> Unit
 pub fn FlowBuilder::declare_local(Self, String) -> Int32
 pub fn FlowBuilder::declare_param(Self, String, Origin, default_expr? : Int32) -> Int32
