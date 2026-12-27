@@ -91,6 +91,8 @@ pub fn Rule::not_equal(Self, Self) -> Bool
 #deprecated
 pub fn Rule::to_json(Self) -> @json.Json
 pub fn Rule::to_repr(Self) -> @debug.Repr
+pub impl Add for Rule
+pub impl BitOr for Rule
 pub impl @json.ToJson for Rule
 
 // Type aliases

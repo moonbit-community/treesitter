@@ -64,3 +64,27 @@ pub fn prec_left(rule : Rule, value~ : Int32 = 0) -> Rule {
 pub fn prec_right(rule : Rule, value~ : Int32 = 0) -> Rule {
   PrecRight(Integer(value), rule)
 }
+
+///|
+/// Sequence two rules, flattening nested `Seq` nodes so `a + b + c` folds into
+/// `Seq([a, b, c])`.
+pub impl Add for Rule with fn add(self, other) {
+  match (self, other) {
+    (Seq(a), Seq(b)) => Seq([..a, ..b])
+    (Seq(a), b) => Seq([..a, b])
+    (a, Seq(b)) => Seq([a, ..b])
+    (a, b) => Seq([a, b])
+  }
+}
+
+///|
+/// Alternate two rules, flattening nested `Choice` nodes so `a | b | c` folds
+/// into `Choice([a, b, c])`.
+pub impl BitOr for Rule with fn lor(self, other) {
+  match (self, other) {
+    (Choice(a), Choice(b)) => Choice([..a, ..b])
+    (Choice(a), b) => Choice([..a, b])
+    (a, Choice(b)) => Choice([a, ..b])
+    (a, b) => Choice([a, b])
+  }
+}
