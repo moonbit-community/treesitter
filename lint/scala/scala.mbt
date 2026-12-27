@@ -152,13 +152,13 @@ fn is_name_char(c : UInt16) -> Bool {
 /// Strings, comments, characters, backtick identifiers and words in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', '"', '"', ..] => {
       let end = triple_string_end(text, start)
       Some(
@@ -199,7 +199,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
         end += 1
       }
       // Interpolated strings like `s"..."`, `raw"""..."""`.
-      match text.clamped_view(start=end) {
+      match text[end:] {
         ['"', '"', '"', ..] => Some(Opaque(triple_string_end(text, end)))
         ['"', ..] => Some(Opaque(string_end(text, end).0))
         _ => Some(Opaque(end))
@@ -226,7 +226,7 @@ fn string_end(text : String, start : Int32) -> (Int32, Bool) {
 fn triple_string_end(text : String, start : Int32) -> Int32 {
   let mut i = start + 3
   while i < text.length() {
-    if text.clamped_view(start=i).has_prefix("\"\"\"") {
+    if text[i:].has_prefix("\"\"\"") {
       i += 3
       while i < text.length() && text[i] == '"' {
         i += 1
@@ -243,7 +243,7 @@ fn block_comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
   while i < text.length() {
-    let next = text.clamped_view(start=i, end=i + 2)
+    let next = text[i:i + 2]
     if next == "/*" {
       depth += 1
       i += 2

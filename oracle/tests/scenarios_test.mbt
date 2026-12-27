@@ -543,7 +543,7 @@ async test "parsing with encodings (json, c)" {
           (0, 0)
         }
       },
-      (offset, _) => utf32.clamped_view(start=offset),
+      (offset, _) => utf32[offset:],
     )
     .unwrap()
   out.write_string(
@@ -553,7 +553,7 @@ async test "parsing with encodings (json, c)" {
   let tree = parser
     .parse_custom_encoding(
       bytes => if bytes.length() > 0 { (bytes[0].to_int(), 1) } else { (0, 0) },
-      (offset, _) => latin1.clamped_view(start=offset),
+      (offset, _) => latin1[offset:],
     )
     .unwrap()
   out.write_string("latin1 \{tree.root_node().to_sexp()}\n")
@@ -711,7 +711,7 @@ async test "parsing_with_progress_callback (json)" {
   for reset in [false, true] {
     let mut calls = 0
     let tree = parser.parse_with_options(
-      (offset, _) => code.clamped_view(start=offset),
+      (offset, _) => code[offset:],
       options=ParseOptions(progress_callback=_ => {
         calls += 1
         if calls > 1 {
@@ -733,7 +733,7 @@ async test "parsing_with_progress_callback (json)" {
   let source = utf8("[\{numbers}]")
   ignore(
     parser.parse_with_options(
-      (offset, _) => source.clamped_view(start=offset),
+      (offset, _) => source[offset:],
       options=ParseOptions(progress_callback=p => {
         offsets.push((p.current_byte_offset(), p.has_error()))
         Continue

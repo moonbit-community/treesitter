@@ -151,7 +151,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   }
 
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -234,7 +234,7 @@ fn block_comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
   while i < text.length() {
-    let next = text.clamped_view(start=i, end=i + 2)
+    let next = text[i:i + 2]
     if next == "{-" {
       depth += 1
       i += 2

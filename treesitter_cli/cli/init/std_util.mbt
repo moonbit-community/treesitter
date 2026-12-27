@@ -75,11 +75,7 @@ fn rust_lines(s : String) -> Array[String] {
 /// whitespace-only).
 fn indoc(s : String) -> String {
   let ignore_first_line = s.has_prefix("\n") || s.has_prefix("\r\n")
-  let text = if s.has_prefix("\r\n") {
-    s.clamped_view(start=1)
-  } else {
-    s.to_string_view()
-  }
+  let text = if s.has_prefix("\r\n") { s[1:] } else { s.to_string_view() }
   let lines = text.split("\n").to_array()
   let mut spaces : Int32? = None
   for i, line in lines {
@@ -99,7 +95,7 @@ fn indoc(s : String) -> String {
     if i == 0 {
       result.write_view(line)
     } else if line.length() > spaces {
-      result.write_view(line.clamped_view(start=spaces))
+      result.write_view(line[spaces:])
     }
   }
   result.to_string()

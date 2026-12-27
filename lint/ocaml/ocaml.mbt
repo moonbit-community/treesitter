@@ -149,7 +149,7 @@ fn canonical_text(kind : String, text : String) -> String {
     _ =>
       // Raw identifiers.
       if text.has_prefix("\\#") {
-        text.clamped_view(start=2).to_owned()
+        text[2:].to_owned()
       } else {
         text
       }
@@ -196,8 +196,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       }
       let end = start + 2 + length
       if at(end) == '\'' &&
-        text
-        .clamped_view(start=start + 3, end~)
+        text[start + 3:end]
         .iter()
         .all(c => c is ('0'..<='9' | 'a'..<='f' | 'A'..<='F')) {
         return Some(Opaque(end + 1))
@@ -272,11 +271,9 @@ fn quoted_string(text : String, start : Int32) -> @lint.Literal? {
   if i >= text.length() || text[i] != '|' {
     return None
   }
-  let id = text.clamped_view(start=id_start, end=i)
+  let id = text[id_start:i]
   let close = "|\{id}}"
-  guard text.clamped_view(start=i + 1).find(close) is Some(length) else {
-    return None
-  }
+  guard text[i + 1:].find(close) is Some(length) else { return None }
   Some(
     StringLiteral(
       end=i + 1 + length + close.length(),
@@ -294,7 +291,7 @@ fn comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
   while i < text.length() {
-    let next = text.clamped_view(start=i, end=i + 2)
+    let next = text[i:i + 2]
     if next == "(*" {
       depth += 1
       i += 2

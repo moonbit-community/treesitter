@@ -6,12 +6,12 @@
 fn suppressed_ids(line : String, alone : Bool) -> Array[String]? {
   let lower = line.to_lower()
   let mut from = 0
-  while lower.clamped_view(start=from).find("nosem") is Some(found) {
+  while lower[from:].find("nosem") is Some(found) {
     let start = from + found
     from = start + 5
     if alone {
       // Nothing but punctuation before it.
-      let before = lower.clamped_view(end=start)
+      let before = lower[:start]
       if before.iter().any(c => c is ('a'..<='z' | '0'..<='9')) {
         return None
       }
@@ -19,7 +19,7 @@ fn suppressed_ids(line : String, alone : Bool) -> Array[String]? {
       continue
     }
     let mut end = start + 5
-    if lower.clamped_view(start=end, end=end + 4) == "grep" {
+    if lower[end:end + 4] == "grep" {
       end += 4
     }
     if end < line.length() && is_word(line[end]) {
@@ -27,7 +27,7 @@ fn suppressed_ids(line : String, alone : Bool) -> Array[String]? {
     }
     if end < line.length() && line[end] is (':' | '=') {
       let ids = []
-      for id in line.clamped_view(start=end + 1).split(",") {
+      for id in line[end + 1:].split(",") {
         // What follows the id, such as the end of the comment, is not part
         // of it.
         let id = id.trim().split(" ").next().unwrap_or("").trim(chars="\"")

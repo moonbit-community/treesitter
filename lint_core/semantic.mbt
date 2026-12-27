@@ -1486,7 +1486,7 @@ fn SemAnalyzer::handle_import(
       }
       if alias_name is Some(alias_id) && pkg_path is Some(path) {
         let short = match path.rev_find("/") {
-          Some(slash) => path.clamped_view(start=slash + 1).to_owned()
+          Some(slash) => path[slash + 1:].to_owned()
           None => path
         }
         if !short.is_empty() {

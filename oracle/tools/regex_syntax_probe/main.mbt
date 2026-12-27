@@ -161,7 +161,7 @@ async fn main {
       println("GRAMMAR \{path}")
       let dump = nfa_run(@fs.read_text(path))
       if dump.length() > 0 {
-        println(dump.clamped_view(end=dump.length() - 1))
+        println(dump[:dump.length() - 1])
       }
     }
     return

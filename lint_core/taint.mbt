@@ -143,7 +143,7 @@ pub fn LabelExpr::parse(source : String) -> Result[LabelExpr, String] {
       while i < len && source[i] is ('A'..<='Z' | 'a'..<='z' | '0'..<='9' | '_') {
         i += 1
       }
-      let word = source.clamped_view(start~, end=i).to_owned()
+      let word = source[start:i].to_owned()
       match word {
         "and" => tokens.push(And)
         "or" => tokens.push(Or)

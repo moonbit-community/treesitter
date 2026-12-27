@@ -132,7 +132,7 @@ fn long_bracket_end(text : String, start : Int32) -> (Int32, Int32)? {
   close.write_char(']')
   let close_str = close.to_string()
   let content_start = start + open_len
-  match text.clamped_view(start=content_start).find(close_str) {
+  match text[content_start:].find(close_str) {
     Some(len) => Some((content_start + len + open_len, open_len))
     None => Some((text.length(), open_len))
   }
@@ -142,7 +142,7 @@ fn long_bracket_end(text : String, start : Int32) -> (Int32, Int32)? {
 /// Strings, comments, and identifiers in Lua pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -212,7 +212,7 @@ fn at_statement_end(after : StringView) -> Bool {
   }
   for word in stmt_end_words {
     if after.has_prefix(word) {
-      let rest = after.clamped_view(start=word.length())
+      let rest = after[word.length():]
       if rest.is_empty() || !is_ident_char(rest[0]) {
         return true
       }
@@ -233,7 +233,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("--") {
         i = end
         continue
@@ -277,8 +277,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' => if depth == 0 { starts = true }
       ' ' | '\t' | '\r' => ()
       _ =>
-        if depth == 0 && starts && text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if depth == 0 && starts && text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           if at_statement_end(after) {
             result.push(@lint.EllipsisItem::{
               offset: i,

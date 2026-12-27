@@ -216,7 +216,7 @@ fn parse_int_literal(raw : String, forced_base : Int32?) -> @bigint.BigInt? {
   if end == 0 {
     return None
   }
-  let suffix = rest.clamped_view(start=end).to_owned().to_lower()
+  let suffix = rest[end:].to_owned().to_lower()
   if !suffix.is_empty() &&
     !(suffix
     is ("u"
@@ -240,7 +240,7 @@ fn parse_int_literal(raw : String, forced_base : Int32?) -> @bigint.BigInt? {
     | "isize")) {
     return None
   }
-  match parse_bigint_radix(rest.clamped_view(end~), radix) {
+  match parse_bigint_radix(rest[:end], radix) {
     Some(v) => Some(if neg { -v } else { v })
     None => None
   }
@@ -269,7 +269,7 @@ fn parse_float_literal(raw : String) -> Double? {
     s.has_suffix("F") ||
     s.has_suffix("d") ||
     s.has_suffix("D") {
-    s.clamped_view(end=s.length() - 1).to_owned()
+    s[:s.length() - 1].to_owned()
   } else {
     s
   }
@@ -440,9 +440,7 @@ fn lex_comparison(text : String) -> Array[CompToken] raise CompParseError {
       if !closed {
         raise CompParseError("unterminated string literal in comparison")
       }
-      let raw_inner = text
-        .clamped_view(start=start_inner, end=end_inner)
-        .to_owned()
+      let raw_inner = text[start_inner:end_inner].to_owned()
       tokens.push(
         TStr(
           if is_raw {
@@ -456,13 +454,13 @@ fn lex_comparison(text : String) -> Array[CompToken] raise CompParseError {
     }
     // Metavariable `$NAME` or `$...NAME`.
     if c == '$' {
-      let ellipsis = text.clamped_view(start=i + 1, end=i + 4) == "..."
+      let ellipsis = text[i + 1:i + 4] == "..."
       let start = if ellipsis { i + 4 } else { i + 1 }
       let end = metavariable_end(text, start)
       if end == start {
         raise CompParseError("invalid metavariable in comparison")
       }
-      tokens.push(TVar(text.clamped_view(start=i, end~).to_owned()))
+      tokens.push(TVar(text[i:end].to_owned()))
       i = end
       continue
     }
@@ -476,7 +474,7 @@ fn lex_comparison(text : String) -> Array[CompToken] raise CompParseError {
         while i < len && text[i] is ('0'..<='9' | 'a'..<='f' | 'A'..<='F' | '_') {
           i += 1
         }
-        let lit = text.clamped_view(start~, end=i).to_owned()
+        let lit = text[start:i].to_owned()
         match parse_int_literal(lit, None) {
           Some(v) => tokens.push(TInt(v))
           None =>
@@ -507,7 +505,7 @@ fn lex_comparison(text : String) -> Array[CompToken] raise CompParseError {
           i += 1
         }
       }
-      let lit = text.clamped_view(start~, end=i).to_owned()
+      let lit = text[start:i].to_owned()
       if is_float {
         match parse_float_literal(lit) {
           Some(v) => tokens.push(TFloat(v))
@@ -531,7 +529,7 @@ fn lex_comparison(text : String) -> Array[CompToken] raise CompParseError {
       while i < len && is_word(text[i]) {
         i += 1
       }
-      let word = text.clamped_view(start~, end=i).to_owned()
+      let word = text[start:i].to_owned()
       match word {
         "and" => tokens.push(TAnd)
         "or" => tokens.push(TOr)
@@ -990,7 +988,7 @@ fn strip_matching_quotes(s : String) -> String {
       (trimmed[0] == '\'' && trimmed[len - 1] == '\'') ||
       (trimmed[0] == '`' && trimmed[len - 1] == '`')
     ) {
-    trimmed.clamped_view(start=1, end=len - 1).to_owned()
+    trimmed[1:len - 1].to_owned()
   } else {
     trimmed
   }

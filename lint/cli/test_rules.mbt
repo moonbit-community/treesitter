@@ -7,7 +7,7 @@
 async fn test_targets(path : String) -> Array[String] {
   let directory = path.rev_find("/").unwrap_or(-1)
   let stem = match path.rev_find(".") {
-    Some(dot) if dot > directory + 1 => path.clamped_view(end=dot).to_owned()
+    Some(dot) if dot > directory + 1 => path[:dot].to_owned()
     _ => path
   }
   let targets = []
@@ -36,7 +36,7 @@ async fn is_test_rule_file(path : String) -> Bool {
     return false
   }
   if path.has_suffix(".yml") {
-    let yaml = path.clamped_view(end=path.length() - 4).to_owned() + ".yaml"
+    let yaml = path[:path.length() - 4].to_owned() + ".yaml"
     if @fs.exists(yaml) {
       return false
     }

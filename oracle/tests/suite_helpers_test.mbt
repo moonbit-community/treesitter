@@ -222,7 +222,7 @@ fn chunked_input(
   size : Int32,
 ) -> (Int32, @treesitter.Point) -> BytesView {
   let bytes = utf8(text)
-  (offset, _) => bytes.clamped_view(start=offset, end=offset + size)
+  (offset, _) => bytes[offset:offset + size]
 }
 
 ///|

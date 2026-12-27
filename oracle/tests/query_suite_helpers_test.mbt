@@ -69,7 +69,7 @@ fn unindent_lines(s : String) -> Array[StringView] {
   if s.is_empty() {
     return []
   }
-  let view = s.clamped_view()
+  let view = s[:]
   view
   .strip_suffix("\n")
   .unwrap_or(view)
@@ -85,8 +85,7 @@ fn unindent_lines(s : String) -> Array[StringView] {
 fn unindent(s : String) -> String {
   let ignore_first_line = s.has_prefix("\n") || s.has_prefix("\r\n")
   let lines = unindent_lines(s)
-  let spaces = lines
-    .clamped_view(start=1)
+  let spaces = lines[1:]
     .iter()
     .filter_map(unindent_count_spaces)
     .minimum()
@@ -99,7 +98,7 @@ fn unindent(s : String) -> String {
     if i == 0 {
       result.write_view(line)
     } else {
-      result.write_view(line.clamped_view(start=spaces))
+      result.write_view(line[spaces:])
     }
   }
   if s.has_suffix("\n") {

@@ -36,7 +36,7 @@ fn lower_moonbit(tree : @lint.FlowTree, builder : @lint.FlowBuilder) -> Unit {
 fn normalize_ctor_name(raw : String) -> String {
   let trimmed = raw.trim().to_owned()
   match trimmed.rev_find("::") {
-    Some(idx) => trimmed.clamped_view(start=idx + 2).to_owned()
+    Some(idx) => trimmed[idx + 2:].to_owned()
     None => trimmed
   }
 }

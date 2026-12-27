@@ -444,7 +444,7 @@ fn Query::from_raw_parts(
     let predicate_steps = raw.predicates_for_pattern(i)
     let byte_offset = raw.start_byte_for_pattern(i).reinterpret_as_int()
     let mut row = 0
-    for b in source.clamped_view(end=byte_offset) {
+    for b in source[:byte_offset] {
       if b == b'\n' {
         row += 1
       }

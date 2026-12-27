@@ -10,13 +10,13 @@ fn glob_regex(glob : StringView) -> String {
   let mut closed = true
   let mut i = 0
   while i < glob.length() {
-    let rest = glob.clamped_view(start=i)
+    let rest = glob[i:]
     let at_segment = i == 0 || glob[i - 1] == '/'
     match rest {
       ['*', ..] => {
         let stars = rest.iter().take_while(c => c == '*').count()
         i += stars
-        let after = rest.clamped_view(start=stars)
+        let after = rest[stars:]
         if stars > 1 && at_segment && after is ['/', ..] {
           regex.write_string("(?:[^/]+/)*")
           i += 1
@@ -103,7 +103,7 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
   }
   // The character at `at`, and where the next one is.
   fn character(at : Int32) -> (Char, Int32)? {
-    match glob.clamped_view(start=at) {
+    match glob[at:] {
       ['\\', c, ..] => Some((c, at + 1 + c.utf16_len()))
       [c, ..] => Some((c, at + c.utf16_len()))
       [] => None
@@ -112,22 +112,22 @@ fn class_regex(glob : StringView) -> (String, Int32)? {
 
   let first = i
   while character(i) is Some((c, next)) {
-    let rest = glob.clamped_view(start=i)
+    let rest = glob[i:]
     // `]` is an ordinary character at the start.
     if rest is [']', ..] && i > first {
       let not = if negated { "^" } else { "" }
       return Some(("[[^/]&&[\{not}\{regex}]]", i + 1))
     }
     if rest is ['[', ':', .. name] &&
-      name.clamped_view(end=posix_class_length + 2).find(":]") is Some(length) &&
-      posix_classes.contains(name.clamped_view(end=length).to_owned()) {
-      regex.write_string("[:\{name.clamped_view(end=length)}:]")
+      name[:posix_class_length + 2].find(":]") is Some(length) &&
+      posix_classes.contains(name[:length].to_owned()) {
+      regex.write_string("[:\{name[:length]}:]")
       i += length + 4
       continue
     }
     i = next
     // A `-` before the end is an ordinary character too.
-    if glob.clamped_view(start=i) is ['-', after, ..] &&
+    if glob[i:] is ['-', after, ..] &&
       after != ']' &&
       character(i + 1) is Some((last, next)) {
       i = next
@@ -161,11 +161,7 @@ pub struct PathGlob {
 ///|
 /// Compile a glob. The error is a message.
 pub fn PathGlob::new(source : String) -> Result[PathGlob, String] {
-  let glob = if source.has_prefix("./") {
-    source.clamped_view(start=1)
-  } else {
-    source[:]
-  }
+  let glob = if source.has_prefix("./") { source[1:] } else { source[:] }
   let body = glob.trim(chars="/")
   if body.is_empty() {
     return Err("the path pattern `\{source}` is empty")
@@ -225,7 +221,7 @@ fn IgnorePattern::parse(line : StringView) -> IgnorePattern? {
   }
   let negated = line is ['!', ..]
   if negated {
-    line = line.clamped_view(start=1)
+    line = line[1:]
   }
   let directory_only = line.has_suffix("/")
   let body = line.trim_end(chars="/")

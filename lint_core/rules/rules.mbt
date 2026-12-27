@@ -1014,7 +1014,7 @@ fn load_comparison(node : Node) -> @lint.MetavariableComparison raise LoadError 
       let valid = is_valid_metavariable(name) ||
         (
           name.has_prefix("$...") &&
-          is_valid_metavariable("$" + name.clamped_view(start=4).to_owned())
+          is_valid_metavariable("$" + name[4:].to_owned())
         )
       if !valid {
         raise LoadError(
@@ -1073,7 +1073,7 @@ fn load_pattern(
   let text = node.text("a pattern")
   @lint.Pattern::compile(language, text) catch {
     PatternError(message~, offset~) => {
-      let before = text.clamped_view(end=offset).to_owned()
+      let before = text[:offset].to_owned()
       let lines = before.iter().filter(c => c == '\n').count()
       // Only literal blocks keep the lines of the file.
       let location = if node.value is Scalar(_, Literal) {

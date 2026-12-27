@@ -529,7 +529,7 @@ pub async fn highlight(
           stdout.write_string("</table>\n")
         } else {
           let raw = renderer.lines().join("")
-          let body = raw.strip_suffix("\n").unwrap_or(raw.clamped_view())
+          let body = raw.strip_suffix("\n").unwrap_or(raw[:])
           stdout.write_string(
             "<div class=\"highlight\">\n<pre><code>\{body}</code></pre>\n</div>\n",
           )

@@ -169,7 +169,7 @@ fn is_string_prefix(word : StringView) -> (Bool, Bool) {
 /// Strings, comments, and identifiers in Python pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -187,7 +187,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
     while end < text.length() && is_ident_char(text[end]) {
       end += 1
     }
-    let word = text.clamped_view(start~, end~)
+    let word = text[start:end]
     if end < text.length() && text[end] is ('"' | '\'') {
       let (is_prefix, is_plain) = is_string_prefix(word)
       if is_prefix {
@@ -302,8 +302,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       }
       '}' | ')' | ']' => in_dict = stack.pop().unwrap_or(false)
       _ =>
-        if in_dict && text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r\n")
+        if in_dict && text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r\n")
           if after is ([] | [',' | '}' | '#', ..]) {
             result.push(@lint.EllipsisItem::{
               offset: i,

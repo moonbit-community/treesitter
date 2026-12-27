@@ -71,7 +71,7 @@ pub async fn glob_with(pattern : String, options : MatchOptions) -> Paths {
   let _ = Pattern(pattern)
   let (scope, rest) = match pattern.strip_prefix("/") {
     Some(rest) => ("/", rest)
-    None => (".", pattern.clamped_view())
+    None => (".", pattern[:])
   }
   let scope = PathWrapper::from_path(scope)
   let dir_patterns = []

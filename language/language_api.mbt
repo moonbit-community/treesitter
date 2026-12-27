@@ -655,7 +655,7 @@ pub fn Language::field_id_for_name(self : Language, name : StringView) -> Int32 
 /// first NUL.
 fn c_string(s : String) -> String {
   match s.find("\u{0}") {
-    Some(end) => s.clamped_view(end~).to_owned()
+    Some(end) => s[:end].to_owned()
     None => s
   }
 }

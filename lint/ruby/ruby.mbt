@@ -109,7 +109,7 @@ fn is_ident_char(c : UInt16) -> Bool {
 /// Strings, comments, Ruby globals, and identifiers in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -183,7 +183,7 @@ fn double_string_end(text : String, start : Int32) -> (Int32, Bool) {
   let mut simple = true
   let mut i = start + 1
   while i < text.length() {
-    match text.clamped_view(start=i) {
+    match text[i:] {
       ['#', '{', ..] => {
         simple = false
         i += 2
@@ -216,7 +216,7 @@ fn double_string_end(text : String, start : Int32) -> (Int32, Bool) {
 /// Whether the `{` at `open` is a Ruby hash literal (contains `:` or `=>` at
 /// depth 0 and does not start with block parameters `|...|`).
 fn is_hash_brace(text : String, open : Int32) -> Bool {
-  if text.clamped_view(start=open + 1).trim_start(chars=" \t\r\n") is ['|', ..] {
+  if text[open + 1:].trim_start(chars=" \t\r\n") is ['|', ..] {
     return false
   }
   let mut depth = 0
@@ -268,8 +268,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       }
       '}' | ')' | ']' => in_hash = stack.pop().unwrap_or(false)
       _ =>
-        if in_hash && text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r\n")
+        if in_hash && text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r\n")
           if after is ([] | [',' | '}' | '#', ..]) {
             result.push(@lint.EllipsisItem::{
               offset: i,

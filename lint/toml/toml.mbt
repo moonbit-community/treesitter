@@ -104,7 +104,7 @@ fn is_name_char(c : UInt16) -> Bool {
 ///|
 /// Strings, comments and words in TOML pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', '"', '"', .. rest] =>
       match rest.find("\"\"\"") {
         Some(length) =>
@@ -286,7 +286,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       }
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
+        if text[i:].has_prefix("...") {
           if expect_value || stack.last() is Some(Array) {
             result.push(@lint.EllipsisItem::{
               offset: i,
