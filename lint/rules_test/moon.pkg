@@ -1,10 +1,6 @@
 import {
-  "moonbit-community/treesitter-lint" @lint,
-  "moonbit-community/yaml",
-  "moonbitlang/core/string",
-}
-
-import {
+  "moonbit-community/treesitter-lint-core" @lint,
+  "moonbit-community/treesitter-lint-core/rules",
   "moonbit-community/treesitter-lint/go",
   "moonbit-community/treesitter-lint/java",
   "moonbit-community/treesitter-lint/javascript",

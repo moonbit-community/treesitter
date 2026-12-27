@@ -2,11 +2,11 @@
 package "moonbit-community/treesitter-lint/julia"
 
 import {
-  "moonbit-community/treesitter-lint",
+  "moonbit-community/treesitter-lint-core",
 }
 
 // Values
-pub let julia : @treesitter-lint.Language
+pub let julia : @treesitter-lint-core.Language
 
 // Errors
 

@@ -2,11 +2,11 @@
 package "moonbit-community/treesitter-lint/verilog"
 
 import {
-  "moonbit-community/treesitter-lint",
+  "moonbit-community/treesitter-lint-core",
 }
 
 // Values
-pub let verilog : @treesitter-lint.Language
+pub let verilog : @treesitter-lint-core.Language
 
 // Errors
 

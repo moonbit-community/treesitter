@@ -1,0 +1,5 @@
+import {
+  "moonbit-community/treesitter-lint-core" @lint,
+  "moonbit-community/yaml",
+  "moonbitlang/core/string",
+}
