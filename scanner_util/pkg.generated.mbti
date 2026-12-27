@@ -1,0 +1,39 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/scanner_util"
+
+// Values
+pub const SERIALIZATION_BUFFER_SIZE : Int32 = 1024
+
+pub fn[T] c_assert_fail(String, String, Int32) -> T
+
+pub fn isdigit(Int32) -> Bool
+
+pub fn iswalnum(Int32) -> Bool
+
+pub fn iswalpha(Int32) -> Bool
+
+pub fn iswblank(Int32) -> Bool
+
+pub fn iswdigit(Int32) -> Bool
+
+pub fn iswlower(Int32) -> Bool
+
+pub fn iswspace(Int32) -> Bool
+
+pub fn iswupper(Int32) -> Bool
+
+pub fn iswxdigit(Int32) -> Bool
+
+pub fn to_c_char(Int32) -> Int32
+
+pub fn towlower(Int32) -> Int32
+
+pub fn towupper(Int32) -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

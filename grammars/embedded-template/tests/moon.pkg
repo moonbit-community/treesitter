@@ -1,7 +1,7 @@
 import {
   "moonbit-community/tree-sitter-embedded-template" @tree_sitter_embedded_template,
   "moonbit-community/treesitter",
-  "moonbit-community/treesitter/cli/testing",
+  "moonbit-community/treesitter/corpus",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
 } for "test"

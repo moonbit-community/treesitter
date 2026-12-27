@@ -1,0 +1,6 @@
+import {
+  "moonbit-community/treesitter/runtime",
+  "moonbit-community/treesitter/scanner_util" @ctype,
+}
+
+warnings = "-reserved_keyword"

@@ -1,0 +1,8 @@
+///|
+/// The external scanner factory for this grammar module.
+pub fn scanner_for(name : String) -> @runtime.ExternalScannerFactory? {
+  match name {
+    "css" => Some(css_scanner)
+    _ => None
+  }
+}

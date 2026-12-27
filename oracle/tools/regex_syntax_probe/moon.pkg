@@ -1,0 +1,14 @@
+import {
+  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/regex_syntax/ast",
+  "moonbit-community/treesitter/regex_syntax/hir",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+supported_targets = "+native"
+
+warnings = "-reserved_keyword"
+
+pkgtype(kind: "executable")

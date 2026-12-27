@@ -10,9 +10,7 @@ port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0.
 
-The module version 0.100.3 stands for the grammar's release v1.0.3: Mooncakes
-only accepts `0.x.y` versions for now, so releases `M.m.p` with `M >= 1`
-are published as `0.(100*M + m).p`.
+The module version 0.100.4 packages the grammar's release v1.0.3.
 
 ## API
 

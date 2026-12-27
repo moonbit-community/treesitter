@@ -1,22 +1,22 @@
 ///|
 /// tree-sitter's `extra_non_terminals` test grammar: `module` is
 /// `a b c d`, and `comment`s (non-terminal extras) may appear anywhere.
-let extra_non_terminals_grammar : String =
-  #|{"name": "extra_non_terminals",
-  #| "rules": {
-  #|  "module": {"type": "SEQ", "members": [{"type": "STRING", "value": "a"}, {"type": "STRING", "value": "b"}, {"type": "STRING", "value": "c"}, {"type": "STRING", "value": "d"}]},
-  #|  "comment": {"type": "CHOICE", "members": [{"type": "SYMBOL", "name": "paren_comment"}, {"type": "SYMBOL", "name": "line_comment"}]},
-  #|  "paren_comment": {"type": "TOKEN", "content": {"type": "SEQ", "members": [{"type": "STRING", "value": "("}, {"type": "REPEAT", "content": {"type": "PATTERN", "value": "[a-z]+"}}, {"type": "STRING", "value": ")"}]}},
-  #|  "line_comment": {"type": "TOKEN", "content": {"type": "SEQ", "members": [{"type": "STRING", "value": "//"}, {"type": "PATTERN", "value": ".*"}]}}},
-  #| "extras": [{"type": "PATTERN", "value": "\\s"}, {"type": "SYMBOL", "name": "comment"}]}
+/// Pre-compiled from its `grammar.json` into the compact base64 format so
+/// `runtime` has no test dependency on the parser generator.
+let extra_non_terminals_tables : String =
+  #|AZEDDg8JAAcACAIBAAQSDAABBQEHAwADAwUDAwAHEwABOwMHAQICAQgDAgUGAwkBAAMDCgQLAQMEAwoEDQEEBQMKBA8BAAYC
+  #|CgcBEQEABgAWAAALEwAAAAEIAQECBwEASgUBAgQBAQAKMwUBAQIGAQEGBwQAAAEBBggBAAAJA2VuZAFhAWIBYwFkDXBhcmVu
+  #|X2NvbW1lbnQMbGluZQQMCAZtb2R1bGUHAw4PAAAACQIBAQEBAwMDAwkABAAFAQAEAAgFDQAIAEH//wMAAAoCAwAHCAEDUAAI
+  #|AgNeAAgEA8IBAAgFA8QBAAgGA8YBAAgHA8gBAAkABRIEJgAAAAIICANSAAgBA8IBGQDRAQUJA14AAQBmDAEAAAECAAABAwAA
+  #|AQDLAQUFAAABBgAgBAQAABQCcAAFhgEUE2V4dHJhX25vbl90ZXJtaW5hbHMFlgEA
 
 ///|
 fn extra_non_terminals_parser() -> Parser raise {
-  let generated = @generate.generate_from_grammar_json(
-    extra_non_terminals_grammar,
+  let language = @language.Language::from_compact_base64(
+    extra_non_terminals_tables,
   )
   let parser = Parser()
-  assert_true(parser.set_language(Some(generated.language)))
+  assert_true(parser.set_language(Some(language)))
   parser
 }
 

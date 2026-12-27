@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/oracle'))
 import grammars as G  # noqa: E402
 
-TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter/tools/grammar_modules/grammar_modules.exe'
+TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter-oracle/tools/grammar_modules/grammar_modules.exe'
 
 
 def normalize(language):

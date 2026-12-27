@@ -9,7 +9,7 @@ This module packages [moonbitlang/tree-sitter-moonbit](https://github.com/moonbi
 port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0. External scanners come from `@scanners.scanner_for` in
-`moonbit-community/treesitter/scanners`, the MoonBit ports of the C scanners.
+`moonbit-community/tree-sitter-moonbit/scanner`, the MoonBit ports of the C scanners.
 
 The grammar has no releases: this is its commit 6cf40c4, under the version
 that its `tree-sitter.json` gives.

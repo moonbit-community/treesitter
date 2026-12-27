@@ -16,7 +16,7 @@ ROOT=$(pwd)
 UPSTREAM=${UPSTREAM:-$(cd ../../.. 2>/dev/null && pwd)/.repos/ts-pinned}
 [ -d "$UPSTREAM/test" ] || UPSTREAM=$(git rev-parse --path-format=absolute --git-common-dir)/../.repos/ts-pinned
 UP="$UPSTREAM/target/release/tree-sitter"
-MBT="$ROOT/_build/native/release/build/moonbit-community/treesitter/cmd/treesitter/treesitter.exe"
+MBT="$ROOT/_build/native/release/build/moonbit-community/treesitter-oracle/cmd/treesitter/treesitter.exe"
 WORK="$ROOT/_build/cli_diff"
 # Extra sections: tools/oracle/diff_cli.d/<name>.sh defines `section_<name>`.
 EXTRA_SECTIONS=""
@@ -27,7 +27,7 @@ for extra in "$ROOT"/tools/oracle/diff_cli.d/*.sh; do
 done
 SECTIONS=${*:-"help errors completions generate parse query highlight tags test langs misc$EXTRA_SECTIONS"}
 
-moon build --target native --release cmd/treesitter >/dev/null || exit 1
+moon build --target native --release oracle/cmd/treesitter >/dev/null || exit 1
 
 mkdir -p "$WORK"
 rm -rf "$WORK/cases"

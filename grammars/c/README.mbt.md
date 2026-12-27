@@ -10,6 +10,8 @@ port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0.
 
+The module version 0.24.3 packages the grammar's release v0.24.2.
+
 ## API
 
 The package mirrors the grammar's Rust binding (`bindings/rust/lib.rs`):

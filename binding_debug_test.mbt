@@ -81,13 +81,14 @@ test "Debug formats match Rust's derive(Debug)" {
 
 ///|
 test "Language::name is a C string" {
-  let generated = @generate.generate_from_grammar_json(
+  let base = @language.Language::from_compact_base64(
     (
-      #|{"name": "json", "rules": {"document": {"type": "STRING", "value": "x"}}}
+      #|AYsBTA8DAAIABAIBAAEGBAABAAECAwADCAEFAQABBwEAAgAICQAAAAEIAQECAgEBBgIBAAABAQcDA2VuZAF4CGRvY3VtZW50
+      #|AAAAAwIBAwMAKgUAAQAEAAcAAQMAWgQIAgPwABkAAD0AAxcAASQFBGpzb24FKgA=
     ),
   )
   // `CStr::from_ptr(ts_language_name(..))` stops at the NUL.
-  let raw = { ..generated.language, name: "json\u{0}suffix", }
+  let raw = { ..base, name: "json\u{0}suffix", }
   let language = @treesitter.Language::Language(raw)
   debug_inspect(language.name(), content="Some(\"json\")")
   // The stored value is unchanged.

@@ -4,13 +4,11 @@ import {
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/regex",
   "moonbit-community/treesitter/regex_syntax/hir",
-  "moonbit-community/treesitter/serde_json",
   "moonbitlang/core/encoding/utf8",
 }
 
 warnings = "-reserved_keyword"
 
 import {
-  "moonbit-community/treesitter/grammar",
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/language",
 } for "test"

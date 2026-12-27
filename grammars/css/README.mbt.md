@@ -9,7 +9,9 @@ This module packages [tree-sitter/tree-sitter-css](https://github.com/tree-sitte
 port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0. External scanners come from `@scanners.scanner_for` in
-`moonbit-community/treesitter/scanners`, the MoonBit ports of the C scanners.
+`moonbit-community/tree-sitter-css/scanner`, the MoonBit ports of the C scanners.
+
+The module version 0.25.1 packages the grammar's release v0.25.0.
 
 ## API
 

@@ -8,8 +8,8 @@
 #   (default: all of them, in that order)
 set -eu
 cd "$(dirname "$0")/../.."
-moon build --target native tools/probe
-moon build --target native --release tools/probe
+moon build --target native oracle/tools/probe
+moon build --target native --release oracle/tools/probe
 status=0
 run() {
   echo "== $*"

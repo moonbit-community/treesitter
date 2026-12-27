@@ -1,0 +1,17 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/tree-sitter-jsdoc/scanner"
+
+import {
+  "moonbit-community/treesitter/runtime",
+}
+
+// Values
+pub fn scanner_for(String) -> (() -> @runtime.ExternalScanner)?
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

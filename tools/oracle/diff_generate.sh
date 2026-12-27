@@ -9,7 +9,7 @@
 # - a grammar upstream accepts must produce byte-identical parser.c and
 #   node-types.json; a grammar upstream rejects must produce no parser.c.
 cd "$(dirname "$0")/../.."
-PROBE=${PROBE:-_build/native/release/build/moonbit-community/treesitter/tools/probe/probe.exe}
+PROBE=${PROBE:-_build/native/release/build/moonbit-community/treesitter-oracle/tools/probe/probe.exe}
 ok=0; fail=0
 for d in _build/ref/*/; do
   n=$(basename "$d")

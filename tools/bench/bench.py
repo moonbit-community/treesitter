@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 COMMON = Path(subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
                                       cwd=ROOT, text=True).strip()).parent
 UPSTREAM = COMMON / '.repos/ts-pinned'
-PROBE = ROOT / '_build/native/release/build/moonbit-community/treesitter/tools/probe/probe.exe'
+PROBE = ROOT / '_build/native/release/build/moonbit-community/treesitter-oracle/tools/probe/probe.exe'
 OUT = ROOT / '_build/bench'
 FIXTURES = UPSTREAM / 'test/fixtures/grammars'
 PARSE = {

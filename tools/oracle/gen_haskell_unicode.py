@@ -117,6 +117,6 @@ for cls, parts in classes.items():
                 f'  if c <= HS_BITMAP_{p.upper()}_MAX_CODEPOINT {{', f'    return hs_is_{p}_char(c)', '  }']
     out += ['  false', '}', '']
 
-target = ROOT / 'scanners/haskell_unicode.mbt'
+target = ROOT / 'grammars/haskell/scanner/haskell_unicode.mbt'
 target.write_text('\n'.join(out).rstrip('\n') + '\n')
 print(f'wrote {target}: {len(bitmaps)} bitmaps, {sum(map(len, bitmaps.values()))} bytes, classes {list(classes)}')

@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/async",
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter-cli/cli/support",
+  "moonbit-community/treesitter/regex",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "+native+wasm"
+
+warnings = "-reserved_keyword"

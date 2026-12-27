@@ -1,7 +1,7 @@
 import {
   "moonbit-community/tree-sitter-javascript" @tree_sitter_javascript,
   "moonbit-community/treesitter",
-  "moonbit-community/treesitter/cli/testing",
+  "moonbit-community/treesitter/corpus",
   "moonbitlang/core/async",
   "moonbitlang/core/async/fs",
 } for "test"

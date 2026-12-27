@@ -18,14 +18,14 @@ from pathlib import Path
 
 TEST_CORE = '''///|
 test "core" {
-  let grammar = @grammar.Grammar("words", [
-    ("document", Repeat(Symbol("word"))),
-    ("word", @grammar.pattern("[a-z]+")),
-  ])
-  let generated = @generate.generate_from_grammar_json(
-    grammar.to_json().stringify(),
+  let raw = @language.Language::from_compact_base64(
+    (
+      #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB
+      #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB
+      #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=
+    ),
   )
-  let language = @treesitter.Language::Language(generated.language)
+  let language = @treesitter.Language::Language(raw)
   let parser = @treesitter.Parser()
   parser.set_language(language)
   let source = @utf8.encode("hello moonbit")
@@ -59,8 +59,8 @@ def main():
         (project / 'moon.mod').write_text(
             'name = "check/consumer"\nversion = "0.0.1"\nimport {\n  '
             + ',\n  '.join(deps) + ',\n}\n')
-        imports = ['"moonbit-community/treesitter"', '"moonbit-community/treesitter/grammar"',
-                   '"moonbit-community/treesitter/generate"', '"moonbitlang/core/encoding/utf8"']
+        imports = ['"moonbit-community/treesitter"', '"moonbit-community/treesitter/language"',
+                   '"moonbitlang/core/encoding/utf8"']
         aliases = []
         for g in grammars:
             name = g.split('@')[0]

@@ -1,0 +1,9 @@
+import {
+  "moonbit-community/treesitter-cli/cli",
+  "moonbit-community/treesitter-oracle/scanners",
+  "moonbitlang/core/env",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")

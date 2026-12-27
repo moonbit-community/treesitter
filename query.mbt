@@ -39,7 +39,7 @@ pub(all) struct QueryProperty {
 /// capture_id: None }`.
 pub impl Debug for QueryProperty with fn to_repr(self) {
   let value = match self.value {
-    Some(value) => "Some(\{@serde_json.rust_debug_str(value)})"
+    Some(value) => "Some(\{rust_debug_str(value)})"
     None => "None"
   }
   let capture_id = match self.capture_id {
@@ -47,7 +47,7 @@ pub impl Debug for QueryProperty with fn to_repr(self) {
     None => "None"
   }
   Repr::literal(
-    "QueryProperty { key: \{@serde_json.rust_debug_str(self.key)}, value: \{value}, capture_id: \{capture_id} }",
+    "QueryProperty { key: \{rust_debug_str(self.key)}, value: \{value}, capture_id: \{capture_id} }",
   )
 }
 
@@ -79,7 +79,7 @@ pub impl Debug for QueryPredicateArg with fn to_repr(self) {
 fn QueryPredicateArg::debug_text(self : QueryPredicateArg) -> String {
   match self {
     Capture(index) => "Capture(\{index})"
-    String(text) => "String(\{@serde_json.rust_debug_str(text)})"
+    String(text) => "String(\{rust_debug_str(text)})"
   }
 }
 
@@ -98,7 +98,7 @@ pub(all) struct QueryPredicate {
 pub impl Debug for QueryPredicate with fn to_repr(self) {
   let args = self.args.map(arg => arg.debug_text()).join(", ")
   Repr::literal(
-    "QueryPredicate { operator: \{@serde_json.rust_debug_str(self.operator)}, args: [\{args}] }",
+    "QueryPredicate { operator: \{rust_debug_str(self.operator)}, args: [\{args}] }",
   )
 }
 
@@ -143,7 +143,7 @@ pub impl Debug for QueryError with fn to_repr(self) {
     Language => "Language"
   }
   Repr::literal(
-    "QueryError { row: \{row}, column: \{column}, offset: \{offset}, message: \{@serde_json.rust_debug_str(message)}, kind: \{kind} }",
+    "QueryError { row: \{row}, column: \{column}, offset: \{offset}, message: \{rust_debug_str(message)}, kind: \{kind} }",
   )
 }
 
