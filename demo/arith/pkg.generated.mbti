@@ -1,0 +1,19 @@
+// Generated file, DON'T EDIT IT
+package "demo/arith"
+
+import {
+  "moonbit-community/treesitter",
+}
+
+// Values
+pub fn language() -> @treesitter.Language
+
+pub fn parse_and_eval(String) -> (String, Int32) raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

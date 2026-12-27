@@ -4,6 +4,7 @@ _build/
 target/
 .DS_Store
 __pycache__/
+demo/
 grammars/
 lint_core/
 lint/
