@@ -19,7 +19,7 @@ disk.
 1. Regenerate `arith/arith_tables.mbt` in one step:
 
    ```sh
-   moon run demo/gen_arith.mbtx
+   moonx demo/gen_arith.mbtx
    ```
 
 2. Run and test the generated parser:
