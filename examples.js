@@ -140,9 +140,9 @@ const ocamlRules = [
     message: Operators that are not supported are errors, never ignored
     severity: ERROR
     languages: [ocaml]
-    fix-regex:
-      regex: List.*
-      replacement: Seq.*
+    options:
+      symbolic_propagation: true
+    pattern: List.length $X = 0
 
   - id: bad-pattern
     message: So are patterns that are not OCaml
@@ -326,9 +326,9 @@ const moonbitRules = [
     message: Operators that are not supported are errors, never ignored
     severity: ERROR
     languages: [moonbit]
-    fix-regex:
-      regex: Array.*
-      replacement: FixedArray.*
+    options:
+      symbolic_propagation: true
+    pattern: $X.length() == 0
 
   - id: bad-pattern
     message: So are patterns that are not MoonBit
@@ -340,18 +340,24 @@ const moonbitRules = [
 ];
 
 const pythonCode = `# Edit this code, or paste your own.
-import subprocess
+import subprocess as sp
 import yaml
 
+KEY_SIZE = 1024
+
 def run_user_cmd(cmd):
-    subprocess.run(cmd, shell=True)
-    subprocess.run(["ls", "-la"])
+    sp.run(cmd, shell=True)
+    sp.run(["ls", "-la"])
 
 def load_config(raw):
     data = yaml.load(raw)
     if data == None:
         return {}
     return data
+
+def create_key(response, sid):
+    response.set_cookie("sid", sid)
+    return rsa.generate_private_key(key_size=KEY_SIZE)
 
 def eval_expr(user_input):
     result = eval(user_input)
@@ -361,7 +367,7 @@ def eval_expr(user_input):
 `;
 
 const pythonPatterns = [
-  { name: 'shell=True in subprocess', text: 'subprocess.$FN(..., shell=True)' },
+  { name: 'shell=True in subprocess (with import alias)', text: 'subprocess.$FN(..., shell=True)' },
   { name: 'eval call', text: 'eval($X)' },
   { name: 'Compare with None using ==', text: '$X == None' },
   { name: 'Self-comparison', text: '$X == $X' },
@@ -399,6 +405,38 @@ const pythonRules = [
       - pattern: yaml.load($X)
       - pattern-not: yaml.load($X, Loader=$L)
     fix: yaml.safe_load($X)
+`,
+  },
+  {
+    name: 'Semgrep parity (comparison, fix-regex, aliases, constants)',
+    text: `rules:
+  - id: weak-rsa-key-size
+    message: RSA key size \`$BITS\` is below 2048 bits (resolved via constant propagation)
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: rsa.generate_private_key(key_size=$BITS)
+      - metavariable-comparison:
+          metavariable: $BITS
+          comparison: $BITS < 2048
+      - focus-metavariable: $BITS
+
+  - id: cookie-missing-samesite
+    message: Set \`samesite='Lax'\` on cookies (fixed via \`fix-regex\` capture group)
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: $RESP.set_cookie(...)
+      - pattern-not: $RESP.set_cookie(..., samesite=$S)
+    fix-regex:
+      regex: "(.*)\\\\)"
+      replacement: "\\\\1, samesite='Lax')"
+
+  - id: aliased-subprocess-shell
+    message: Import alias \`sp\` resolved to \`subprocess\`
+    severity: ERROR
+    languages: [python]
+    pattern: subprocess.$FN(..., shell=True)
 `,
   },
 ];
