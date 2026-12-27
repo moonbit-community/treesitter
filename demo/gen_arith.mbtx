@@ -19,21 +19,19 @@ async fn main {
       "expr",
       Choice <| [
         Symbol("number"),
-        Seq <| [
-          Literal("("),
-          expr,
-          Literal(")"),
-        ],
-        @grammar.prec_left(value=1) <| Seq([
-          Field("left") <| expr,
-          Field("op") <| Choice([Literal("+"), Literal("-")]),
-          Field("right") <| expr,
-        ]),
-        @grammar.prec_left(value=2) <| Seq([
-          Field("left") <| expr,
-          Field("op") <| Choice([Literal("*"), Literal("/")]),
-          Field("right") <| expr,
-        ]),
+        Literal("(") + expr + Literal(")"),
+        @grammar.prec_left(
+          value=1,
+          Field("left", expr) +
+          Field("op", Literal("+") | Literal("-")) +
+          Field("right", expr),
+        ),
+        @grammar.prec_left(
+          value=2,
+          Field("left", expr) +
+          Field("op", Literal("*") | Literal("/")) +
+          Field("right", expr),
+        ),
       ],
     ),
     ("number", @grammar.pattern("[0-9]+")),
