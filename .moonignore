@@ -5,6 +5,8 @@ target/
 .DS_Store
 __pycache__/
 grammars/
+lint_core/
 lint/
+parallel/
 sgrep/
 moon.work

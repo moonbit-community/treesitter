@@ -1,6 +1,7 @@
 members = [
   ".",
   "./parallel",
+  "./lint_core",
   "./lint",
   "./lint/demo/highlight",
   "./sgrep",

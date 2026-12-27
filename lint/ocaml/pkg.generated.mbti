@@ -2,11 +2,11 @@
 package "moonbit-community/treesitter-lint/ocaml"
 
 import {
-  "moonbit-community/treesitter-lint",
+  "moonbit-community/treesitter-lint-core",
 }
 
 // Values
-pub let ocaml : @treesitter-lint.Language
+pub let ocaml : @treesitter-lint-core.Language
 
 // Errors
 

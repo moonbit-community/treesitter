@@ -1,10 +1,10 @@
 import {
-  "moonbit-community/treesitter-lint" @lint,
+  "moonbit-community/treesitter-lint-core" @lint,
   "moonbit-community/tree-sitter-ruby" @tree_sitter_ruby,
 }
 
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/encoding/utf8",
-  "moonbit-community/treesitter-lint/rules",
+  "moonbit-community/treesitter-lint-core/rules",
 } for "test"

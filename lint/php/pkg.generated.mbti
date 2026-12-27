@@ -2,11 +2,11 @@
 package "moonbit-community/treesitter-lint/php"
 
 import {
-  "moonbit-community/treesitter-lint",
+  "moonbit-community/treesitter-lint-core",
 }
 
 // Values
-pub let php : @treesitter-lint.Language
+pub let php : @treesitter-lint-core.Language
 
 // Errors
 

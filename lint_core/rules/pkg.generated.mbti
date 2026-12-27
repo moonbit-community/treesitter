@@ -1,13 +1,13 @@
 // Generated file, DON'T EDIT IT
-package "moonbit-community/treesitter-lint/rules"
+package "moonbit-community/treesitter-lint-core/rules"
 
 import {
-  "moonbit-community/treesitter-lint",
+  "moonbit-community/treesitter-lint-core",
   "moonbitlang/core/debug",
 }
 
 // Values
-pub fn load(String, Array[@treesitter-lint.Language], embedded_languages? : Array[@treesitter-lint.Language]) -> RuleFile
+pub fn load(String, Array[@treesitter-lint-core.Language], embedded_languages? : Array[@treesitter-lint-core.Language]) -> RuleFile
 
 // Errors
 
@@ -26,7 +26,7 @@ pub(all) struct RuleError {
 }
 
 pub(all) struct RuleFile {
-  rules : Array[@treesitter-lint.Rule]
+  rules : Array[@treesitter-lint-core.Rule]
   errors : Array[RuleError]
   skipped : Array[String]
 }

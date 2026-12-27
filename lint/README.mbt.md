@@ -335,12 +335,15 @@ test {
 }
 ```
 
-The packages are `treesitter-lint` (the engine, which knows no language), one
-package per language (`treesitter-lint/ocaml`, `treesitter-lint/moonbit`,
-`treesitter-lint/python`, `treesitter-lint/rust`, ...), `treesitter-lint/rules`
-(the YAML files) and `treesitter-lint/cli`. Only the last one is limited to some
-targets: native and `wasm`. A language is a value of `@lint.Language`: its
-grammars, and which nodes are calls, sequences, strings and so on.
+The language-agnostic engine and YAML rule loader live in the separate
+`treesitter-lint-core` module (`treesitter-lint-core` and
+`treesitter-lint-core/rules`, with zero grammar dependencies). This module
+(`treesitter-lint`) provides one package per language (`treesitter-lint/ocaml`,
+`treesitter-lint/moonbit`, `treesitter-lint/python`, `treesitter-lint/rust`,
+...), the shared `languages` registry at the root package, and
+`treesitter-lint/cli`. Only `treesitter-lint/cli` is limited to native and
+`wasm`. A language is a value of `@lint.Language`: its grammars, and which nodes
+are calls, sequences, strings and so on.
 
 ## License
 
