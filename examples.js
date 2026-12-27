@@ -208,6 +208,17 @@ fn check(flag : Bool, items : Array[Int]) -> Bool {
 }
 
 ///|
+fn handle_request(raw_secret : String) -> Unit {
+  let token = read_secret()
+  let buf = StringBuilder()
+  buf..write_string("user:")..write_string(token)
+  publish(buf.to_string())
+  guard is_safe(token) else { return }
+  publish(token)
+  ignore(raw_secret)
+}
+
+///|
 test "withdraw" {
   let account = { name: "déjà vu", balance: 10 }
   account.withdraw(4)
@@ -317,6 +328,30 @@ const moonbitRules = [
           metavariable: $...BODY
           pattern: abort(...)
       - focus-metavariable: $F
+`,
+  },
+  {
+    name: 'Taint analysis (mode: taint)',
+    text: `rules:
+  - id: secret-to-publish
+    mode: taint
+    message: Unvalidated secret flows into \`publish\`
+    severity: ERROR
+    languages: [moonbit]
+    pattern-sources:
+      - pattern: read_secret()
+    pattern-sanitizers:
+      - by-side-effect: true
+        patterns:
+          - pattern: |
+              guard is_safe($X) else { ... }
+          - focus-metavariable: $X
+    pattern-propagators:
+      - pattern: $BUF..write_string($DATA)
+        from: $DATA
+        to: $BUF
+    pattern-sinks:
+      - pattern: publish(...)
 `,
   },
   {
