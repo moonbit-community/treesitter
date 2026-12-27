@@ -9,7 +9,7 @@ This module packages [tree-sitter/tree-sitter-ocaml](https://github.com/tree-sit
 port of Tree-sitter. The parse tables are generated from the grammar's
 `src/grammar.json` by the port's generator, which produces the same tables
 as `tree-sitter generate` 0.28.0. External scanners come from `@scanners.scanner_for` in
-`moonbit-community/treesitter/scanners`, the MoonBit ports of the C scanners.
+`moonbit-community/tree-sitter-ocaml/scanner`, the MoonBit ports of the C scanners.
 
 The module version 0.26.1 packages the grammar's release v0.26.0.
 

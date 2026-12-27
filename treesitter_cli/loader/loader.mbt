@@ -758,9 +758,6 @@ async fn Loader::scanner_for(
     required_mbtx_scanners[name] = path
     raise ScannerRequired(self.mbtx_scanners.to_array())
   }
-  if @scanners.scanner_for(name) is Some(factory) {
-    return Some(factory)
-  }
   for c_scanner in ["scanner.c", "scanner.cc"] {
     let path = @support.path_join(src_path, c_scanner)
     if @fs.exists(path) {

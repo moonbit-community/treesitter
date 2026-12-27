@@ -66,10 +66,11 @@ test "parse and query" {
 | `query` | `lib/src/query.c` |
 | `regex_syntax`, `regex` | the `regex-syntax` 0.8 subset used by queries, tags and the generator, and a matcher |
 | `highlight`, `tags` | `crates/highlight`, `crates/tags` |
-| `scanners` | the C external scanners of the upstream fixture and test grammars and of the grammars in `grammars/` |
+| `scanner_util` | C-locale `<ctype.h>`/`<wctype.h>` helpers shared by grammar external scanners |
 | `grammar`, `mbtx` | MoonBit DSLs for `grammar.mbtx` and `scanner.mbtx` |
 | `corpus` | lightweight corpus test runner used by `grammars/*/tests` |
 | `treesitter_cli` (`moonbit-community/treesitter-cli`) | `crates/generate`, `crates/cli`, `crates/loader`, `crates/config`, `query_testing`, and `cmd/treesitter` |
+| `grammars/<lang>/scanner` | each grammar module's MoonBit port of its C external scanner |
 
 The runtime, query, highlight and tags packages build for native, JavaScript,
 Wasm GC and WebAssembly. `treesitter-cli` provides the parser generator, loader,

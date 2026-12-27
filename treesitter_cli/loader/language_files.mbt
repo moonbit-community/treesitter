@@ -27,10 +27,7 @@ pub async fn Loader::load_language_file(
   let scanner = if raw.external_token_count == 0 {
     None
   } else {
-    match registry(language_name) {
-      Some(f) => Some(f)
-      None => @scanners.scanner_for(language_name)
-    }
+    registry(language_name)
   }
   Language(raw, external_scanner?=scanner)
 }

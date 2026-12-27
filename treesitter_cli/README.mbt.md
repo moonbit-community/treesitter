@@ -47,6 +47,11 @@ test "generate a grammar, parse and query" {
 - `moonbit-community/treesitter-cli/config` — `tree-sitter` configuration (`crates/config`)
 - `moonbit-community/treesitter-cli/query_testing` — highlight and tag assertion testing
 
+Grammars with external scanners use a MoonBit `src/scanner.mbtx` (compiled into
+a cached driver on demand), or a caller-supplied scanner registry passed to
+`@cli.cli_main(..., scanners~)` / `Loader::set_scanners` (as used by the
+repository's `oracle/cmd/treesitter` differential harness).
+
 ## License
 
 MIT, preserving Tree-sitter and third-party attributions in [LICENSE](LICENSE),

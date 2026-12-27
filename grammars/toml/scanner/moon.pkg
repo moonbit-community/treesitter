@@ -1,0 +1,5 @@
+import {
+  "moonbit-community/treesitter/runtime",
+}
+
+warnings = "-reserved_keyword"

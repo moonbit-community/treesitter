@@ -7,6 +7,7 @@ __pycache__/
 grammars/
 lint_core/
 lint/
+oracle/
 parallel/
 sgrep/
 tools/

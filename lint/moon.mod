@@ -34,6 +34,7 @@ import {
   "moonbit-community/tree-sitter-html@0.23.2",
   "moonbit-community/tree-sitter-java@0.23.5",
   "moonbit-community/tree-sitter-javascript@0.25.0",
+  "moonbit-community/tree-sitter-jsdoc@0.23.2",
   "moonbit-community/tree-sitter-json@0.24.8",
   "moonbit-community/tree-sitter-julia@0.25.0",
   "moonbit-community/tree-sitter-lua@0.5.0",

@@ -14,8 +14,8 @@
 set -u
 cd "$(dirname "$0")/../.."
 : "${UPSTREAM_DUMP:?set UPSTREAM_DUMP to the upstream dump_prepared binary}"
-moon build --target native treesitter_cli/generate/cmd/dump_prepared >/dev/null || exit 1
-MB=_build/native/debug/build/moonbit-community/treesitter-cli/generate/cmd/dump_prepared/dump_prepared.exe
+moon build --target native oracle/generate_cmd/dump_prepared >/dev/null || exit 1
+MB=_build/native/debug/build/moonbit-community/treesitter-oracle/generate_cmd/dump_prepared/dump_prepared.exe
 OUT=_build/diff_prepare
 rm -rf "$OUT"
 mkdir -p "$OUT"

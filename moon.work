@@ -1,6 +1,7 @@
 members = [
   ".",
   "./treesitter_cli",
+  "./oracle",
   "./parallel",
   "./lint_core",
   "./lint",

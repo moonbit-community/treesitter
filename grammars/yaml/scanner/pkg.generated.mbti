@@ -1,0 +1,26 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/tree-sitter-yaml/scanner"
+
+import {
+  "moonbit-community/treesitter/runtime",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn scanner_for(String) -> (() -> @runtime.ExternalScanner)?
+
+pub fn yaml_scanner_with_schema(YamlSchema) -> () -> @runtime.ExternalScanner
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum YamlSchema {
+  Core
+  Json
+  Legacy
+}
+
+// Type aliases
+
+// Traits

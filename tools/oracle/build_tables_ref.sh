@@ -27,5 +27,5 @@ for g in tools/oracle/build_tables_extra/*.json; do
   mkdir -p "$OUT/$name"
   "$DUMP" "$g" "$OUT/$name" > "$OUT/$name/time_us" || echo "$name harness FAILED"
 done
-moon build --target native --release treesitter_cli/generate/tools/build_tables_diff || exit 1
-_build/native/release/build/moonbit-community/treesitter-cli/generate/tools/build_tables_diff/build_tables_diff.exe "$OUT" "$@"
+moon build --target native --release oracle/generate_cmd/build_tables_diff || exit 1
+_build/native/release/build/moonbit-community/treesitter-oracle/generate_cmd/build_tables_diff/build_tables_diff.exe "$OUT" "$@"

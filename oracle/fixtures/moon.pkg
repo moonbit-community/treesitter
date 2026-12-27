@@ -1,0 +1,14 @@
+import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/highlight",
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter-oracle/scanners",
+  "moonbit-community/treesitter/tags",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+supported_targets = "+native+wasm"
+
+warnings = "-reserved_keyword"

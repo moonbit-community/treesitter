@@ -1,7 +1,7 @@
 import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/language",
-  "moonbit-community/treesitter/scanners",
+  "moonbit-community/tree-sitter-haskell/scanner" @scanners,
 }
 
 import {

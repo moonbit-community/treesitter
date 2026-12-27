@@ -52,8 +52,38 @@ fn to_utf16(offsets : Array[Int32], byte_offset : Int32) -> Int32 {
 }
 
 ///|
+/// External scanner lookup across the 21 grammar-owned scanner packages.
+fn scanner_for(name : String) -> @runtime.ExternalScannerFactory? {
+  match name {
+    "bash" => @bash_scanner.scanner_for(name)
+    "c_sharp" => @c_sharp_scanner.scanner_for(name)
+    "cpp" => @cpp_scanner.scanner_for(name)
+    "css" => @css_scanner.scanner_for(name)
+    "haskell" => @haskell_scanner.scanner_for(name)
+    "html" => @html_scanner.scanner_for(name)
+    "javascript" => @javascript_scanner.scanner_for(name)
+    "jsdoc" => @jsdoc_scanner.scanner_for(name)
+    "julia" => @julia_scanner.scanner_for(name)
+    "lua" => @lua_scanner.scanner_for(name)
+    "markdown" | "markdown_inline" => @markdown_scanner.scanner_for(name)
+    "moonbit" => @moonbit_scanner.scanner_for(name)
+    "ocaml" | "ocaml_interface" | "ocaml_type" =>
+      @ocaml_scanner.scanner_for(name)
+    "php" | "php_only" => @php_scanner.scanner_for(name)
+    "python" => @python_scanner.scanner_for(name)
+    "ruby" => @ruby_scanner.scanner_for(name)
+    "rust" => @rust_scanner.scanner_for(name)
+    "scala" => @scala_scanner.scanner_for(name)
+    "toml" => @toml_scanner.scanner_for(name)
+    "typescript" | "tsx" => @typescript_scanner.scanner_for(name)
+    "yaml" => @yaml_scanner.scanner_for(name)
+    _ => None
+  }
+}
+
+///|
 /// Decode and cache a grammar from its compact base64 tables.
-/// External scanners are wired automatically from `@scanners.scanner_for`.
+/// External scanners are wired automatically from each grammar's scanner package.
 #export_name("load_language")
 pub fn load_language(id : String, tables : String) -> String {
   let raw = @language.Language::from_compact_base64(tables) catch {
@@ -65,7 +95,7 @@ pub fn load_language(id : String, tables : String) -> String {
   }
   let has_external = raw.external_token_count > 0
   let language : @treesitter.Language = if has_external {
-    Language(raw, external_scanner?=@scanners.scanner_for(raw.name))
+    Language(raw, external_scanner?=scanner_for(raw.name))
   } else {
     Language(raw)
   }

@@ -1,0 +1,13 @@
+import {
+  "moonbit-community/treesitter-oracle/fixtures",
+  "moonbit-community/treesitter/highlight",
+  "moonbit-community/treesitter-cli/query_testing",
+  "moonbit-community/treesitter/tags",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+} for "test"
+
+supported_targets = "+native+wasm"
+
+warnings = "-reserved_keyword"
