@@ -136,7 +136,7 @@ async fn main {
         "utf16be" => UTF16BE
         _ => UTF8
       }
-      for path in args.clamped_view(start=5) {
+      for path in args[5:] {
         let text = @fs.read_binary(path)
         println("== \{path}")
         let ranges : Array[@runtime.Range] = []

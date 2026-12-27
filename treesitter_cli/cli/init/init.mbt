@@ -1922,12 +1922,9 @@ fn remove_block(
   skip : Int32,
 ) -> String {
   guard replacement.find(block) is Some(start_idx) else { return replacement }
-  guard replacement.clamped_view(start=start_idx).find(end) is Some(i) else {
-    return replacement
-  }
+  guard replacement[start_idx:].find(end) is Some(i) else { return replacement }
   let end_idx = i + start_idx + skip
-  replacement.clamped_view(end=start_idx).to_owned() +
-  replacement.clamped_view(start=end_idx).to_owned()
+  replacement[:start_idx].to_owned() + replacement[end_idx:].to_owned()
 }
 
 ///|

@@ -199,13 +199,13 @@ fn is_name_char(c : UInt16) -> Bool {
 /// Strings, comments, characters and identifiers in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', ..] => {
       let (end, simple) = string_end(text, start)
       Some(
@@ -234,9 +234,9 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       while end < text.length() && is_name_char(text[end]) {
         end += 1
       }
-      let word = text.clamped_view(start~, end~)
+      let word = text[start:end]
       // `b"..."`, `re"..."` and `b'x'`.
-      match text.clamped_view(start=end) {
+      match text[end:] {
         ['"', ..] if word is ("b" | "re" | "reb") =>
           Some(Opaque(string_end(text, end).0))
         ['\'', ..] if word == "b" =>
@@ -255,7 +255,7 @@ fn string_end(text : String, start : Int32) -> (Int32, Bool) {
   let mut simple = true
   let mut i = start + 1
   while i < text.length() {
-    match text.clamped_view(start=i) {
+    match text[i:] {
       ['\\', '{', ..] => {
         // The code can have strings and braces.
         simple = false
@@ -329,7 +329,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") || word.has_prefix("/*") {
         i = end
         continue
@@ -339,7 +339,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
           next = Cases
         // `fn { ... }`, unlike `fn f() { ... }`.
         "fn" =>
-          next = if text.clamped_view(start=end).trim_start() is ['{', ..] {
+          next = if text[end:].trim_start() is ['{', ..] {
             Cases
           } else {
             Names
@@ -377,8 +377,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           let form = match inside {
             Names => None
             Cases => Some(("", " => _"))

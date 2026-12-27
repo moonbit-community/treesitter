@@ -84,8 +84,8 @@ fn in_tag(text : String, offset : Int32) -> Bool {
   let mut i = 0
   while i < offset {
     if !inside {
-      if text.clamped_view(start=i).has_prefix("<!--") {
-        match text.clamped_view(start=i + 4).find("-->") {
+      if text[i:].has_prefix("<!--") {
+        match text[i + 4:].find("-->") {
           Some(length) => i = i + 4 + length + 3
           None => return false
         }
@@ -114,8 +114,8 @@ fn in_tag(text : String, offset : Int32) -> Bool {
 ///|
 /// Comments, quoted attribute values and words in HTML pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  if text.clamped_view(start~).has_prefix("<!--") {
-    let end = match text.clamped_view(start=start + 4).find("-->") {
+  if text[start:].has_prefix("<!--") {
+    let end = match text[start + 4:].find("-->") {
       Some(length) => start + 4 + length + 3
       None => text.length()
     }
@@ -156,8 +156,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   let mut i = 0
   while i < text.length() {
     if !inside {
-      if text.clamped_view(start=i).has_prefix("<!--") {
-        match text.clamped_view(start=i + 4).find("-->") {
+      if text[i:].has_prefix("<!--") {
+        match text[i + 4:].find("-->") {
           Some(length) => i = i + 4 + length + 3
           None => break
         }
@@ -185,7 +185,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       i += 1
       continue
     }
-    if text.clamped_view(start=i).has_prefix("...") {
+    if text[i:].has_prefix("...") {
       result.push(@lint.EllipsisItem::{ offset: i, before: "", after: "=\"\"", })
       i += 3
       continue

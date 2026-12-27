@@ -506,12 +506,7 @@ fn pick_test_language(
 fn test_number(m : @clap.ArgMatches) -> UInt32? {
   m
   .get_one("test_number")
-  .bind(n => {
-    parse_unsigned(
-      n.strip_prefix("-").unwrap_or(n.clamped_view()),
-      0xFFFFFFFFUL,
-    )
-  })
+  .bind(n => parse_unsigned(n.strip_prefix("-").unwrap_or(n[:]), 0xFFFFFFFFUL))
   .map(n => n.to_uint())
 }
 
@@ -1172,10 +1167,10 @@ fn complete_run(m : @clap.ArgMatches) -> Unit {
     (Fish, Some(i)) => {
       let split = i + helpers_end.length()
       write(
-        script.clamped_view(end=split),
+        script[:split],
         "clap_complete-4.6.11/src/aot/shells/fish.rs:277:11",
       )
-      write(script.clamped_view(start=split), location)
+      write(script[split:], location)
     }
     _ => write(script, location)
   }

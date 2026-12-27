@@ -91,7 +91,7 @@ fn is_name_cont(c : UInt16) -> Bool {
 ///|
 /// Strings, comments and identifiers in CSS pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"' | '\'' as quote, ..] => {
       let mut i = start + 1
       let quote = quote.to_int().to_uint16()
@@ -160,7 +160,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if !word.has_prefix("/*") && !word.has_prefix("//") {
         starts = false
       }
@@ -191,8 +191,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           if brace_depth > 0 &&
             paren_depth == 0 &&
             starts &&

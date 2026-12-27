@@ -302,12 +302,12 @@ fn find_deep_end(language : Language, text : String, start : Int32) -> Int32? {
       }
       _ => ()
     }
-    if text[i] == '<' && text.clamped_view(start=i, end=i + 4) == "<..." {
+    if text[i] == '<' && text[i:i + 4] == "<..." {
       depth += 1
       i += 4
       continue
     }
-    if text[i] == '.' && text.clamped_view(start=i, end=i + 4) == "...>" {
+    if text[i] == '.' && text[i:i + 4] == "...>" {
       depth -= 1
       if depth == 0 {
         return Some(i)
@@ -343,7 +343,7 @@ fn lex_pattern(
   let mut i = 0
   fn copy(end : Int32) {
     if end > copied {
-      pieces.push(Copied(text.clamped_view(start=copied, end~).to_owned()))
+      pieces.push(Copied(text[copied:end].to_owned()))
     }
   }
 
@@ -379,7 +379,7 @@ fn lex_pattern(
     match (language.literal_at)(text, i) {
       Some(Opaque(end)) =>
         if end > i {
-          let word = text.clamped_view(start=i, end~).to_owned()
+          let word = text[i:end].to_owned()
           if is_name_char(text[i]) {
             previous_word = word
           }
@@ -387,9 +387,7 @@ fn lex_pattern(
           continue
         }
       Some(StringLiteral(end~, content_start~, content_end~, simple~)) => {
-        let content = text
-          .clamped_view(start=content_start, end=content_end)
-          .to_owned()
+        let content = text[content_start:content_end].to_owned()
         if simple && string_pattern(content, i) is Some(node) {
           copy(i)
           pieces.push(
@@ -404,7 +402,7 @@ fn lex_pattern(
       None => ()
     }
     let c = text[i]
-    if c == '<' && text.clamped_view(start=i, end=i + 4) == "<..." {
+    if c == '<' && text[i:i + 4] == "<..." {
       if deep_depth >= max_deep_depth {
         raise PatternError(
           message="deep expression operators `<... ...>` are nested too deeply",
@@ -417,7 +415,7 @@ fn lex_pattern(
           offset=i,
         )
       }
-      let raw_inner = text.clamped_view(start=i + 4, end=close)
+      let raw_inner = text[i + 4:close]
       let trimmed_start = raw_inner.trim_start()
       let leading_ws = raw_inner.length() - trimmed_start.length()
       let inner_text = trimmed_start.trim_end().to_owned()
@@ -477,7 +475,7 @@ fn lex_pattern(
       previous_word = ""
       continue
     }
-    if c == '.' && text.clamped_view(start=i, end=i + 3) == "..." {
+    if c == '.' && text[i:i + 3] == "..." {
       check_start(i)
       copy(i)
       if items.get(next_item) is Some({ offset, before, after, }) && offset == i {
@@ -489,10 +487,8 @@ fn lex_pattern(
         previous_word = ""
         continue
       }
-      let index = if text.clamped_view(end=i).trim_end(chars=" \t")
-        is ([.., '\n'] | []) &&
-        text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
-        is (['\n', ..] | []) {
+      let index = if text[:i].trim_end(chars=" \t") is ([.., '\n'] | []) &&
+        text[i + 3:].trim_start(chars=" \t\r") is (['\n', ..] | []) {
         placeholder("...\n", LineDots)
       } else {
         placeholder("...", Dots)
@@ -504,12 +500,12 @@ fn lex_pattern(
       continue
     }
     if c == '$' && i + 1 < text.length() {
-      let ellipsis = text.clamped_view(start=i + 1, end=i + 4) == "..."
+      let ellipsis = text[i + 1:i + 4] == "..."
       let start = if ellipsis { i + 4 } else { i + 1 }
       let end = metavariable_end(text, start)
       if end > start && !(end < text.length() && is_name_char(text[end])) {
         check_start(i)
-        let name = text.clamped_view(start=i, end~).to_owned()
+        let name = text[i:end].to_owned()
         let dotted = language.dotted_modules &&
           end + 1 < text.length() &&
           text[end] == '.' &&

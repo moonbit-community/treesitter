@@ -83,14 +83,14 @@ fn is_name_char(c : UInt16) -> Bool {
 ///|
 /// HTML comments, quoted titles and words in Markdown pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  if text.clamped_view(start~).has_prefix("<!--") {
-    let end = match text.clamped_view(start=start + 4).find("-->") {
+  if text[start:].has_prefix("<!--") {
+    let end = match text[start + 4:].find("-->") {
       Some(length) => start + 4 + length + 3
       None => text.length()
     }
     return Some(Opaque(end))
   }
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', ..] => {
       let mut i = start + 1
       while i < text.length() && text[i] != '\n' {

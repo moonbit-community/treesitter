@@ -256,13 +256,13 @@ fn is_name_char(c : UInt16) -> Bool {
 /// Strings, verbatim/raw/interpolated strings, comments, chars and identifiers.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', '"', '"', ..] => {
       let mut quotes = 0
       while start + quotes < text.length() && text[start + quotes] == '"' {
@@ -270,7 +270,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       }
       let content_start = start + quotes
       let close = "\"".repeat(quotes)
-      match text.clamped_view(start=content_start).find(close) {
+      match text[content_start:].find(close) {
         Some(length) =>
           Some(
             StringLiteral(
@@ -439,7 +439,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") || word.has_prefix("/*") {
         i = end
         continue
@@ -448,7 +448,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
         "class" | "struct" | "interface" | "record" => next = Members
         "enum" => next = Exprs
         "switch" =>
-          next = if text.clamped_view(start=end).trim_start() is ['{', ..] {
+          next = if text[end:].trim_start() is ['{', ..] {
             SwitchExpr
           } else {
             Statements
@@ -503,8 +503,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' | ':' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           let form = match inside {
             Statements =>
               if after is [';', ..] {

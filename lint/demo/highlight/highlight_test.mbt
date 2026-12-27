@@ -3,9 +3,7 @@ fn tokens(language : String, text : String) -> Array[(String, String)] raise {
   let tokens : Array[(Int32, Int32, String)] = @json.from_json(
     @json.parse(@highlight.highlight(language, text)),
   )
-  tokens.map(token => {
-    (text.clamped_view(start=token.0, end=token.1).to_owned(), token.2)
-  })
+  tokens.map(token => (text[token.0:token.1].to_owned(), token.2))
 }
 
 ///|

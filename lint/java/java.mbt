@@ -196,13 +196,13 @@ fn is_name_char(c : UInt16) -> Bool {
 /// Strings, text blocks, comments, char literals and identifiers in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', '"', '"', .. rest] =>
       match rest.find("\"\"\"") {
         Some(length) =>
@@ -287,7 +287,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") || word.has_prefix("/*") {
         i = end
         continue
@@ -339,8 +339,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' | ':' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           let form = match inside {
             Statements =>
               if after is ([] | ['\n' | '}' | '/', ..]) {

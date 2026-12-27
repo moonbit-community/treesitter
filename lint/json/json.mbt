@@ -88,7 +88,7 @@ fn is_name_char(c : UInt16) -> Bool {
 ///|
 /// Strings, comments and words in JSON pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', ..] => {
       let mut i = start + 1
       while i < text.length() {
@@ -161,7 +161,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if !word.has_prefix("//") && !word.has_prefix("/*") {
         after_colon = false
       }
@@ -185,7 +185,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ',' => after_colon = false
       ' ' | '\t' | '\r' | '\n' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
+        if text[i:].has_prefix("...") {
           if stack.last() is Some(Object) && !after_colon {
             result.push(@lint.EllipsisItem::{
               offset: i,

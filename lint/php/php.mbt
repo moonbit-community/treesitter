@@ -132,7 +132,7 @@ fn is_ident_char(c : UInt16) -> Bool {
 /// are left for metavariable lexing.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -153,14 +153,11 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   if c == '"' {
     let (end, simple) = double_string_end(text, start)
     let content_end = if end - 1 > start { end - 1 } else { end }
-    let content = text.clamped_view(start=start + 1, end=content_end)
+    let content = text[start + 1:content_end]
     let is_meta_string = content.length() > 1 &&
       content[0] == '$' &&
       content[1] is ('A'..<='Z' | '_') &&
-      content
-      .clamped_view(start=2)
-      .iter()
-      .all(ch => ch is ('A'..<='Z' | '0'..<='9' | '_'))
+      content[2:].iter().all(ch => ch is ('A'..<='Z' | '0'..<='9' | '_'))
     return Some(
       StringLiteral(
         end~,
@@ -171,7 +168,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       ),
     )
   }
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['/', '/', ..] => return Some(Opaque(line_end()))
     ['#', '[', ..] => ()
     ['#', ..] => return Some(Opaque(line_end()))
@@ -200,7 +197,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       while end < text.length() && is_ident_char(text[end]) {
         end += 1
       }
-      let word = text.clamped_view(start~, end~).to_owned()
+      let word = text[start:end].to_owned()
       if superglobals.contains(word) {
         return Some(Opaque(end))
       }
@@ -269,7 +266,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") ||
         word.has_prefix("/*") ||
         (word.has_prefix("#") && !word.has_prefix("#[")) {
@@ -338,8 +335,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           match inside {
             Params =>
               if after is ([] | [',' | ')' | '\n' | '/', ..]) {

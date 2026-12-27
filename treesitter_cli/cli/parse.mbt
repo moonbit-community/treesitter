@@ -485,9 +485,7 @@ pub async fn parse_file_at_path(
         } else {
           if message.has_prefix("process version:") {
             let comma_idx = message.find(",").unwrap()
-            curr_version.val = @string.parse_int(
-              message.clamped_view(start=16, end=comma_idx),
-            ) catch {
+            curr_version.val = @string.parse_int(message[16:comma_idx]) catch {
               _ => 0
             }
           }
@@ -523,22 +521,19 @@ pub async fn parse_file_at_path(
     Some(Utf16LE) => {
       let units = utf16_units(source_code, false)
       parser.parse_utf16_le_with_options(
-        (i, _) => units.clamped_view(start=i),
+        (i, _) => units[i:],
         options=parse_opts,
       )
     }
     Some(Utf16BE) => {
       let units = utf16_units(source_code, true)
       parser.parse_utf16_be_with_options(
-        (i, _) => units.clamped_view(start=i),
+        (i, _) => units[i:],
         options=parse_opts,
       )
     }
     _ =>
-      parser.parse_with_options(
-        (i, _) => source_code.clamped_view(start=i),
-        options=parse_opts,
-      )
+      parser.parse_with_options((i, _) => source_code[i:], options=parse_opts)
   }
   let parse_duration = @support.now_ns() - parse_time
   let stdout = @support.BufWriter::stdout(capacity=64 * 1024)

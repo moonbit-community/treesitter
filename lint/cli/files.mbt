@@ -32,12 +32,8 @@ fn join_path(directory : String, name : String) -> String {
 /// The directory of a path, and the name in it.
 fn split_path(path : String) -> (String, String) {
   match path.rev_find("/") {
-    Some(0) => ("/", path.clamped_view(start=1).to_owned())
-    Some(slash) =>
-      (
-        path.clamped_view(end=slash).to_owned(),
-        path.clamped_view(start=slash + 1).to_owned(),
-      )
+    Some(0) => ("/", path[1:].to_owned())
+    Some(slash) => (path[:slash].to_owned(), path[slash + 1:].to_owned())
     None => (".", path)
   }
 }

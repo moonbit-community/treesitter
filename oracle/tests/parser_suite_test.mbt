@@ -355,7 +355,7 @@ async test "parsing_ends_when_input_callback_returns_empty" {
       if offset >= 6 {
         b""[:]
       } else {
-        source.clamped_view(start=offset, end=offset + 3)
+        source[offset:offset + 3]
       }
     })
     .unwrap()
@@ -744,7 +744,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
       "[\"ok\", 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]",
     )
     let tree = parser.parse_with_options(
-      (offset, _) => code.clamped_view(start=offset),
+      (offset, _) => code[offset:],
       options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
@@ -766,7 +766,7 @@ async test "parsing_with_a_timeout_and_a_reset" {
     )
     let start_time = clock()
     let tree = parser.parse_with_options(
-      (offset, _) => code.clamped_view(start=offset),
+      (offset, _) => code[offset:],
       options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
@@ -802,7 +802,7 @@ async test "parsing_with_a_timeout_and_implicit_reset" {
     )
     let start_time = clock()
     let tree = parser.parse_with_options(
-      (offset, _) => code.clamped_view(start=offset),
+      (offset, _) => code[offset:],
       options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
@@ -837,7 +837,7 @@ async test "parsing_with_timeout_and_no_completion" {
     )
     let start_time = clock()
     let tree = parser.parse_with_options(
-      (offset, _) => code.clamped_view(start=offset),
+      (offset, _) => code[offset:],
       options=ParseOptions(progress_callback=_ => {
         if elapsed_micros(start_time) > 5 {
           Break
@@ -861,9 +861,7 @@ async test "parsing_with_timeout_during_balancing" {
   let code = utf8("function() {}\n".repeat(function_count))
   let mut current_byte_offset = 0
   let mut in_balancing = false
-  let read = (offset : Int32, _ : @treesitter.Point) => {
-    code.clamped_view(start=offset)
-  }
+  let read = (offset : Int32, _ : @treesitter.Point) => code[offset:]
   let tree = parser.parse_with_options(
     read,
     options=ParseOptions(progress_callback=state => {
@@ -1533,7 +1531,7 @@ async test "parsing_by_halting_at_offset" {
   ignore(
     parser
     .parse_with_options(
-      (offset, _) => source_code.clamped_view(start=offset),
+      (offset, _) => source_code[offset:],
       options=ParseOptions(progress_callback=p => {
         seen_byte_offsets.push(p.current_byte_offset())
         Continue
@@ -1578,9 +1576,7 @@ async test "decode_utf32" {
     }
   }
   let tree = parser
-    .parse_custom_encoding(decode, (offset, _) => {
-      utf32_text.clamped_view(start=offset)
-    })
+    .parse_custom_encoding(decode, (offset, _) => utf32_text[offset:])
     .unwrap()
   assert_eq(tree.root_node().to_sexp(), decode_expected_sexp)
 }
@@ -1815,17 +1811,11 @@ async test "parse_options_reborrow" {
   let text1 = utf8("fn first() {}".repeat(20))
   let text2 = utf8("fn second() {}".repeat(20))
   let tree1 = parser
-    .parse_with_options(
-      (offset, _) => text1.clamped_view(start=offset),
-      options~,
-    )
+    .parse_with_options((offset, _) => text1[offset:], options~)
     .unwrap()
   assert_eq(tree1.root_node().child(0).unwrap().kind(), "function_item")
   let tree2 = parser
-    .parse_with_options(
-      (offset, _) => text2.clamped_view(start=offset),
-      options~,
-    )
+    .parse_with_options((offset, _) => text2[offset:], options~)
     .unwrap()
   assert_eq(tree2.root_node().child(0).unwrap().kind(), "function_item")
   assert_true(parse_count > 0)

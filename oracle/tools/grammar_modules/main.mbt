@@ -51,7 +51,7 @@ fn render_tables(identifier : String, text : String, source : String) -> String 
   )
   for i = 0; i < text.length(); i = i + line_width {
     sb.write_string("  #|")
-    sb.write_stringview(text.clamped_view(start=i, end=i + line_width))
+    sb.write_stringview(text[i:i + line_width])
     sb.write_char('\n')
   }
   sb.to_string()
@@ -142,7 +142,7 @@ async fn bench(paths : ArrayView[String]) -> Unit {
       ignore(@language.Language::from_compact_base64(base64))
     }
     let t4 = @env.now()
-    let name = path.rev_after("/").unwrap_or(path.clamped_view())
+    let name = path.rev_after("/").unwrap_or(path[:])
     println(
       "\{name}\t\{@utf8.encode(json_text).length()}\t\{compact.length()}\t\{base64.length()}\t\{t1 - t0}\t\{(t4 - t3) / runs.to_uint64()}\t\{t2 - t1}",
     )

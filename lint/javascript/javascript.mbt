@@ -156,7 +156,7 @@ fn is_js_ident_start(c : UInt16) -> Bool {
 /// identifiers in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
@@ -185,7 +185,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       ),
     )
   }
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['/', '/', ..] => return Some(Opaque(line_end()))
     ['/', '*', .. rest] =>
       return Some(
@@ -200,7 +200,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   }
   // Spread/rest `...expr` or `...$X` is syntax, not an ellipsis wildcard.
   if c == '.' &&
-    text.clamped_view(start~, end=start + 3) == "..." &&
+    text[start:start + 3] == "..." &&
     start + 3 < text.length() &&
     is_js_ident_start(text[start + 3]) {
     return Some(Opaque(start + 3))
@@ -249,7 +249,7 @@ fn template_end(text : String, start : Int32) -> (Int32, Bool) {
   let mut simple = true
   let mut i = start + 1
   while i < text.length() {
-    match text.clamped_view(start=i) {
+    match text[i:] {
       ['$', '{', ..] => {
         simple = false
         i += 2
@@ -296,7 +296,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") || word.has_prefix("/*") {
         i = end
         continue
@@ -341,8 +341,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           let form = match inside {
             Names => None
             ClassMembers => Some(("", "() {}"))

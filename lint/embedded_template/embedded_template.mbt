@@ -96,12 +96,12 @@ fn in_directive(text : String, offset : Int32) -> Bool {
   let mut i = 0
   while i < offset {
     if !inside {
-      if text.clamped_view(start=i).has_prefix("<%") {
+      if text[i:].has_prefix("<%") {
         inside = true
         i += 2
         continue
       }
-    } else if text.clamped_view(start=i).has_prefix("%>") {
+    } else if text[i:].has_prefix("%>") {
       inside = false
       i += 2
       continue

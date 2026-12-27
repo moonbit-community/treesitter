@@ -201,13 +201,13 @@ fn is_name_char(c : UInt16) -> Bool {
 /// Strings, raw strings, comments, char literals and identifiers in pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', ..] => {
       let (end, closed) = quoted_end(text, start, '"')
       Some(
@@ -238,9 +238,8 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
       while end < text.length() && is_name_char(text[end]) {
         end += 1
       }
-      let word = text.clamped_view(start~, end~)
-      if word is ("R" | "LR" | "uR" | "UR" | "u8R") &&
-        text.clamped_view(start=end) is ['"', ..] {
+      let word = text[start:end]
+      if word is ("R" | "LR" | "uR" | "UR" | "u8R") && text[end:] is ['"', ..] {
         let (raw_end, content_start, content_end) = raw_string_end(text, end)
         if word == "R" {
           return Some(
@@ -255,7 +254,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
           return Some(Opaque(raw_end))
         }
       }
-      match text.clamped_view(start=end) {
+      match text[end:] {
         ['"', ..] if word is ("L" | "u" | "U" | "u8") =>
           Some(Opaque(quoted_end(text, end, '"').0))
         ['\'', ..] if word is ("L" | "u" | "U" | "u8") =>
@@ -293,10 +292,10 @@ fn raw_string_end(text : String, start : Int32) -> (Int32, Int32, Int32) {
   if open >= text.length() {
     return (text.length(), start + 1, text.length())
   }
-  let delim = text.clamped_view(start=start + 1, end=open).to_owned()
+  let delim = text[start + 1:open].to_owned()
   let content_start = open + 1
   let close = ")\{delim}\""
-  match text.clamped_view(start=content_start).find(close) {
+  match text[content_start:].find(close) {
     Some(length) =>
       (
         content_start + length + close.length(),
@@ -326,7 +325,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
   while i < text.length() {
     if literal_at(text, i) is Some(Opaque(end) | StringLiteral(end~, ..)) &&
       end > i {
-      let word = text.clamped_view(start=i, end~)
+      let word = text[i:end]
       if word.has_prefix("//") || word.has_prefix("/*") {
         i = end
         continue
@@ -377,8 +376,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ';' | '\n' | ':' => starts = true
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
-          let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+        if text[i:].has_prefix("...") {
+          let after = text[i + 3:].trim_start(chars=" \t\r")
           let form = match inside {
             Statements =>
               if after is ([] | ['\n' | '}' | '/', ..]) {

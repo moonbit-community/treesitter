@@ -33,7 +33,7 @@ pub fn canonical_number(text : String) -> String {
       @bigint.BigInt::from_int(digit)
     count += 1
   }
-  let rest = digits.clamped_view(start=count)
+  let rest = digits[count:]
   // `1.5`, `1e3` and `0x1p3` are not integers.
   if count == 0 || rest is ['.' | 'e' | 'E' | 'p' | 'P', ..] {
     text

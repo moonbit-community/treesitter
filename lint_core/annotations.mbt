@@ -41,15 +41,15 @@ fn line_annotations(line : String) -> Array[(AnnotationKind, String)] {
       ("todook:", TodoNotReported),
     ] {
     let mut from = 0
-    while line.clamped_view(start=from).find(entry.0) is Some(found) {
+    while line[from:].find(entry.0) is Some(found) {
       let at = from + found
       from = at + entry.0.length()
       // Only at the start of a comment: `~ok:x` is code.
-      let before = line.clamped_view(end=at).trim_end(chars=" \t")
+      let before = line[:at].trim_end(chars=" \t")
       if !comment_starts.iter().any(start => before.has_suffix(start)) {
         continue
       }
-      for id in line.clamped_view(start=from).split(",") {
+      for id in line[from:].split(",") {
         let text = id.trim()
         // Without what follows, such as the end of the comment.
         let id = text

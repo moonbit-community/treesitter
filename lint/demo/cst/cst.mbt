@@ -420,7 +420,7 @@ pub fn parse(id : String, code : String, query_source : String) -> String {
   let sexp = if raw_sexp.length() <= max_sexp_chars {
     @treesitter.format_sexp(raw_sexp, 0)
   } else {
-    raw_sexp.clamped_view(end=max_sexp_chars).to_owned() + "\n... (truncated)"
+    raw_sexp[:max_sexp_chars].to_owned() + "\n... (truncated)"
   }
 
   let (query_result, query_error) = run_query(

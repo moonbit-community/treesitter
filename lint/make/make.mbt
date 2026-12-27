@@ -132,7 +132,7 @@ fn is_name_char(c : UInt16) -> Bool {
 ///|
 /// Strings, comments and words in Makefile pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"' | '\'' as quote, ..] => {
       let quote = quote.to_int().to_uint16()
       let mut i = start + 1
@@ -204,9 +204,9 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       i += 1
       continue
     }
-    if text.clamped_view(start=i).has_prefix("...") {
-      let before = text.clamped_view(start=line_start, end=i)
-      let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+    if text[i:].has_prefix("...") {
+      let before = text[line_start:i]
+      let after = text[i + 3:].trim_start(chars=" \t\r")
       if before.is_empty() && after is ([] | ['\n' | '#', ..]) {
         result.push(@lint.EllipsisItem::{
           offset: i,

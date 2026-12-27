@@ -41,8 +41,8 @@ async fn main {
           println("  differs: \{key}")
         }
       }
-      println("  expected: \{expected_str.clamped_view(end=600)}")
-      println("  actual:   \{actual_str.clamped_view(end=600)}")
+      println("  expected: \{expected_str[:600]}")
+      println("  actual:   \{actual_str[:600]}")
     }
     if ref_dir is Some(ref_dir) {
       let ref_path = "\{ref_dir}/\{base}/src/node-types.json"

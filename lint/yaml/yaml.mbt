@@ -102,7 +102,7 @@ fn is_name_char(c : UInt16) -> Bool {
 ///|
 /// Strings, comments and words in YAML pattern text.
 fn literal_at(text : String, start : Int32) -> @lint.Literal? {
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', ..] => {
       let mut i = start + 1
       while i < text.length() {
@@ -246,7 +246,7 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
       ',' => after_colon = false
       ' ' | '\t' | '\r' => ()
       _ =>
-        if text.clamped_view(start=i).has_prefix("...") {
+        if text[i:].has_prefix("...") {
           if flow.last() is Some(Mapping) && !after_colon {
             result.push(@lint.EllipsisItem::{
               offset: i,
@@ -254,8 +254,8 @@ fn ellipsis_items(text : String) -> Array[@lint.EllipsisItem] {
               after: ": null",
             })
           } else if flow.is_empty() {
-            let before = text.clamped_view(start=line_start, end=i)
-            let after = text.clamped_view(start=i + 3).trim_start(chars=" \t\r")
+            let before = text[line_start:i]
+            let after = text[i + 3:].trim_start(chars=" \t\r")
             let only_spaces = before.iter().all(c => c == ' ')
             if only_spaces &&
               after is ([] | ['\n' | '#', ..]) &&

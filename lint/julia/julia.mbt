@@ -137,13 +137,13 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
   }
 
   fn line_end() -> Int32 {
-    match text.clamped_view(start~).find("\n") {
+    match text[start:].find("\n") {
       Some(length) => start + length
       None => text.length()
     }
   }
 
-  match text.clamped_view(start~) {
+  match text[start:] {
     ['"', '"', '"', ..] => {
       let end = triple_delim_end(text, start, "\"\"\"")
       Some(
@@ -191,7 +191,7 @@ fn literal_at(text : String, start : Int32) -> @lint.Literal? {
         end += 1
       }
       // Prefixed strings/commands like `raw"..."`, `r"..."`, `b"..."`.
-      match text.clamped_view(start=end) {
+      match text[end:] {
         ['"', '"', '"', ..] =>
           Some(Opaque(triple_delim_end(text, end, "\"\"\"")))
         ['"', ..] => Some(Opaque(string_end(text, end).0))
@@ -225,7 +225,7 @@ fn triple_delim_end(text : String, start : Int32, delim : String) -> Int32 {
       i += 2
       continue
     }
-    if text.clamped_view(start=i).has_prefix(delim) {
+    if text[i:].has_prefix(delim) {
       return i + 3
     }
     i += 1
@@ -251,7 +251,7 @@ fn block_comment_end(text : String, start : Int32) -> Int32 {
   let mut depth = 0
   let mut i = start
   while i < text.length() {
-    let next = text.clamped_view(start=i, end=i + 2)
+    let next = text[i:i + 2]
     if next == "#=" {
       depth += 1
       i += 2

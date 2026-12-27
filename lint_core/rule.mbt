@@ -142,7 +142,7 @@ fn parse_fix_replacement(
               "unclosed `\\g<...>` reference in `fix-regex` replacement",
             )
           }
-          let inner = replacement.clamped_view(start=i + 3, end=j).to_owned()
+          let inner = replacement[i + 3:j].to_owned()
           if inner.is_empty() || !inner.iter().all(ch => ch is ('0'..<='9')) {
             return Err(
               "unsupported group reference `\\g<\{inner}>` in `fix-regex` replacement: only numbered groups are supported",
@@ -171,7 +171,7 @@ fn parse_fix_replacement(
           while j < len && replacement[j] is ('0'..<='9') {
             j += 1
           }
-          let digits = replacement.clamped_view(start=i + 1, end=j).to_owned()
+          let digits = replacement[i + 1:j].to_owned()
           if digits.length() > 1 && digits[0] == '0' {
             return Err(
               "invalid capture group `\\\{digits}` in `fix-regex` replacement (use `\\g<N>` for unambiguous group references)",
@@ -2005,15 +2005,10 @@ fn interpolate(
   let mut i = 0
   while i < text.length() {
     if text[i] == '$' {
-      let start = if text.clamped_view(start=i + 1, end=i + 4) == "..." {
-        i + 4
-      } else {
-        i + 1
-      }
+      let start = if text[i + 1:i + 4] == "..." { i + 4 } else { i + 1 }
       let end = metavariable_end(text, start)
-      if end > start &&
-        value(text.clamped_view(start=i, end~).to_owned()) is Some(code) {
-        result.write_view(text.clamped_view(start=copied, end=i))
+      if end > start && value(text[i:end].to_owned()) is Some(code) {
+        result.write_view(text[copied:i])
         result.write_string(code)
         copied = end
         i = end
@@ -2022,7 +2017,7 @@ fn interpolate(
     }
     i += 1
   }
-  result.write_view(text.clamped_view(start=copied))
+  result.write_view(text[copied:])
   result.to_string()
 }
 
@@ -2066,7 +2061,7 @@ pub fn Rule::check(
             }
           AliasIdent(text, _) => {
             let truncated = if text.length() > max_message_code {
-              text.clamped_view(end=max_message_code).to_owned() + "..."
+              text[:max_message_code].to_owned() + "..."
             } else {
               text
             }
