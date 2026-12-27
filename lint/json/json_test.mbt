@@ -11,7 +11,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @json.json,
-    formula: Pattern(@lint.Pattern::compile(@json.json, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@json.json, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),
@@ -131,25 +131,27 @@ test "security rules" {
     message: "Restrict sts:AssumeRole Principal to specific accounts",
     severity: Error,
     language: @json.json,
-    formula: All(
-      positive=[
-        Inside(
-          @lint.Pattern::compile(
-            @json.json, "{ \"Effect\": \"Allow\", \"Action\": \"sts:AssumeRole\", ... }",
+    body: Search(
+      All(
+        positive=[
+          Inside(
+            @lint.Pattern::compile(
+              @json.json, "{ \"Effect\": \"Allow\", \"Action\": \"sts:AssumeRole\", ... }",
+            ),
           ),
-        ),
-        Pattern(
-          @lint.Pattern::compile(
-            @json.json, "\"Principal\": { \"AWS\": \"*\", ... }",
+          Pattern(
+            @lint.Pattern::compile(
+              @json.json, "\"Principal\": { \"AWS\": \"*\", ... }",
+            ),
           ),
-        ),
-      ],
-      negative=[],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[],
+        ],
+        negative=[],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[],
+      ),
     ),
     fix: None,
     fix_regex: None,

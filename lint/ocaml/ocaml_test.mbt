@@ -20,7 +20,7 @@ fn rule(pattern : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @ocaml.ocaml,
-    formula: Pattern(@lint.Pattern::compile(@ocaml.ocaml, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@ocaml.ocaml, pattern))),
     fix: None,
     fix_regex: None,
     metadata: Json::null(),
@@ -364,7 +364,7 @@ test "a file with one item" {
 test "one match for each range" {
   let tree = parse("let _ = a (); a ()")
   let pattern = @lint.Pattern::compile(@ocaml.ocaml, "...; a (); ...")
-  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  let rule = { ..rule("x"), body: Search(Pattern(pattern)), }
   assert_eq(@lint.check_file(tree, [rule]).findings.length(), 1)
 }
 
@@ -562,7 +562,7 @@ test "a `|` before the only constructor" {
 test "a file that is one sequence" {
   let tree = parse("a (); b ()")
   let pattern = @lint.Pattern::compile(@ocaml.ocaml, "$X ;; ...")
-  let rule = { ..rule("x"), formula: Pattern(pattern), }
+  let rule = { ..rule("x"), body: Search(Pattern(pattern)), }
   @debug.assert_eq(
     @lint.check_file(tree, [rule]).findings.map(f => (f.start, f.end)),
     [(0, 10), (6, 10)],

@@ -17,8 +17,10 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @embedded_template.embedded_template,
-    formula: Pattern(
-      @lint.Pattern::compile(@embedded_template.embedded_template, pattern),
+    body: Search(
+      Pattern(
+        @lint.Pattern::compile(@embedded_template.embedded_template, pattern),
+      ),
     ),
     fix,
     fix_regex: None,
@@ -131,22 +133,24 @@ test "xss security rules" {
     message: "Avoid raw/html_safe output in ERB templates",
     severity: Error,
     language: @embedded_template.embedded_template,
-    formula: All(
-      positive=[
-        Pattern(
-          @lint.Pattern::compile(
-            @embedded_template.embedded_template, "<%= $EXPR %>",
+    body: Search(
+      All(
+        positive=[
+          Pattern(
+            @lint.Pattern::compile(
+              @embedded_template.embedded_template, "<%= $EXPR %>",
+            ),
           ),
-        ),
-      ],
-      negative=[],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[
-        @lint.MetavariableRegex::new("$EXPR", ".*\\b(raw|html_safe)\\b").unwrap(),
-      ],
+        ],
+        negative=[],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[
+          @lint.MetavariableRegex::new("$EXPR", ".*\\b(raw|html_safe)\\b").unwrap(),
+        ],
+      ),
     ),
     fix: None,
     fix_regex: None,

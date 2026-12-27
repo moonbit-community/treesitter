@@ -196,7 +196,7 @@ fn pattern_rule(pattern : String, name : String) -> Result[@lint.Rule, String] {
     message: pattern,
     severity: Error,
     language,
-    formula: Pattern(compiled),
+    body: Search(Pattern(compiled)),
     fix: None,
     fix_regex: None,
     metadata: Json::empty_object(),

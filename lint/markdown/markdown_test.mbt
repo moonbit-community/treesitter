@@ -11,7 +11,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @markdown.markdown,
-    formula: Pattern(@lint.Pattern::compile(@markdown.markdown, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@markdown.markdown, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),
@@ -128,20 +128,22 @@ test "documentation lint rules" {
     message: "Avoid documenting curl | sh install commands",
     severity: Warning,
     language: @markdown.markdown,
-    formula: All(
-      positive=[
-        Pattern(
-          @lint.Pattern::compile(@markdown.markdown, "```$LANG\n$CODE\n```"),
-        ),
-      ],
-      negative=[],
-      negative_regexes=[],
-      comparisons=[],
-      metavariable_patterns=[],
-      focus=[],
-      conditions=[
-        @lint.MetavariableRegex::new("$CODE", "curl.*\\|\\s*(ba)?sh").unwrap(),
-      ],
+    body: Search(
+      All(
+        positive=[
+          Pattern(
+            @lint.Pattern::compile(@markdown.markdown, "```$LANG\n$CODE\n```"),
+          ),
+        ],
+        negative=[],
+        negative_regexes=[],
+        comparisons=[],
+        metavariable_patterns=[],
+        focus=[],
+        conditions=[
+          @lint.MetavariableRegex::new("$CODE", "curl.*\\|\\s*(ba)?sh").unwrap(),
+        ],
+      ),
     ),
     fix: None,
     fix_regex: None,

@@ -54,6 +54,9 @@ pub struct SyntaxTree {
   priv open_refs : Map[Int32, OpenEnv]
   /// Preorder-sorted indices of keys in `open_refs`.
   priv open_ref_indices : Array[Int32]
+  /// Lossless raw CST snapshot + origin mappings, populated when the language
+  /// has a registered `FlowAdapter` (and omitted for pattern trees).
+  priv flow_tree : FlowTree?
   /// The byte ranges that could not be parsed.
   errors : Array[(Int32, Int32)]
 }
@@ -61,8 +64,10 @@ pub struct SyntaxTree {
 ///|
 /// A node of the tree-sitter tree.
 priv struct RawNode {
+  raw_kind : String
   kind : String
   field : String
+  flow_field : String?
   named : Bool
   extra : Bool
   error : Bool
@@ -74,26 +79,44 @@ priv struct RawNode {
 
 ///|
 /// Copy a tree-sitter tree, without recursion.
-fn raw_nodes(language : Language, tree : @treesitter.Tree) -> Array[RawNode] {
+fn raw_nodes(
+  language : Language,
+  tree : @treesitter.Tree,
+  flow_field_parents : Map[String, Unit]?,
+) -> Array[RawNode] {
   let raw : Array[RawNode] = []
   let ancestors : Array[Int32] = []
   let cursor = tree.walk()
   while true {
     let node = cursor.node()
     let index = raw.length()
-    let kind = node.kind()
+    let raw_kind = node.kind()
     // Asking for the field takes time in proportion to the number of hidden
     // ancestors, which is large in long lists: do it only where it matters.
     let mut field = ""
+    let mut flow_field : String? = None
     if ancestors.last() is Some(parent) {
       raw[parent].children.push(index)
-      if language.optional_fields.contains(raw[parent].kind) {
-        field = cursor.field_name().unwrap_or("")
+      let want_opt = language.optional_fields.contains(raw[parent].kind)
+      let want_flow = match flow_field_parents {
+        Some(parents) => parents.contains(raw[parent].raw_kind)
+        None => false
+      }
+      if want_opt || want_flow {
+        let fetched = cursor.field_name()
+        if want_opt {
+          field = fetched.unwrap_or("")
+        }
+        if want_flow {
+          flow_field = fetched
+        }
       }
     }
     raw.push({
-      kind: language.renamed_kinds.get_or_default(kind, kind),
+      raw_kind,
+      kind: language.renamed_kinds.get_or_default(raw_kind, raw_kind),
       field,
+      flow_field,
       named: node.is_named(),
       extra: node.is_extra() && !node.is_error(),
       error: node.is_error(),
@@ -155,7 +178,13 @@ pub fn SyntaxTree::parse(
   grammar : @treesitter.Language,
   bytes : Bytes,
 ) -> SyntaxTree? {
-  SyntaxTree::parse_with_options(language, grammar, bytes, analyze=true)
+  SyntaxTree::parse_with_options(
+    language,
+    grammar,
+    bytes,
+    analyze=true,
+    keep_flow=flow_adapters.contains(language.name),
+  )
 }
 
 ///|
@@ -164,7 +193,13 @@ fn SyntaxTree::parse_pattern(
   grammar : @treesitter.Language,
   bytes : Bytes,
 ) -> SyntaxTree? {
-  SyntaxTree::parse_with_options(language, grammar, bytes, analyze=false)
+  SyntaxTree::parse_with_options(
+    language,
+    grammar,
+    bytes,
+    analyze=false,
+    keep_flow=false,
+  )
 }
 
 ///|
@@ -173,10 +208,16 @@ fn SyntaxTree::parse_with_options(
   grammar : @treesitter.Language,
   bytes : Bytes,
   analyze~ : Bool,
+  keep_flow~ : Bool,
 ) -> SyntaxTree? {
   let parser = @treesitter.Parser()
   parser.set_language(grammar) catch {
     _ => return None
+  }
+  let flow_field_parents = if keep_flow {
+    flow_adapter_for(language).map(a => a.field_parents)
+  } else {
+    None
   }
   let source = Source(bytes)
   fn parse(text : Bytes) -> SyntaxTree? {
@@ -184,9 +225,10 @@ fn SyntaxTree::parse_with_options(
     Some(
       SyntaxTree::normalize(
         language,
-        raw_nodes(language, tree),
+        raw_nodes(language, tree, flow_field_parents),
         source,
         analyze~,
+        keep_flow~,
       ),
     )
   }
@@ -271,9 +313,16 @@ fn SyntaxTree::normalize(
   raw : Array[RawNode],
   source : Source,
   analyze~ : Bool,
+  keep_flow~ : Bool,
 ) -> SyntaxTree {
   let bytes = source.bytes
   let nodes : Array[SyntaxNode] = []
+  let raw_to_normalized = if keep_flow {
+    Array::make(raw.length(), -1)
+  } else {
+    []
+  }
+  let normalized_to_raw : Array[Int32] = []
   let errors = []
   for node in raw {
     if node.error || node.missing {
@@ -298,6 +347,9 @@ fn SyntaxTree::normalize(
       nodes[item.parent].children.push(index)
     }
     if item.raw < 0 {
+      if keep_flow {
+        normalized_to_raw.push(-1)
+      }
       nodes.push({
         kind: "#text",
         outer_kind: "#text",
@@ -317,7 +369,8 @@ fn SyntaxTree::normalize(
       })
       continue
     }
-    let mut node = raw[item.raw]
+    let mut raw_idx = item.raw
+    let mut node = raw[raw_idx]
     let field = node.field
     let mut outer_kind = ""
     let mut outer_range = None
@@ -325,6 +378,9 @@ fn SyntaxTree::normalize(
     let mut content = None
     // Go down through the nodes that only wrap another one.
     while true {
+      if keep_flow {
+        raw_to_normalized[raw_idx] = index
+      }
       content = if node.error ||
         node.missing ||
         !node.named ||
@@ -343,26 +399,30 @@ fn SyntaxTree::normalize(
       if node.error || node.missing {
         break
       }
-      let only = if children.length() == 1 {
-        Some(raw[children[0]])
+      let only_idx = if children.length() == 1 {
+        Some(children[0])
       } else {
         None
       }
-      if only is Some(child) &&
-        child.named &&
-        !child.error &&
-        !child.missing &&
-        (
-          language.wrappers.contains(node.kind) ||
-          // `a;` is `a`.
-          language.sequences.contains(node.kind)
-        ) {
-        node = child
-        continue
+      if only_idx is Some(child_idx) {
+        let child = raw[child_idx]
+        if child.named &&
+          !child.error &&
+          !child.missing &&
+          (
+            language.wrappers.contains(node.kind) ||
+            // `a;` is `a`.
+            language.sequences.contains(node.kind)
+          ) {
+          raw_idx = child_idx
+          node = child
+          continue
+        }
       }
       if language.parentheses.contains(node.kind) && children.length() == 3 {
         let first = raw[children[0]]
-        let inner = raw[children[1]]
+        let inner_idx = children[1]
+        let inner = raw[inner_idx]
         let last = raw[children[2]]
         if !first.named &&
           !last.named &&
@@ -373,30 +433,37 @@ fn SyntaxTree::normalize(
             outer_range = Some((node.start, node.end))
           }
           outer_kind = ""
+          raw_idx = inner_idx
           node = inner
           continue
         }
       }
-      if only is Some(child) &&
-        child.named &&
-        !child.error &&
-        !child.missing &&
-        child.end == node.end &&
-        (
-          child.start == node.start ||
-          // `| A` is `A`.
-          node.children
-          .iter()
-          .take_while(i => raw[i].start < child.start)
-          .all(i => raw[i].extra || is_separator(raw[i]))
-        ) {
-        if outer_kind == "" {
-          outer_kind = node.kind
+      if only_idx is Some(child_idx) {
+        let child = raw[child_idx]
+        if child.named &&
+          !child.error &&
+          !child.missing &&
+          child.end == node.end &&
+          (
+            child.start == node.start ||
+            // `| A` is `A`.
+            node.children
+            .iter()
+            .take_while(i => raw[i].start < child.start)
+            .all(i => raw[i].extra || is_separator(raw[i]))
+          ) {
+          if outer_kind == "" {
+            outer_kind = node.kind
+          }
+          raw_idx = child_idx
+          node = child
+          continue
         }
-        node = child
-        continue
       }
       break
+    }
+    if keep_flow {
+      normalized_to_raw.push(raw_idx)
     }
     if outer_kind == "" {
       outer_kind = node.kind
@@ -524,6 +591,27 @@ fn SyntaxTree::normalize(
   alias_ref_indices.sort()
   let open_ref_indices = open_refs.keys().collect()
   open_ref_indices.sort()
+  let flow_tree = if keep_flow {
+    let flow_nodes = raw.map(n => FlowRawNode::{
+      raw_kind: n.raw_kind,
+      field: n.flow_field,
+      named: n.named,
+      extra: n.extra,
+      error: n.error,
+      missing: n.missing,
+      start: n.start,
+      end: n.end,
+      children: n.children,
+    })
+    Some(FlowTree::{
+      source,
+      nodes: flow_nodes,
+      raw_to_normalized,
+      normalized_to_raw,
+    })
+  } else {
+    None
+  }
   {
     source,
     nodes,
@@ -535,6 +623,7 @@ fn SyntaxTree::normalize(
     alias_ref_indices,
     open_refs,
     open_ref_indices,
+    flow_tree,
     errors,
   }
 }

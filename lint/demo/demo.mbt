@@ -192,7 +192,7 @@ pub fn search(path : String, code : String, pattern : String) -> String {
     message: "",
     severity: Info,
     language,
-    formula: Pattern(compiled),
+    body: Search(Pattern(compiled)),
     fix: None,
     fix_regex: None,
     metadata: Json::null(),

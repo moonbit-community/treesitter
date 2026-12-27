@@ -9,6 +9,8 @@ fn random_ranges(next : (Int32) -> Int32, inside : Int32) -> Array[Range] {
       ranges.push({
         start: start + shift,
         end: end + shift,
+        match_start: start + shift,
+        match_end: end + shift,
         bindings: Map([]),
         inside: inside == 2 || (inside == 1 && next(2) == 0),
         errors: [],
@@ -105,6 +107,8 @@ test "steps for equal ranges" {
   let ranges = Array::make(count, Range::{
     start: 0,
     end: 100,
+    match_start: 0,
+    match_end: 100,
     bindings: Map([]),
     inside: false,
     errors: [],
@@ -123,6 +127,8 @@ test "steps of the index" {
     Array::makei(count, i => Range::{
       start: i * 10,
       end: i * 10 + width,
+      match_start: i * 10,
+      match_end: i * 10 + width,
       bindings: Map([]),
       inside,
       errors: [],

@@ -20,6 +20,12 @@ pub fn compare_annotations(String, Array[Annotation], Source, Array[Finding]) ->
 
 pub let default_max_steps : Int32
 
+pub let default_taint_label : String
+
+pub fn is_valid_taint_label(String) -> Bool
+
+pub fn register_flow_adapter(String, FlowAdapter) -> Unit
+
 // Errors
 #derive(@debug.Debug)
 pub(all) suberror BudgetExceeded {
@@ -57,6 +63,31 @@ pub struct Binding {
 
 type Budget
 pub fn Budget::Budget(Int32) -> Self
+
+#derive(@debug.Debug)
+pub(all) struct CallArg {
+  value : Int32
+  label : String?
+  place : Place?
+  origin : Origin
+}
+
+#derive(@debug.Debug)
+pub(all) struct CallInfo {
+  callee : Int32?
+  receiver : Int32?
+  receiver_place : Place?
+  arguments : Array[CallArg]
+  result : CallResult
+  may_raise : Bool
+  origin : Origin
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CallResult {
+  ReturnValue
+  ReceiverValue
+}
 
 pub(all) struct CallSyntax {
   calls : Map[String, Int32]
@@ -103,6 +134,127 @@ pub struct FixRegex {
 }
 pub fn FixRegex::new(String, String, count? : Int32) -> Result[Self, String]
 
+pub(all) struct FlowAdapter {
+  field_parents : Map[String, Unit]
+  lower : (FlowTree, FlowBuilder) -> Unit
+}
+
+#derive(@debug.Debug)
+pub(all) struct FlowArm {
+  pattern : FlowPattern
+  guard_expr : Int32?
+  body : Int32
+  origin : Origin
+}
+
+type FlowBuilder
+pub fn FlowBuilder::FlowBuilder() -> Self
+pub fn FlowBuilder::abandon(Self) -> Unit
+pub fn FlowBuilder::begin_proc(Self, String, Origin) -> Unit
+pub fn FlowBuilder::declare_local(Self, String) -> Int32
+pub fn FlowBuilder::declare_param(Self, String, Origin, default_expr? : Int32) -> Int32
+pub fn FlowBuilder::end_proc(Self, Int32) -> Int32
+pub fn FlowBuilder::expr(Self, FlowExpr) -> Int32
+pub fn FlowBuilder::expr_of(Self, Int32) -> FlowExpr
+pub fn FlowBuilder::finish(Self) -> FlowProgram
+pub fn FlowBuilder::pop_scope(Self) -> Unit
+pub fn FlowBuilder::push_scope(Self) -> Unit
+pub fn FlowBuilder::resolve_local(Self, String) -> Int32?
+pub fn FlowBuilder::step(Self) -> Bool
+pub fn FlowBuilder::stmt(Self, FlowStmt) -> Int32
+
+#derive(@debug.Debug)
+pub(all) enum FlowExpr {
+  Literal(Origin)
+  Read(Place, Origin)
+  Project(Int32, Projection, Origin)
+  Aggregate(Array[(Projection, Int32)], Origin)
+  StructUpdate(base~ : Int32, fields~ : Array[(String, Int32)], origin~ : Origin)
+  Compute(Array[Int32], Origin)
+  ShortCircuit(is_and~ : Bool, lhs~ : Int32, rhs~ : Int32, origin~ : Origin)
+  Call(CallInfo)
+  Block(Array[Int32], Int32?, Origin)
+  If(cond~ : Int32, then_expr~ : Int32, else_expr~ : Int32?, origin~ : Origin)
+  Match(scrutinee~ : Int32, arms~ : Array[FlowArm], origin~ : Origin)
+  WhileLoop(cond~ : Int32, body~ : Int32, after_loop~ : Int32?, label~ : String?, origin~ : Origin)
+  ForLoop(init~ : Array[Int32], cond~ : Int32?, step~ : Array[Int32], binders~ : Array[Int32], body~ : Int32, after_loop~ : Int32?, label~ : String?, origin~ : Origin)
+  ForInLoop(patterns~ : Array[FlowPattern], iter~ : Int32, init~ : Array[Int32], step~ : Array[Int32], binders~ : Array[Int32], body~ : Int32, after_loop~ : Int32?, label~ : String?, origin~ : Origin)
+  MatrixLoop(inits~ : Array[(Int32, Int32)], arms~ : Array[MatrixArm], label~ : String?, origin~ : Origin)
+  Try(body~ : Int32, catch_arms~ : Array[FlowArm], noraise_arms~ : Array[FlowArm], origin~ : Origin)
+  Closure(Int32, Origin)
+}
+pub fn FlowExpr::origin(Self) -> Origin
+
+pub(all) struct FlowParam {
+  local_id : Int32
+  origin : Origin
+  default_expr : Int32?
+}
+
+#derive(@debug.Debug)
+pub(all) enum FlowPattern {
+  Wildcard
+  Refutable
+  Bind(Int32, Origin)
+  As(FlowPattern, Int32, Origin)
+  Tuple(Array[FlowPattern])
+  Struct(Array[(String, FlowPattern)])
+  Array(prefix~ : Array[FlowPattern], rest~ : (Int32, Origin)?, suffix~ : Array[FlowPattern])
+  Constructor(name~ : String, args~ : Array[(String?, FlowPattern)])
+  Or(Array[FlowPattern])
+}
+
+pub struct FlowProc {
+  name : String
+  origin : Origin
+  params : Array[FlowParam]
+  body : Int32
+  locals : Array[String]
+  exprs : Array[FlowExpr]
+  stmts : Array[FlowStmt]
+}
+
+pub struct FlowProgram {
+  procs : Array[FlowProc]
+}
+
+#derive(@debug.Debug)
+pub(all) enum FlowStmt {
+  Bind(FlowPattern, Int32, Origin)
+  Store(Place, Int32, Origin)
+  CompoundStore(Place, Int32, Origin)
+  Eval(Int32, Origin)
+  Guard(cond~ : Int32, else_expr~ : Int32?, origin~ : Origin)
+  GuardLet(pattern~ : FlowPattern, scrutinee~ : Int32, else_arms~ : Array[FlowArm], origin~ : Origin)
+  Defer(expr~ : Int32, on_error_only~ : Bool, origin~ : Origin)
+  Return(Int32?, Origin)
+  Raise(Int32, Origin)
+  Break(label~ : String?, values~ : Array[Int32], origin~ : Origin)
+  Continue(label~ : String?, values~ : Array[Int32], origin~ : Origin)
+}
+
+pub struct FlowTree {
+  source : Source
+  // private fields
+}
+pub fn FlowTree::children(Self, Int32) -> Array[Int32]
+pub fn FlowTree::end(Self, Int32) -> Int32
+pub fn FlowTree::field(Self, Int32, String) -> Int32?
+pub fn FlowTree::fields(Self, Int32, String) -> Array[Int32]
+pub fn FlowTree::is_error(Self, Int32) -> Bool
+pub fn FlowTree::is_extra(Self, Int32) -> Bool
+pub fn FlowTree::is_missing(Self, Int32) -> Bool
+pub fn FlowTree::is_named(Self, Int32) -> Bool
+pub fn FlowTree::kind(Self, Int32) -> String
+pub fn FlowTree::length(Self) -> Int32
+pub fn FlowTree::named_children(Self, Int32) -> Array[Int32]
+pub fn FlowTree::non_extra_children(Self, Int32) -> Array[Int32]
+pub fn FlowTree::normalized(Self, Int32) -> Int32?
+pub fn FlowTree::origin(Self, Int32) -> Origin
+pub fn FlowTree::raw_of_normalized(Self, Int32) -> Int32?
+pub fn FlowTree::start(Self, Int32) -> Int32
+pub fn FlowTree::text(Self, Int32) -> String
+
 pub(all) enum Formula {
   Pattern(Pattern)
   Inside(Pattern)
@@ -110,11 +262,22 @@ pub(all) enum Formula {
   Either(Array[Formula])
   All(positive~ : Array[Formula], negative~ : Array[Formula], negative_regexes~ : Array[PatternRegex], conditions~ : Array[MetavariableRegex], comparisons~ : Array[MetavariableComparison], metavariable_patterns~ : Array[MetavariablePattern], focus~ : Array[Array[String]])
 }
+pub fn Formula::is_regex_only(Self) -> Bool
 
 type IgnoreRules
 pub fn IgnoreRules::IgnoreRules() -> Self
 pub fn IgnoreRules::add(Self, String, String) -> Self
 pub fn IgnoreRules::ignores(Self, String, is_directory~ : Bool) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LabelExpr {
+  Label(String)
+  And(LabelExpr, LabelExpr)
+  Or(LabelExpr, LabelExpr)
+  Not(LabelExpr)
+}
+pub fn LabelExpr::labels(Self) -> Array[String]
+pub fn LabelExpr::parse(String) -> Result[Self, String]
 
 pub(all) struct Language {
   name : String
@@ -148,10 +311,19 @@ pub(all) struct Language {
 }
 pub fn Language::grammar_for_path(Self, String) -> @treesitter.Language?
 pub fn Language::is_named(Self, String) -> Bool
+pub fn Language::supports_taint(Self) -> Bool
 
 pub(all) enum Literal {
   StringLiteral(end~ : Int32, content_start~ : Int32, content_end~ : Int32, simple~ : Bool)
   Opaque(Int32)
+}
+
+#derive(@debug.Debug)
+pub(all) struct MatrixArm {
+  patterns : Array[FlowPattern]
+  guard_expr : Int32?
+  body : Int32
+  origin : Origin
 }
 
 pub struct MetavariableComparison {
@@ -183,6 +355,14 @@ pub(all) struct Mismatch {
   line : Int32
   unexpected : Bool
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Origin {
+  raw : Int32
+  start : Int32
+  end : Int32
+}
+pub fn Origin::empty() -> Self
 
 pub(all) struct PathFilter {
   include_ : Array[PathGlob]
@@ -219,10 +399,31 @@ pub struct PatternRegex {
 }
 pub fn PatternRegex::new(String) -> Result[Self, String]
 
+#derive(Eq, Hash, @debug.Debug)
+pub(all) struct Place {
+  root : Int32
+  path : Array[Projection]
+}
+pub fn Place::local_var(Int32) -> Self
+pub fn Place::project(Self, Projection) -> Self
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Position {
   line : Int32
   column : Int32
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum Projection {
+  Field(String)
+  TupleItem(Int32)
+  Index(Int32)
+  IndexFromEnd(Int32)
+  Key(String)
+  AnyIndex
+  Variant(String)
+  Payload(Int32)
+  Rest(Int32, Int32)
 }
 
 pub(all) struct Rule {
@@ -230,13 +431,18 @@ pub(all) struct Rule {
   message : String
   severity : Severity
   language : Language
-  formula : Formula
+  body : RuleBody
   fix : String?
   fix_regex : FixRegex?
   metadata : @json.Json
   paths : PathFilter
 }
 pub fn Rule::check(Self, SyntaxTree, Budget) -> Array[Finding] raise BudgetExceeded
+
+pub(all) enum RuleBody {
+  Search(Formula)
+  Taint(TaintSpec)
+}
 
 pub(all) enum Selection {
   Whole
@@ -256,6 +462,13 @@ pub(all) enum Severity {
 }
 pub impl Show for Severity
 
+#derive(Eq, @debug.Debug)
+pub(all) enum SideEffect {
+  No
+  Yes
+  Only
+}
+
 pub struct Source {
   bytes : Bytes
   // private fields
@@ -273,7 +486,42 @@ pub struct SyntaxTree {
   errors : Array[(Int32, Int32)]
   // private fields
 }
+pub fn SyntaxTree::flow_program(Self, Language) -> FlowProgram?
 pub fn SyntaxTree::parse(Language, @treesitter.Language, Bytes) -> Self?
+
+pub(all) struct TaintPropagator {
+  formula : Formula
+  from : String
+  to : String
+  by_side_effect : Bool
+}
+
+pub(all) struct TaintSanitizer {
+  formula : Formula
+  exact : Bool
+  by_side_effect : SideEffect
+}
+
+pub(all) struct TaintSink {
+  formula : Formula
+  exact : Bool
+  requires : LabelExpr?
+}
+
+pub(all) struct TaintSource {
+  formula : Formula
+  exact : Bool
+  by_side_effect : SideEffect
+  label : String
+  requires : LabelExpr?
+}
+
+pub(all) struct TaintSpec {
+  sources : Array[TaintSource]
+  sinks : Array[TaintSink]
+  sanitizers : Array[TaintSanitizer]
+  propagators : Array[TaintPropagator]
+}
 
 // Type aliases
 

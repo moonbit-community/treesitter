@@ -21,7 +21,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     message: "",
     severity: Error,
     language: @haskell.haskell,
-    formula: Pattern(@lint.Pattern::compile(@haskell.haskell, pattern)),
+    body: Search(Pattern(@lint.Pattern::compile(@haskell.haskell, pattern))),
     fix,
     fix_regex: None,
     metadata: Json::null(),

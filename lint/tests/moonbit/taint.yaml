@@ -1,0 +1,21 @@
+rules:
+  - id: secret-to-publish
+    mode: taint
+    languages: [moonbit]
+    severity: ERROR
+    message: Sensitive value reaches `publish` without validation
+    pattern-sources:
+      - pattern: read_secret()
+    pattern-sanitizers:
+      - pattern: redact(...)
+      - by-side-effect: true
+        patterns:
+          - pattern: |
+              guard is_safe($X) else { ... }
+          - focus-metavariable: $X
+    pattern-propagators:
+      - pattern: $BUF..write_string($DATA)
+        from: $DATA
+        to: $BUF
+    pattern-sinks:
+      - pattern: publish(...)
