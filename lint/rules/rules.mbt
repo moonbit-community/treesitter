@@ -156,6 +156,7 @@ fn load_rule(
   let severity = load_severity(required(entries, "severity", item))
   let mut metadata = Json::empty_object()
   let mut fix = None
+  let mut fix_regex : @lint.FixRegex? = None
   let mut formula = None
   let mut paths = @lint.PathFilter::all()
   for entry in entries {
@@ -167,9 +168,22 @@ fn load_rule(
         metadata = node.to_json_value(Ref(0), 0)
       }
       "fix" => {
+        if fix_regex is Some(_) {
+          raise LoadError(
+            "cannot specify both `fix` and `fix-regex` in one rule", location,
+          )
+        }
         let text = node.text("`fix`")
         // The end of a block scalar is not part of the code.
         fix = Some(text.trim_end(chars="\n").to_owned())
+      }
+      "fix-regex" => {
+        if fix is Some(_) {
+          raise LoadError(
+            "cannot specify both `fix` and `fix-regex` in one rule", location,
+          )
+        }
+        fix_regex = Some(load_fix_regex(node))
       }
       "paths" => paths = load_paths(node)
       "mode" => {
@@ -207,6 +221,7 @@ fn load_rule(
       | "pattern-not-inside"
       | "pattern-not-regex"
       | "metavariable-regex"
+      | "metavariable-comparison"
       | "metavariable-pattern"
       | "focus-metavariable" =>
         raise LoadError("`\{key}` is only allowed under `patterns`", location)
@@ -219,7 +234,48 @@ fn load_rule(
       item.location,
     )
   }
-  { id, message, severity, language, formula, fix, metadata, paths, }
+  { id, message, severity, language, formula, fix, fix_regex, metadata, paths, }
+}
+
+///|
+fn load_fix_regex(node : Node) -> @lint.FixRegex raise LoadError {
+  let entries = node.entries("`fix-regex`")
+  for entry in entries {
+    if !(entry.0 is ("regex" | "replacement" | "count")) {
+      raise unsupported(entry.0, entry.2)
+    }
+  }
+  let regex_node = required(entries, "regex", node)
+  let replacement_node = required(entries, "replacement", node)
+  let count = match entries.iter().find_first(e => e.0 == "count") {
+    Some((_, count_node, _)) => {
+      let text = count_node.text("`count`").trim().to_owned()
+      let n = @string.parse_int(text) catch {
+        _ =>
+          raise LoadError(
+            "`count` in `fix-regex` must be a non-negative integer",
+            count_node.location,
+          )
+      }
+      if n < 0 {
+        raise LoadError(
+          "`count` in `fix-regex` cannot be negative",
+          count_node.location,
+        )
+      }
+      n
+    }
+    None => 0
+  }
+  match
+    @lint.FixRegex::new(
+      regex_node.text("`regex`"),
+      replacement_node.text("`replacement`"),
+      count~,
+    ) {
+    Ok(fr) => fr
+    Err(message) => raise LoadError(message, regex_node.location)
+  }
 }
 
 ///|
@@ -264,10 +320,9 @@ fn load_severity(node : Node) -> @lint.Severity raise LoadError {
 /// The keys of Semgrep rules that this linter knows it does not support.
 let unsupported_keys : ReadOnlyArray[String] = [
   "pattern-sources", "pattern-sinks", "pattern-sanitizers", "pattern-propagators",
-  "pattern-where-python", "metavariable-comparison", "metavariable-type", "metavariable-analysis",
-  "metavariable-name", "options", "fix-regex", "min-version", "max-version", "match",
-  "taint", "join", "extract", "equivalences", "validators", "r2c-internal-project-depends-on",
-  "product", "interfile",
+  "pattern-where-python", "metavariable-type", "metavariable-analysis", "metavariable-name",
+  "options", "min-version", "max-version", "match", "taint", "join", "extract", "equivalences",
+  "validators", "r2c-internal-project-depends-on", "product", "interfile",
 ]
 
 ///|
@@ -531,6 +586,7 @@ fn load_all(
   let negative : Array[@lint.Formula] = []
   let negative_regexes : Array[@lint.PatternRegex] = []
   let conditions = []
+  let comparisons : Array[(@lint.MetavariableComparison, Location)] = []
   let metavariable_patterns : Array[(@lint.MetavariablePattern, Location)] = []
   let focus : Array[(Array[String], Location)] = []
   for item in node.items("`patterns`") {
@@ -540,6 +596,7 @@ fn load_all(
       | "pattern-not-inside"
       | "pattern-not-regex"
       | "metavariable-regex"
+      | "metavariable-comparison"
       | "metavariable-pattern"
       | "focus-metavariable") {
       count_operator(count, location)
@@ -565,6 +622,8 @@ fn load_all(
       }
       "pattern-not-regex" => negative_regexes.push(load_pattern_regex(value))
       "metavariable-regex" => conditions.push((load_condition(value), location))
+      "metavariable-comparison" =>
+        comparisons.push((load_comparison(value), location))
       "metavariable-pattern" =>
         metavariable_patterns.push(
           (
@@ -601,6 +660,7 @@ fn load_all(
       !negative.is_empty() ||
       !negative_regexes.is_empty() ||
       !conditions.is_empty() ||
+      !comparisons.is_empty() ||
       !metavariable_patterns.is_empty()
     )) {
     raise LoadError(
@@ -723,6 +783,16 @@ fn load_all(
       )
     }
   }
+  for comp in comparisons {
+    for name in comp.0.metavariables {
+      if !is_bound(name) {
+        raise LoadError(
+          "`metavariable-comparison` is about `\{name}`, which no pattern next to it binds",
+          comp.1,
+        )
+      }
+    }
+  }
   for entry in focus {
     for name in entry.0 {
       if !is_bound(name) {
@@ -738,6 +808,7 @@ fn load_all(
     negative~,
     negative_regexes~,
     conditions=conditions.map(c => c.0),
+    comparisons=comparisons.map(c => c.0),
     metavariable_patterns=ordered_mps,
     focus=focus.map(f => f.0),
   )
@@ -784,6 +855,7 @@ fn collect_unbound_check_deps(
         negative~,
         negative_regexes=_,
         conditions~,
+        comparisons~,
         metavariable_patterns~,
         focus~,
       ) => {
@@ -791,6 +863,9 @@ fn collect_unbound_check_deps(
         negative.each(sub => collect_all_names(sub, bound))
         for c in conditions {
           add_if_unbound(c.metavariable, bound)
+        }
+        for comp in comparisons {
+          comp.metavariables.each(name => add_if_unbound(name, bound))
         }
         for mp in metavariable_patterns {
           add_if_unbound(mp.metavariable, bound)
@@ -840,6 +915,7 @@ fn collect_unbound_check_deps(
       negative~,
       negative_regexes=_,
       conditions~,
+      comparisons~,
       metavariable_patterns~,
       focus~,
     ) => {
@@ -849,6 +925,9 @@ fn collect_unbound_check_deps(
       negative.each(f => collect_all_names(f, local_bound))
       for c in conditions {
         add_if_unbound(c.metavariable, local_bound)
+      }
+      for comp in comparisons {
+        comp.metavariables.each(name => add_if_unbound(name, local_bound))
       }
       for mp in metavariable_patterns {
         add_if_unbound(mp.metavariable, local_bound)
@@ -892,6 +971,73 @@ fn load_condition(node : Node) -> @lint.MetavariableRegex raise LoadError {
     ) {
     Ok(condition) => condition
     Err(message) => raise LoadError(message, regex.location)
+  }
+}
+
+///|
+fn load_comparison(node : Node) -> @lint.MetavariableComparison raise LoadError {
+  let entries = node.entries("`metavariable-comparison`")
+  for entry in entries {
+    if !(entry.0 is ("metavariable" | "comparison" | "base" | "strip")) {
+      raise unsupported(entry.0, entry.2)
+    }
+  }
+  let comparison_node = required(entries, "comparison", node)
+  let metavariable = match
+    entries.iter().find_first(e => e.0 == "metavariable") {
+    Some((_, mv_node, _)) => {
+      let name = mv_node.text("`metavariable`")
+      let valid = is_valid_metavariable(name) ||
+        (
+          name.has_prefix("$...") &&
+          is_valid_metavariable("$" + name.clamped_view(start=4).to_owned())
+        )
+      if !valid {
+        raise LoadError(
+          "invalid metavariable `\{name}` in `metavariable-comparison`",
+          mv_node.location,
+        )
+      }
+      Some(name)
+    }
+    None => None
+  }
+  let base = match entries.iter().find_first(e => e.0 == "base") {
+    Some((_, base_node, _)) => {
+      let text = base_node.text("`base`").trim().to_owned()
+      let n = @string.parse_int(text) catch {
+        _ =>
+          raise LoadError(
+            "`base` in `metavariable-comparison` must be an integer",
+            base_node.location,
+          )
+      }
+      Some(n)
+    }
+    None => None
+  }
+  let strip = match entries.iter().find_first(e => e.0 == "strip") {
+    Some((_, strip_node, _)) =>
+      match strip_node.text("`strip`").trim().to_owned().to_lower() {
+        "true" => true
+        "false" => false
+        other =>
+          raise LoadError(
+            "`strip` in `metavariable-comparison` must be `true` or `false`, not `\{other}`",
+            strip_node.location,
+          )
+      }
+    None => false
+  }
+  match
+    @lint.MetavariableComparison::new(
+      comparison_node.text("`comparison`"),
+      metavariable?,
+      base?,
+      strip~,
+    ) {
+    Ok(comp) => comp
+    Err(message) => raise LoadError(message, comparison_node.location)
   }
 }
 

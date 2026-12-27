@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @css.css,
     formula: Pattern(@lint.Pattern::compile(@css.css, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

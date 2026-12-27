@@ -22,6 +22,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @csharp.csharp,
     formula: Pattern(@lint.Pattern::compile(@csharp.csharp, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

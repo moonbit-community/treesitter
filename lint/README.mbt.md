@@ -123,14 +123,22 @@ rules whatever their `paths`.
 | `pattern-not-inside` | under `patterns`: removes code inside a match |
 | `pattern-not-regex` | under `patterns`: removes matches whose text matches the regular expression |
 | `metavariable-regex` | under `patterns`: the code of a metavariable matches, from its start |
+| `metavariable-comparison` | under `patterns`: evaluates numeric, string, boolean, list, or `re.match`/`re.search` comparisons over metavariables (with optional `base` and `strip`, and constant propagation) |
 | `metavariable-pattern` | under `patterns`: matches a formula against a metavariable's code, optionally in another `language` (or `language: generic` for regex-only) |
 | `focus-metavariable` | under `patterns`: narrows the finding to one metavariable, a union list `[$X, $Y]`, or the intersection of multiple `focus-metavariable` entries |
+| `fix-regex` | on a rule: regex replacement (`regex`, `replacement`, optional `count`) with numbered capture backreferences `\1` / `\g<1>` |
 
 Any other key is an error with its line and column, and so are invalid
 patterns and regular expressions: a rule is never run without one of its
 conditions. The other rules of the file still run. Rules for other languages
-only are not looked into. In particular `metavariable-comparison`,
-`metavariable-type`, `options`, `fix-regex` and `mode: taint` are not supported.
+only are not looked into. In particular `metavariable-type`, `options`, and
+`mode: taint` are not supported.
+
+The matcher also performs intraprocedural import/alias resolution (e.g.
+`import subprocess as sp`, `from os.path import join as j`,
+`import { exec as run } from "child_process"`, `import h "crypto/md5"`,
+`use std::mem::transmute as t`, `module H = Hashtbl`, `open Hashtbl`,
+`import javax.crypto.Cipher`) and scoped single-assignment constant propagation.
 
 A ` nosemgrep` (or ` nosem`) comment on the line where the code starts, or alone
 on the line before, suppresses findings. `nosemgrep: id-1, id-2` does so for

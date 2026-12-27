@@ -91,6 +91,10 @@ priv enum Bound {
   /// String content captured by `"$X"`, carrying the originating string literal
   /// node index so embedded parsing knows the exact host literal syntax.
   Content(String, Int32)
+  /// Identifier resolved from an import alias tail (e.g. `from tools import run as r`
+  /// matched by `tools.$FN`), distinct from string content and equal to a
+  /// matching leaf identifier node.
+  AliasIdent(String, Int32)
   /// A binding lifted from a re-parsed embedded syntax tree.
   /// `bytes` is a zero-copy slice into the embedded tree's source bytes, and
   /// `(text_base, offsets)` maps byte index `i` of `bytes` to `offsets.at(text_base + i)`
@@ -102,6 +106,8 @@ priv enum Bound {
     text_base~ : Int32,
     offsets~ : OffsetMap,
     content~ : (BytesView, Int32, Bool)?,
+    synthetic~ : Bool,
+    propagated_const~ : (BytesView, (BytesView, Bool)?)?,
   )
 }
 
@@ -120,6 +126,7 @@ pub struct Binding {
 fn SyntaxTree::binding_bytes(self : SyntaxTree, binding : Binding) -> BytesView {
   match binding.bound {
     Embedded(bytes~, ..) => bytes
+    AliasIdent(text, _) => @utf8.encode(text)[:]
     _ => self.source.bytes[binding.start:binding.end]
   }
 }
@@ -135,6 +142,17 @@ fn SyntaxTree::same_binding(
   match (a.bound, b.bound) {
     (Node(x), Node(y)) => self.same_code(x, y, () => budget.step())
     (Content(x, _), Content(y, _)) => x == y
+    (AliasIdent(x, _), AliasIdent(y, _)) => x == y
+    (AliasIdent(x, _), Node(y)) | (Node(y), AliasIdent(x, _)) => {
+      budget.step()
+      let node = self.nodes[y]
+      node.named &&
+      !node.error &&
+      node.children.is_empty() &&
+      node.content is None &&
+      is_ident_kind(node.kind) &&
+      node.text == Some(x)
+    }
     (Embedded(bytes=x, ..), Embedded(bytes=y, ..)) => x == y
     (Embedded(bytes=x, ..), _) => x == self.binding_bytes(b)
     (_, Embedded(bytes=y, ..)) => self.binding_bytes(a) == y
@@ -263,7 +281,7 @@ fn Matcher::node(
   if node.error {
     return false
   }
-  match pattern {
+  let matched = match pattern {
     // A labelled argument is not an expression.
     Metavariable(name) =>
       node.named &&
@@ -282,10 +300,25 @@ fn Matcher::node(
     KindMetavariable(name, kind) =>
       node.kind == kind && self.node(Metavariable(name), index, k)
     AnyString => node.content is Some(_) && k()
-    StringRegex(regex) =>
-      node.content is Some((start, end)) &&
-      regex.is_match(self.tree.source.bytes[start:end]) &&
-      k()
+    StringRegex(regex) => {
+      guard node.content is Some((start, end)) else { false }
+      let remaining : Ref[Int32] = { val: self.budget.steps, }
+      match
+        regex.find_at_bounded(self.tree.source.bytes[start:end], 0, remaining) {
+        Ok(Some(_)) => {
+          self.budget.steps = remaining.val
+          k()
+        }
+        Ok(None) => {
+          self.budget.steps = remaining.val
+          false
+        }
+        Err(_) => {
+          self.budget.steps = -1
+          raise BudgetExceeded
+        }
+      }
+    }
     StringMetavariable(name) =>
       node.content is Some((start, end)) &&
       self.bind(
@@ -309,6 +342,334 @@ fn Matcher::node(
       self.deep(inner, index, k)
     Tree(tree) => self.subtree(tree, index, k)
   }
+  if !matched && self.tree.constants.get(index) is Some(val_idx) {
+    match pattern {
+      AnyString | StringRegex(_) => return self.node(pattern, val_idx, k)
+      StringMetavariable(name) => {
+        let val_node = self.tree.nodes[val_idx]
+        if val_node.content is Some(_) {
+          return self.bind(
+            name,
+            {
+              bound: Content(val_node.text.unwrap_or(""), val_idx),
+              start: node.start,
+              end: node.end,
+              outer_start: node.outer_start,
+              outer_end: node.outer_end,
+            },
+            k,
+          )
+        }
+      }
+      Tree(pat_tree) if is_constant_pattern_tree(pat_tree) =>
+        return self.subtree(pat_tree, val_idx, k)
+      _ => ()
+    }
+  }
+  matched
+}
+
+///|
+/// Whether `pattern` represents a constant literal (string, number, boolean, or
+/// signed numeric literal) that may match a constant-propagated identifier.
+fn is_constant_pattern_tree(pattern : PatternTree) -> Bool {
+  if !pattern.unordered.is_empty() || pattern.arguments is Some(_) {
+    return false
+  }
+  if pattern.children.is_empty() && pattern.text is Some(t) {
+    return is_number_or_bool_kind(pattern.kind) ||
+      pattern.kind
+      is ("string"
+      | "string_literal"
+      | "interpreted_string_literal"
+      | "raw_string_literal"
+      | "double_quote_scalar"
+      | "single_quote_scalar") ||
+      t is ("true" | "false" | "True" | "False")
+  }
+  if pattern.kind
+    is ("unary_operator"
+    | "unary_expression"
+    | "sign_expression"
+    | "negative_expression") &&
+    pattern.children.length() == 2 {
+    match (pattern.children[0], pattern.children[1]) {
+      (Tree(op), Tree(operand)) =>
+        return op.text is Some("-" | "+") &&
+          operand.children.is_empty() &&
+          operand.text is Some(_) &&
+          is_number_or_bool_kind(operand.kind)
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+/// Extract a qualified path `(segments, optional_tail_metavariable)` from a
+/// qualified-access pattern tree (e.g. `subprocess.run` -> `(["subprocess", "run"], None)`,
+/// `subprocess.$FN` -> `(["subprocess"], Some("$FN"))`).
+fn pattern_qualified_path(tree : PatternTree) -> (Array[String], String?)? {
+  if !is_qualified_kind(tree.kind) ||
+    tree.arguments is Some(_) ||
+    !tree.unordered.is_empty() ||
+    tree.children.is_empty() {
+    return None
+  }
+  let segs : Array[String] = []
+  let mut tail_mv : String? = None
+  fn walk(node : PatternNode) -> Bool {
+    match node {
+      Tree(t) => {
+        if tail_mv is Some(_) {
+          return false
+        }
+        if t.children.is_empty() {
+          match t.text {
+            Some("." | "::") => true
+            Some(s) if !s.is_empty() => {
+              segs.push(s)
+              true
+            }
+            _ => false
+          }
+        } else if is_qualified_kind(t.kind) {
+          for child in t.children {
+            if !walk(child) {
+              return false
+            }
+          }
+          true
+        } else {
+          false
+        }
+      }
+      Metavariable(name) => {
+        if tail_mv is Some(_) || segs.is_empty() {
+          return false
+        }
+        tail_mv = Some(name)
+        true
+      }
+      _ => false
+    }
+  }
+
+  for child in tree.children {
+    if !walk(child) {
+      return None
+    }
+  }
+  if segs.is_empty() || (tail_mv is None && segs.length() < 2) {
+    None
+  } else {
+    Some((segs, tail_mv))
+  }
+}
+
+///|
+/// Try matching `pat_segs` (with optional trailing metavariable `tail_mv`)
+/// against the virtual concatenation `prefix ++ suffix` without allocating an
+/// intermediate joined array.
+fn Matcher::match_qualified_parts(
+  self : Matcher,
+  pat_segs : Array[String],
+  tail_mv : String?,
+  prefix : Array[String],
+  suffix : Array[String],
+  tail_node : Int32?,
+  index : Int32,
+  k : Continuation,
+) -> Bool raise BudgetExceeded {
+  let pat_len = pat_segs.length()
+  let pre_len = prefix.length()
+  let code_len = pre_len + suffix.length()
+  fn seg_at(i : Int32) -> String {
+    if i < pre_len {
+      prefix[i]
+    } else {
+      suffix[i - pre_len]
+    }
+  }
+
+  let node = self.tree.nodes[index]
+  match tail_mv {
+    None => {
+      if code_len != pat_len {
+        return false
+      }
+      for i in 0..<pat_len {
+        if seg_at(i) != pat_segs[i] {
+          return false
+        }
+      }
+      k()
+    }
+    Some(mv_name) => {
+      if code_len != pat_len + 1 {
+        return false
+      }
+      for i in 0..<pat_len {
+        if seg_at(i) != pat_segs[i] {
+          return false
+        }
+      }
+      let tail_name = seg_at(code_len - 1)
+      let binding : Binding = match tail_node {
+        Some(t_idx) => {
+          let tn = self.tree.nodes[t_idx]
+          {
+            bound: Node(t_idx),
+            start: tn.start,
+            end: tn.end,
+            outer_start: tn.outer_start,
+            outer_end: tn.outer_end,
+          }
+        }
+        None =>
+          {
+            bound: AliasIdent(tail_name, index),
+            start: node.start,
+            end: node.end,
+            outer_start: node.outer_start,
+            outer_end: node.outer_end,
+          }
+      }
+      self.bind(mv_name, binding, k)
+    }
+  }
+}
+
+///|
+fn Matcher::match_alias_path(
+  self : Matcher,
+  pattern : PatternTree,
+  index : Int32,
+  k : Continuation,
+) -> Bool raise BudgetExceeded {
+  if self.tree.alias_refs.is_empty() && self.tree.open_refs.is_empty() {
+    return false
+  }
+  guard pattern_qualified_path(pattern) is Some((pat_segs, tail_mv)) else {
+    return false
+  }
+  let nodes = self.tree.nodes
+  let node = nodes[index]
+  if node.error || node.broken {
+    return false
+  }
+  // Bare identifier referencing an import alias or open module.
+  if node.children.is_empty() {
+    if self.tree.alias_refs.get(index) is Some(segs) {
+      self.budget.step()
+      return self.match_qualified_parts(
+        pat_segs,
+        tail_mv,
+        segs,
+        [],
+        None,
+        index,
+        k,
+      )
+    }
+    if self.tree.open_refs.get(index) is Some(opens) && node.text is Some(name) {
+      let suffix = [name]
+      let mut env = opens
+      while env is Cons(m, rest) {
+        self.budget.step()
+        if self.match_qualified_parts(
+            pat_segs,
+            tail_mv,
+            m,
+            suffix,
+            Some(index),
+            index,
+            k,
+          ) {
+          return true
+        }
+        env = rest
+      }
+    }
+    return false
+  }
+  // Qualified access (`sp.run`, `H.create`, `h.New`, etc.): walk left spine
+  // to find the leading base identifier and trailing segments.
+  if !is_qualified_kind(node.kind) {
+    return false
+  }
+  let tail_segs : Array[String] = []
+  let mut tail_node : Int32? = None
+  let mut cur = index
+  let mut depth = 0
+  while depth < 64 && is_qualified_kind(nodes[cur].kind) {
+    self.budget.step()
+    depth += 1
+    let named = nodes[cur].children.filter(c => nodes[c].named)
+    if named.length() < 2 {
+      return false
+    }
+    let last_child = named[named.length() - 1]
+    if !nodes[last_child].children.is_empty() {
+      return false
+    }
+    guard nodes[last_child].text is Some(seg) else { return false }
+    if tail_node is None {
+      tail_node = Some(last_child)
+    }
+    tail_segs.push(seg)
+    // Collect any middle named children right-to-left (e.g. OCaml `A.B.c`).
+    for i = named.length() - 2; i >= 1; i = i - 1 {
+      let mid = named[i]
+      if !nodes[mid].children.is_empty() {
+        return false
+      }
+      guard nodes[mid].text is Some(mid_seg) else { return false }
+      tail_segs.push(mid_seg)
+    }
+    cur = named[0]
+  }
+  if !nodes[cur].children.is_empty() {
+    return false
+  }
+  let rev_tail = tail_segs.rev()
+  if self.tree.alias_refs.get(cur) is Some(base_segs) {
+    self.budget.step()
+    return self.match_qualified_parts(
+      pat_segs, tail_mv, base_segs, rev_tail, tail_node, index, k,
+    )
+  }
+  if self.tree.open_refs.get(cur) is Some(opens) &&
+    nodes[cur].text is Some(base) {
+    let suffix = [base, ..rev_tail]
+    let mut env = opens
+    while env is Cons(m, rest) {
+      self.budget.step()
+      if self.match_qualified_parts(
+          pat_segs, tail_mv, m, suffix, tail_node, index, k,
+        ) {
+        return true
+      }
+      env = rest
+    }
+  }
+  false
+}
+
+///|
+/// First index in sorted `arr` whose element is `>= target`.
+fn lower_bound(arr : Array[Int32], target : Int32) -> Int32 {
+  let mut lo = 0
+  let mut hi = arr.length()
+  while lo < hi {
+    let mid = lo + (hi - lo) / 2
+    if arr[mid] < target {
+      lo = mid + 1
+    } else {
+      hi = mid
+    }
+  }
+  lo
 }
 
 ///|
@@ -334,18 +695,7 @@ fn Matcher::deep(
               root_tree.outer_kind,
               [],
             )
-            // Binary search for the first candidate >= index.
-            let mut lo = 0
-            let mut hi = candidates.length()
-            while lo < hi {
-              let mid = lo + (hi - lo) / 2
-              if candidates[mid] < index {
-                lo = mid + 1
-              } else {
-                hi = mid
-              }
-            }
-            let mut pos = lo
+            let mut pos = lower_bound(candidates, index)
             while pos < candidates.length() && candidates[pos] <= last {
               self.budget.step()
               let sub = candidates[pos]
@@ -355,6 +705,45 @@ fn Matcher::deep(
               }
               if self.node(pat, sub, k) {
                 return true
+              }
+            }
+            if (
+                !self.tree.alias_ref_indices.is_empty() ||
+                !self.tree.open_ref_indices.is_empty()
+              ) &&
+              pattern_qualified_path(root_tree) is Some(_) {
+              let alias_cands = self.tree.alias_ref_indices
+              let mut apos = lower_bound(alias_cands, index)
+              while apos < alias_cands.length() && alias_cands[apos] <= last {
+                self.budget.step()
+                let sub = alias_cands[apos]
+                apos += 1
+                if self.node(pat, sub, k) {
+                  return true
+                }
+              }
+              let open_cands = self.tree.open_ref_indices
+              let mut opos = lower_bound(open_cands, index)
+              while opos < open_cands.length() && open_cands[opos] <= last {
+                self.budget.step()
+                let sub = open_cands[opos]
+                opos += 1
+                if self.node(pat, sub, k) {
+                  return true
+                }
+              }
+            }
+            if !self.tree.const_ref_indices.is_empty() &&
+              is_constant_pattern_tree(root_tree) {
+              let const_cands = self.tree.const_ref_indices
+              let mut cpos = lower_bound(const_cands, index)
+              while cpos < const_cands.length() && const_cands[cpos] <= last {
+                self.budget.step()
+                let sub = const_cands[cpos]
+                cpos += 1
+                if self.node(pat, sub, k) {
+                  return true
+                }
               }
             }
           }
@@ -500,12 +889,36 @@ fn Matcher::subtree(
   k : Continuation,
 ) -> Bool raise BudgetExceeded {
   let node = self.tree.nodes[index]
-  if node.kind != pattern.kind || node.text != pattern.text || node.broken {
+  if node.broken {
     return false
+  }
+  if node.kind != pattern.kind || node.text != pattern.text {
+    return self.match_alias_path(pattern, index, k)
   }
   if pattern.text is Some(_) {
     return k()
   }
+  let mut matched_structurally = false
+  if self.subtree_children(pattern, index, () => {
+      matched_structurally = true
+      k()
+    }) {
+    return true
+  }
+  if matched_structurally {
+    return false
+  }
+  self.match_alias_path(pattern, index, k)
+}
+
+///|
+fn Matcher::subtree_children(
+  self : Matcher,
+  pattern : PatternTree,
+  index : Int32,
+  k : Continuation,
+) -> Bool raise BudgetExceeded {
+  let node = self.tree.nodes[index]
   let nodes = self.tree.nodes
   let mut children = node.children
   if !pattern.ignored.is_empty() || !pattern.ignored_fields.is_empty() {
@@ -910,7 +1323,53 @@ fn Pattern::matches(
     match root {
       One(pattern) => {
         let candidates = match pattern {
-          Tree(root) => tree.by_outer_kind.get_or_default(root.outer_kind, [])
+          Tree(root) => {
+            let base = tree.by_outer_kind.get_or_default(root.outer_kind, [])
+            if (
+                !tree.alias_ref_indices.is_empty() ||
+                !tree.open_ref_indices.is_empty()
+              ) &&
+              pattern_qualified_path(root) is Some(_) {
+              let seen : Map[Int32, Unit] = Map([])
+              let merged = []
+              for idx in base {
+                seen[idx] = ()
+                merged.push(idx)
+              }
+              for idx in tree.alias_ref_indices {
+                if !seen.contains(idx) {
+                  seen[idx] = ()
+                  merged.push(idx)
+                }
+              }
+              for idx in tree.open_ref_indices {
+                if !seen.contains(idx) {
+                  seen[idx] = ()
+                  merged.push(idx)
+                }
+              }
+              merged.sort()
+              merged
+            } else if !tree.const_ref_indices.is_empty() &&
+              is_constant_pattern_tree(root) {
+              let seen : Map[Int32, Unit] = Map([])
+              let merged = []
+              for idx in base {
+                seen[idx] = ()
+                merged.push(idx)
+              }
+              for idx in tree.const_ref_indices {
+                if !seen.contains(idx) {
+                  seen[idx] = ()
+                  merged.push(idx)
+                }
+              }
+              merged.sort()
+              merged
+            } else {
+              base
+            }
+          }
           _ => Array::makei(tree.nodes.length(), i => i)
         }
         for index in candidates {

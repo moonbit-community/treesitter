@@ -198,6 +198,7 @@ fn pattern_rule(pattern : String, name : String) -> Result[@lint.Rule, String] {
     language,
     formula: Pattern(compiled),
     fix: None,
+    fix_regex: None,
     metadata: Json::empty_object(),
     paths: @lint.PathFilter::all(),
   })

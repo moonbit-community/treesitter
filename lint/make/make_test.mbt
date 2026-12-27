@@ -13,6 +13,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @make.make,
     formula: Pattern(@lint.Pattern::compile(@make.make, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
@@ -133,6 +134,7 @@ test "security and build hygiene rules" {
       positive=[Pattern(@lint.Pattern::compile(@make.make, "$(shell $CMD)"))],
       negative=[],
       negative_regexes=[],
+      comparisons=[],
       metavariable_patterns=[],
       focus=[],
       conditions=[
@@ -140,6 +142,7 @@ test "security and build hygiene rules" {
       ],
     ),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

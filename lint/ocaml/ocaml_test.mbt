@@ -22,6 +22,7 @@ fn rule(pattern : String) -> @lint.Rule raise {
     language: @ocaml.ocaml,
     formula: Pattern(@lint.Pattern::compile(@ocaml.ocaml, pattern)),
     fix: None,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

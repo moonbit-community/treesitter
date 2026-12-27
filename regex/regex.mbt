@@ -47,6 +47,8 @@ struct Regex {
   /// Whether the original parsed AST contained any named capture group
   /// (recorded before HIR simplification can drop zero-count repetitions).
   has_named_capture : Bool
+  /// Highest capture group index in the original parsed AST (0 when none).
+  capture_count : Int32
   /// The Aho-Corasick automaton that answers every search when the meta
   /// engine uses its literal-alternation strategy (aho_corasick.mbt).
   literals : AhoCorasick?
@@ -54,18 +56,36 @@ struct Regex {
   mut program : Program?
   /// The NFA used by `find`, compiled on first use (find.mbt).
   mut find_program : FindProgram?
+  /// The NFA used by `captures_at_bounded`, compiled on first use (captures.mbt).
+  mut capture_program : CaptureProgram?
 }
 
 ///|
-fn ast_has_named_capture(root : @ast.Ast) -> Bool {
+fn ast_capture_info(root : @ast.Ast) -> (Bool, Int32) {
+  let mut has_named = false
+  let mut max_index = 0
   let stack = [root]
   while stack.pop() is Some(node) {
     match node {
-      Group(group) =>
+      Group(group) => {
         match group.kind {
-          CaptureName(..) => return true
-          _ => stack.push(group.ast)
+          CaptureName(name~, ..) => {
+            has_named = true
+            let idx = name.index.reinterpret_as_int()
+            if idx > max_index {
+              max_index = idx
+            }
+          }
+          CaptureIndex(i) => {
+            let idx = i.reinterpret_as_int()
+            if idx > max_index {
+              max_index = idx
+            }
+          }
+          NonCapturing(_) => ()
         }
+        stack.push(group.ast)
+      }
       Repetition(rep) => stack.push(rep.ast)
       Alternation(alt) =>
         for sub in alt.asts {
@@ -78,7 +98,7 @@ fn ast_has_named_capture(root : @ast.Ast) -> Bool {
       _ => ()
     }
   }
-  false
+  (has_named, max_index)
 }
 
 ///|
@@ -98,7 +118,7 @@ pub fn Regex::Regex(
   let ast = parser.parse(pattern) catch {
     err => raise Syntax(format_ast_error(err))
   }
-  let has_named_capture = ast_has_named_capture(ast)
+  let (has_named_capture, capture_count) = ast_capture_info(ast)
   let translator = @hir.TranslatorBuilder()
     .utf8(utf8)
     .unicode(true)
@@ -121,9 +141,11 @@ pub fn Regex::Regex(
     hir,
     utf8,
     has_named_capture,
+    capture_count,
     literals,
     program: None,
     find_program: None,
+    capture_program: None,
   }
 }
 
@@ -131,6 +153,12 @@ pub fn Regex::Regex(
 /// Whether the regular expression contains any named capture group.
 pub fn Regex::has_named_capture(self : Regex) -> Bool {
   self.has_named_capture
+}
+
+///|
+/// The number of capturing groups in the regular expression (excluding group 0).
+pub fn Regex::capture_count(self : Regex) -> Int32 {
+  self.capture_count
 }
 
 ///|

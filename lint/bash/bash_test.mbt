@@ -23,6 +23,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @bash.bash,
     formula: Pattern(@lint.Pattern::compile(@bash.bash, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

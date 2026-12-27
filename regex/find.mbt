@@ -25,6 +25,8 @@ priv enum FState {
   FSplit(Array[Int32])
   /// An epsilon transition taken only when the assertion holds.
   FLook(@hir.Look, Int32)
+  /// Record the current byte offset into capture slot `slot`, then jump to `next`.
+  FCapture(Int32, Int32)
   FMatch
   FFail
 }
@@ -53,6 +55,7 @@ priv enum BKind {
   BUnionReverse
   BEmpty
   BLook(@hir.Look)
+  BCapture(Int32)
   BMatch
   BFail
 }
@@ -76,6 +79,7 @@ priv struct TRef {
 ///|
 priv struct FindCompiler {
   nodes : Array[BNode]
+  with_captures : Bool
 }
 
 ///|
@@ -135,7 +139,18 @@ fn FindCompiler::c(self : FindCompiler, hir : @hir.Hir) -> TRef {
       let id = self.add(BLook(look))
       { start: id, end: id, }
     }
-    Capture(capture) => self.c(capture.sub)
+    Capture(capture) =>
+      if self.with_captures {
+        let idx = capture.index.reinterpret_as_int()
+        let open = self.add(BCapture(idx * 2))
+        let inner = self.c(capture.sub)
+        let close = self.add(BCapture(idx * 2 + 1))
+        self.patch(open, inner.start)
+        self.patch(inner.end, close)
+        { start: open, end: close, }
+      } else {
+        self.c(capture.sub)
+      }
     Concat(subs) => {
       if subs.length() == 0 {
         return self.c_empty()
@@ -318,7 +333,7 @@ fn FindCompiler::c_zero_or_one(
 
 ///|
 fn compile_find(hir : @hir.Hir) -> FindProgram {
-  let compiler : FindCompiler = { nodes: [], }
+  let compiler : FindCompiler = { nodes: [], with_captures: false, }
   let compiled = compiler.c(hir)
   let matched = compiler.add(BMatch)
   compiler.patch(compiled.end, matched)
@@ -329,6 +344,7 @@ fn compile_find(hir : @hir.Hir) -> FindProgram {
       BUnionReverse => FSplit(node.alts.rev())
       BEmpty => FSplit([node.next])
       BLook(look) => FLook(look, node.next)
+      BCapture(slot) => FCapture(slot, node.next)
       BMatch => FMatch
       BFail => FFail
     }
@@ -402,6 +418,7 @@ fn FindProgram::add_thread(
           stack.push(targets[i])
         }
       FLook(look, next) => if look_matches(look, hay, pos) { stack.push(next) }
+      FCapture(_, next) => stack.push(next)
       FFail => ()
       FByte(_) | FMatch => {
         list.states.push(s)
@@ -542,6 +559,7 @@ fn FindProgram::add_thread_bounded(
           stack.push(targets[i])
         }
       FLook(look, next) => if look_matches(look, hay, pos) { stack.push(next) }
+      FCapture(_, next) => stack.push(next)
       FFail => ()
       FByte(_) | FMatch => {
         list.states.push(s)

@@ -95,12 +95,20 @@ pub(all) struct Finding {
   ignored : Bool
 }
 
+pub struct FixRegex {
+  regex : String
+  replacement : String
+  count : Int32
+  // private fields
+}
+pub fn FixRegex::new(String, String, count? : Int32) -> Result[Self, String]
+
 pub(all) enum Formula {
   Pattern(Pattern)
   Inside(Pattern)
   Regex(PatternRegex)
   Either(Array[Formula])
-  All(positive~ : Array[Formula], negative~ : Array[Formula], negative_regexes~ : Array[PatternRegex], conditions~ : Array[MetavariableRegex], metavariable_patterns~ : Array[MetavariablePattern], focus~ : Array[Array[String]])
+  All(positive~ : Array[Formula], negative~ : Array[Formula], negative_regexes~ : Array[PatternRegex], conditions~ : Array[MetavariableRegex], comparisons~ : Array[MetavariableComparison], metavariable_patterns~ : Array[MetavariablePattern], focus~ : Array[Array[String]])
 }
 
 type IgnoreRules
@@ -145,6 +153,16 @@ pub(all) enum Literal {
   StringLiteral(end~ : Int32, content_start~ : Int32, content_end~ : Int32, simple~ : Bool)
   Opaque(Int32)
 }
+
+pub struct MetavariableComparison {
+  metavariable : String?
+  comparison : String
+  base : Int32?
+  strip : Bool
+  metavariables : Array[String]
+  // private fields
+}
+pub fn MetavariableComparison::new(String, metavariable? : String, base? : Int32, strip? : Bool) -> Result[Self, String]
 
 pub(all) struct MetavariablePattern {
   metavariable : String
@@ -214,6 +232,7 @@ pub(all) struct Rule {
   language : Language
   formula : Formula
   fix : String?
+  fix_regex : FixRegex?
   metadata : @json.Json
   paths : PathFilter
 }

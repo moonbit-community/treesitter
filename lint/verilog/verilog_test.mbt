@@ -23,6 +23,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @verilog.verilog,
     formula: Pattern(@lint.Pattern::compile(@verilog.verilog, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

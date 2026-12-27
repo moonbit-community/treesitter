@@ -12,6 +12,7 @@ fn random_ranges(next : (Int32) -> Int32, inside : Int32) -> Array[Range] {
         bindings: Map([]),
         inside: inside == 2 || (inside == 1 && next(2) == 0),
         errors: [],
+        fix_unsafe: false,
       })
     }
     if depth > 0 {
@@ -107,6 +108,7 @@ test "steps for equal ranges" {
     bindings: Map([]),
     inside: false,
     errors: [],
+    fix_unsafe: false,
   })
   let budget = Budget(count)
   let found = RangeIndex(ranges).nested(ranges[0], budget)
@@ -124,6 +126,7 @@ test "steps of the index" {
       bindings: Map([]),
       inside,
       errors: [],
+      fix_unsafe: false,
     })
   }
 

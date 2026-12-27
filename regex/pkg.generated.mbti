@@ -20,6 +20,8 @@ pub impl Show for RegexError
 type Regex
 pub fn Regex::Regex(String, utf8? : Bool) -> Self raise RegexError
 pub fn Regex::as_str(Self) -> String
+pub fn Regex::capture_count(Self) -> Int32
+pub fn Regex::captures_at_bounded(Self, BytesView, Int32, @ref.Ref[Int32]) -> Result[Array[(Int32, Int32)?]?, Unit]
 pub fn Regex::find(Self, BytesView) -> (Int32, Int32)?
 pub fn Regex::find_at(Self, BytesView, Int32) -> (Int32, Int32)?
 pub fn Regex::find_at_bounded(Self, BytesView, Int32, @ref.Ref[Int32]) -> Result[(Int32, Int32)?, Unit]

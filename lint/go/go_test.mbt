@@ -22,6 +22,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @go.go,
     formula: Pattern(@lint.Pattern::compile(@go.go, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }

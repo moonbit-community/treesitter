@@ -22,6 +22,7 @@ fn rule(pattern : String, fix? : String) -> @lint.Rule raise {
     language: @cpp.cpp,
     formula: Pattern(@lint.Pattern::compile(@cpp.cpp, pattern)),
     fix,
+    fix_regex: None,
     metadata: Json::null(),
     paths: @lint.PathFilter::all(),
   }
