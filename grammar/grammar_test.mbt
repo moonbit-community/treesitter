@@ -95,3 +95,66 @@ test "grammar DSL helpers preserve separator and associativity semantics" {
   assert_eq(@grammar.prec_left(x, value=2), PrecLeft(Integer(2), x))
   assert_eq(@grammar.prec_right(x), PrecRight(Integer(0), x))
 }
+
+///|
+test "Add and BitOr fold sequences and choices" {
+  let a : @grammar.Rule = Literal("a")
+  let b : @grammar.Rule = Literal("b")
+  let c : @grammar.Rule = Literal("c")
+  let d : @grammar.Rule = Literal("d")
+  assert_eq(a + b + c, Seq([a, b, c]))
+  assert_eq(a + b + (c + d), Seq([a, b, c, d]))
+  assert_eq(a | b | c, Choice([a, b, c]))
+  assert_eq(a | b | (c | d), Choice([a, b, c, d]))
+  assert_eq((a + b) | (c + d), Choice([Seq([a, b]), Seq([c, d])]))
+  assert_eq(a | Blank, @grammar.optional(a))
+}
+
+///|
+test "Add and BitOr work with unqualified constructors in Grammar" {
+  let expr : @grammar.Rule = Symbol("expr")
+  let g = @grammar.Grammar("arith", extras=[@grammar.pattern("\\s+")]) <| [
+    (
+      "expr",
+      Choice <| [
+        Symbol("number"),
+        Literal("(") + expr + Literal(")"),
+        @grammar.prec_left(
+          value=1,
+          Field("left", expr) +
+          Field("op", Literal("+") | Literal("-")) +
+          Field("right", expr),
+        ),
+        @grammar.prec_left(
+          value=2,
+          Field("left", expr) +
+          Field("op", Literal("*") | Literal("/")) +
+          Field("right", expr),
+        ),
+      ],
+    ),
+    ("number", @grammar.pattern("[0-9]+")),
+  ]
+  g.validate()
+  let expected = @grammar.Grammar("arith", extras=[@grammar.pattern("\\s+")]) <| [
+    (
+      "expr",
+      Choice <| [
+        Symbol("number"),
+        Seq([Literal("("), expr, Literal(")")]),
+        @grammar.prec_left(value=1) <| Seq([
+          Field("left", expr),
+          Field("op", Choice([Literal("+"), Literal("-")])),
+          Field("right", expr),
+        ]),
+        @grammar.prec_left(value=2) <| Seq([
+          Field("left", expr),
+          Field("op", Choice([Literal("*"), Literal("/")])),
+          Field("right", expr),
+        ]),
+      ],
+    ),
+    ("number", @grammar.pattern("[0-9]+")),
+  ]
+  assert_eq(g, expected)
+}
