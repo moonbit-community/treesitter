@@ -258,12 +258,11 @@ test "panic utf8_text outside the source" {
 }
 
 ///|
-test "panic utf16_text outside the source" {
+test "panic string_text outside the source" {
   let scanner = ReviewScanner()
   let parser = parser_for(scanner.language()) catch { _ => panic() }
-  let root = parser.parse(b"ab ab").unwrap().root_node()
-  let source : Array[UInt16] = ['a']
-  ignore(root.utf16_text(source[:]))
+  let root = parser.parse_string("ab ab").unwrap().root_node()
+  ignore(root.string_text("a"))
 }
 
 ///|

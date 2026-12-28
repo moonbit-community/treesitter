@@ -495,26 +495,30 @@ fn HighlightIterLayer::new(
       let parse_opts = @treesitter.ParseOptions(progress_callback~)
       let tree = match encoding {
         Some(encoding) if encoding == input_encoding_utf16le => {
-          let source_code_utf16 = utf16_units(source, little_endian=true)
-          highlighter.parser.parse_utf16_le_with_options(
+          let utf16_bytes = source[:source.length() & -2]
+          highlighter.parser.parse_custom_encoding(
+            decode_utf16_le,
             (i, _) => {
-              if i < source_code_utf16.length() {
-                source_code_utf16[i:]
+              let start = i & -2
+              if start < utf16_bytes.length() {
+                utf16_bytes[start:]
               } else {
-                [][:]
+                b""[:]
               }
             },
             options=parse_opts,
           )
         }
         Some(encoding) if encoding == input_encoding_utf16be => {
-          let source_code_utf16 = utf16_units(source, little_endian=false)
-          highlighter.parser.parse_utf16_be_with_options(
+          let utf16_bytes = swap_byte_pairs(source)
+          highlighter.parser.parse_custom_encoding(
+            decode_utf16_be,
             (i, _) => {
-              if i < source_code_utf16.length() {
-                source_code_utf16[i:]
+              let start = i & -2
+              if start < utf16_bytes.length() {
+                utf16_bytes[start:]
               } else {
-                [][:]
+                b""[:]
               }
             },
             options=parse_opts,
@@ -604,13 +608,23 @@ fn HighlightIterLayer::new(
 }
 
 ///|
-/// `source.as_chunks::<2>().0` read as UTF-16 code units.
-fn utf16_units(source : Bytes, little_endian~ : Bool) -> Array[UInt16] {
-  Array::makei(source.length() / 2, i => {
-    let a = source[2 * i].to_int()
-    let b = source[2 * i + 1].to_int()
-    (if little_endian { a | (b << 8) } else { (a << 8) | b }).to_uint16()
-  })
+fn decode_utf16_le(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_le(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+fn decode_utf16_be(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_be(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+/// Swap each 2-byte pair (discarding any trailing odd byte) to match upstream
+/// `source.as_chunks::<2>().0.map(u16::from_be_bytes)` in little-endian host
+/// memory order.
+fn swap_byte_pairs(source : Bytes) -> Bytes {
+  Bytes::makei(source.length() & -2, i => source[i ^ 1])
 }
 
 ///|

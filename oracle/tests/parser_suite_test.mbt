@@ -127,21 +127,19 @@ async test "parsing_with_custom_utf16le_input" {
   // `u16::to_le` is the identity on a little-endian host.
   let lines = ["pub fn foo() {", "  1", "}"].map(utf16)
   let newline : Array[UInt16] = ['\n']
-  let tree = parser
-    .parse_utf16_le_with_options((_, position) => {
-      let row = position.row
-      let column = position.column
-      if row < lines.length() {
-        if column < lines[row].length() {
-          lines[row][column:]
-        } else {
-          newline[:]
-        }
+  let tree = parse_utf16_le_with_options(parser, (_, position) => {
+    let row = position.row
+    let column = position.column
+    if row < lines.length() {
+      if column < lines[row].length() {
+        lines[row][column:]
       } else {
-        [][:]
+        newline[:]
       }
-    })
-    .unwrap()
+    } else {
+      [][:]
+    }
+  }).unwrap()
   let root = tree.root_node()
   assert_eq(
     root.to_sexp(),
@@ -159,21 +157,19 @@ async test "parsing_with_custom_utf16_be_input" {
   parser.set_language(language)
   let lines = ["pub fn foo() {", "  1", "}"].map(s => swap_units(utf16(s)))
   let newline = swap_units(['\n'])
-  let tree = parser
-    .parse_utf16_be_with_options((_, position) => {
-      let row = position.row
-      let column = position.column
-      if row < lines.length() {
-        if column < lines[row].length() {
-          lines[row][column:]
-        } else {
-          newline[:]
-        }
+  let tree = parse_utf16_be_with_options(parser, (_, position) => {
+    let row = position.row
+    let column = position.column
+    if row < lines.length() {
+      if column < lines[row].length() {
+        lines[row][column:]
       } else {
-        [][:]
+        newline[:]
       }
-    })
-    .unwrap()
+    } else {
+      [][:]
+    }
+  }).unwrap()
   let root = tree.root_node()
   assert_eq(
     root.to_sexp(),
@@ -192,10 +188,10 @@ async test "utf16_decodes_surrogate_pairs" {
   }
   parser.set_language(language)
   let le : Array[UInt16] = [0xD83D, 0xDE00]
-  let tree = parser.parse_utf16_le(le).unwrap()
+  let tree = parse_utf16_le(parser, le).unwrap()
   assert_eq(tree.root_node().to_sexp(), "(program (supplementary))")
   let be = swap_units([0xD83D, 0xDE00])
-  let tree = parser.parse_utf16_be(be).unwrap()
+  let tree = parse_utf16_be(parser, be).unwrap()
   assert_eq(tree.root_node().to_sexp(), "(program (supplementary))")
 }
 
@@ -237,7 +233,7 @@ async test "utf16_decode_does_not_read_oob" {
 
   // Use the parse function matching the host endianness, since the
   // buffer contains native u16 values.
-  let tree = parser.parse_utf16_le_with_options(callback).unwrap()
+  let tree = parse_utf16_le_with_options(parser, callback).unwrap()
   let root = tree.root_node()
 
   // Correct: scanner sees raw surrogate (0xD83E) -> `surrogate` node
@@ -272,7 +268,7 @@ async test "parsing_text_with_byte_order_mark" {
   parser.set_language(language)
 
   // Parse UTF16 text with a BOM
-  let tree = parser.parse_utf16_le(utf16("\u{FEFF}fn a() {}")).unwrap()
+  let tree = parse_utf16_le(parser, utf16("\u{FEFF}fn a() {}")).unwrap()
   assert_eq(
     tree.root_node().to_sexp(),
     "(source_file (function_item name: (identifier) parameters: (parameters) body: (block)))",
@@ -1161,7 +1157,7 @@ async test "parsing_utf16_code_with_errors_at_the_end_of_an_included_range" {
       end_point: Point(0, end_byte),
     },
   ])
-  let tree = parser.parse_utf16_le(utf16_source_code).unwrap()
+  let tree = parse_utf16_le(parser, utf16_source_code).unwrap()
   assert_eq(tree.root_node().to_sexp(), "(program (ERROR (identifier)))")
 }
 

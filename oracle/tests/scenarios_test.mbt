@@ -457,6 +457,86 @@ fn utf16(s : String) -> Array[UInt16] {
 }
 
 ///|
+fn utf16_memory_bytes(units : ArrayView[UInt16]) -> Bytes {
+  Bytes::makei(units.length() * 2, i => {
+    let unit = units[i / 2].to_int()
+    (if i % 2 == 0 { unit & 0xFF } else { unit >> 8 }).to_byte()
+  })
+}
+
+///|
+fn decode_utf16_le_custom(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_le(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+fn decode_utf16_be_custom(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_be(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+fn parse_utf16_le_with_options(
+  parser : @treesitter.Parser,
+  callback : (Int32, @treesitter.Point) -> ArrayView[UInt16],
+) -> @treesitter.Tree? {
+  parser.parse_custom_encoding(decode_utf16_le_custom, (byte, pos) => {
+    let point : @treesitter.Point = { row: pos.row, column: pos.column / 2, }
+    utf16_memory_bytes(callback(byte / 2, point))[:]
+  })
+}
+
+///|
+fn parse_utf16_le(
+  parser : @treesitter.Parser,
+  input : ArrayView[UInt16],
+) -> @treesitter.Tree? {
+  let len = input.length()
+  parse_utf16_le_with_options(parser, (i, _) => {
+    if i < len {
+      input[i:]
+    } else {
+      [][:]
+    }
+  })
+}
+
+///|
+fn parse_utf16_be_with_options(
+  parser : @treesitter.Parser,
+  callback : (Int32, @treesitter.Point) -> ArrayView[UInt16],
+) -> @treesitter.Tree? {
+  parser.parse_custom_encoding(decode_utf16_be_custom, (byte, pos) => {
+    let point : @treesitter.Point = { row: pos.row, column: pos.column / 2, }
+    utf16_memory_bytes(callback(byte / 2, point))[:]
+  })
+}
+
+///|
+fn parse_utf16_be(
+  parser : @treesitter.Parser,
+  input : ArrayView[UInt16],
+) -> @treesitter.Tree? {
+  let len = input.length()
+  parse_utf16_be_with_options(parser, (i, _) => {
+    if i < len {
+      input[i:]
+    } else {
+      [][:]
+    }
+  })
+}
+
+///|
+fn utf16_text(
+  node : @treesitter.Node,
+  source : ArrayView[UInt16],
+) -> ArrayView[UInt16] {
+  source.exact_view(start=node.start_byte() / 2, end=node.end_byte() / 2)
+}
+
+///|
 async test "parsing with encodings (json, c)" {
   guard get_parsing_language("json") is Some(json) else { return }
   guard get_parsing_language("c") is Some(c) else { return }
@@ -480,28 +560,27 @@ async test "parsing with encodings (json, c)" {
       }
     }
   }
-  let tree = parser
-    .parse_utf16_le_with_options(read_lines(lines, newline))
-    .unwrap()
+  let tree = parse_utf16_le_with_options(parser, read_lines(lines, newline)).unwrap()
   out.write_string("le \{tree.root_node().to_sexp()}\n")
   let cursor = tree.walk()
   for n in tree.root_node().child(0).unwrap().named_children(cursor) {
     node_line(out, " le", n)
   }
-  let tree = parser
-    .parse_utf16_be_with_options(read_lines(lines.map(to_be), to_be(newline)))
-    .unwrap()
+  let tree = parse_utf16_be_with_options(
+    parser,
+    read_lines(lines.map(to_be), to_be(newline)),
+  ).unwrap()
   out.write_string("be \{tree.root_node().to_sexp()}\n")
   // test_parsing_text_with_byte_order_mark
-  let tree = parser.parse_utf16_le(utf16("\u{FEFF}[1]")).unwrap()
+  let tree = parse_utf16_le(parser, utf16("\u{FEFF}[1]")).unwrap()
   out.write_string(
     "bom \{tree.root_node().to_sexp()} \{tree.root_node().start_byte()}\n",
   )
   // test_text_provider_for_vec_utf16_text
   let text = utf16("[\"你好\"]")
-  let tree = parser.parse_utf16_le(text).unwrap()
+  let tree = parse_utf16_le(parser, text).unwrap()
   let s = tree.root_node().child(0).unwrap().named_child(0).unwrap()
-  let units = s.utf16_text(text)
+  let units = utf16_text(s, text)
   let decoded = String::from_array(units.map(u => u.to_int().unsafe_to_char()))
   out.write_string("utf16_text \{rust_debug_str(decoded)}\n")
   // test_parsing_invalid_chars_at_eof
