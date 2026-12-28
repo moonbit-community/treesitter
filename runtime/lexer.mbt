@@ -155,10 +155,14 @@ fn Lexer::get_chunk(self : Lexer) -> Unit {
       // non-negative Int32.
       let max_virtual_units = 0x3FFFFFFF
       let avail_units = src.length() - start_unit
-      let chunk_units = if avail_units > max_virtual_units {
+      let mut chunk_units = if avail_units > max_virtual_units {
         max_virtual_units
       } else {
         avail_units
+      }
+      if chunk_units < avail_units &&
+        (src[start_unit + chunk_units - 1].to_int() & 0xfffffc00) == 0xd800 {
+        chunk_units -= 1
       }
       self.chunk = b""[:]
       self.has_chunk = true
@@ -178,53 +182,6 @@ fn Lexer::get_chunk(self : Lexer) -> Unit {
     self.chunk = b""[:]
     self.has_chunk = false
   }
-}
-
-///|
-/// Decode one UTF-16LE code point directly from `src` at virtual byte offset
-/// `rel` within a chunk starting at code unit `start_unit`, matching
-/// `decode_utf16_le` for both even and odd byte offsets.
-fn decode_string_utf16(
-  src : StringView,
-  start_unit : Int32,
-  rel : Int32,
-  remaining_bytes : Int32,
-) -> (UInt32, Int32) {
-  if remaining_bytes < 2 {
-    return (remaining_bytes.reinterpret_as_uint(), ts_decode_error)
-  }
-  if (rel & 1) == 0 {
-    let idx = start_unit + (rel >> 1)
-    let c = src.code_unit_at(idx).to_int()
-    if (c & 0xfffffc00) == 0xd800 && remaining_bytes >= 4 {
-      let c2 = src.code_unit_at(idx + 1).to_int()
-      if (c2 & 0xfffffc00) == 0xdc00 {
-        return (4U, (c << 10) + c2 - ((0xd800 << 10) + 0xdc00 - 0x10000))
-      }
-    }
-    return (2U, c)
-  }
-  // Odd byte offset inside an existing virtual chunk: assemble misaligned
-  // little-endian 16-bit code units from adjacent code units.
-  let units = remaining_bytes >> 1
-  let base = start_unit + (rel >> 1)
-  fn odd_unit(index : Int32) -> Int32 {
-    let a = src.code_unit_at(base + index).to_int() >> 8
-    let b = src.code_unit_at(base + index + 1).to_int() & 0xff
-    a | (b << 8)
-  }
-
-  let mut i = 0
-  let mut c = odd_unit(0)
-  i += 1
-  if (c & 0xfffffc00) == 0xd800 && i < units {
-    let c2 = odd_unit(1)
-    if (c2 & 0xfffffc00) == 0xdc00 {
-      i += 1
-      c = (c << 10) + c2 - ((0xd800 << 10) + 0xdc00 - 0x10000)
-    }
-  }
-  ((i * 2).reinterpret_as_uint(), c)
 }
 
 ///|
@@ -257,41 +214,24 @@ fn Lexer::get_lookahead(self : Lexer) -> Unit {
     abort("no chunk")
   }
   if self.string_source is Some(src) {
-    let rel = position_in_chunk.reinterpret_as_int()
-    let remaining = size.reinterpret_as_int()
-    let start_unit = (self.chunk_start >> 1).reinterpret_as_int()
-    if (rel & 1) == 0 && remaining >= 2 {
-      let c = src.code_unit_at(start_unit + (rel >> 1)).to_int()
-      if (c & 0xfffffc00) != 0xd800 {
-        self.lookahead = c
-        self.lookahead_size = 2
+    if size < 2 {
+      self.lookahead = ts_decode_error
+      self.lookahead_size = 1
+      return
+    }
+    let idx = (self.chunk_start >> 1).reinterpret_as_int() +
+      (position_in_chunk >> 1).reinterpret_as_int()
+    let c = src[idx].to_int()
+    if (c & 0xfffffc00) == 0xd800 && size >= 4 {
+      let c2 = src[idx + 1].to_int()
+      if (c2 & 0xfffffc00) == 0xdc00 {
+        self.lookahead = (c << 10) + c2 - ((0xd800 << 10) + 0xdc00 - 0x10000)
+        self.lookahead_size = 4
         return
       }
     }
-    let (lookahead_size, lookahead) = decode_string_utf16(
-      src, start_unit, rel, remaining,
-    )
-    self.lookahead_size = lookahead_size
-    self.lookahead = lookahead
-    if self.lookahead == ts_decode_error && size < 4 {
-      self.get_chunk()
-      let (lookahead_size, lookahead) = if !self.has_chunk ||
-        self.chunk_size == 0 {
-        (0U, ts_decode_error)
-      } else {
-        decode_string_utf16(
-          src,
-          (self.chunk_start >> 1).reinterpret_as_int(),
-          0,
-          self.chunk_size.reinterpret_as_int(),
-        )
-      }
-      self.lookahead_size = lookahead_size
-      self.lookahead = lookahead
-    }
-    if self.lookahead == ts_decode_error {
-      self.lookahead_size = 1
-    }
+    self.lookahead = c
+    self.lookahead_size = 2
     return
   }
   let data = self.chunk
@@ -487,7 +427,7 @@ pub fn Lexer::advance(self : Lexer, skip : Bool) -> Unit {
         self.chunk_size - rel >= 2U {
         let idx = (self.chunk_start >> 1).reinterpret_as_int() +
           (rel >> 1).reinterpret_as_int()
-        let next_unit = src.code_unit_at(idx).to_int()
+        let next_unit = src[idx].to_int()
         if (next_unit & 0xfffffc00) != 0xd800 {
           self.increment_column_data()
           self.current_position = {

@@ -30,7 +30,7 @@ fn json_test_language() -> @treesitter.Language raise {
 
 ///|
 fn string_to_u16_array(s : StringView) -> Array[UInt16] {
-  Array::makei(s.length(), i => s.code_unit_at(i))
+  Array::makei(s.length(), i => s[i])
 }
 
 ///|
@@ -95,14 +95,14 @@ test "parse_string matches parse_utf16_le on unpaired surrogates" {
 }
 
 ///|
-test "parse_string matches parse_utf16_le with included ranges including odd byte offsets" {
+test "parse_string matches parse_utf16_le with included ranges" {
   let lang = json_test_language()
   let parser = @treesitter.Parser()
   parser.set_language(lang)
   let source = "xx{\"ok\": [1, 2]}yy"
   let units = string_to_u16_array(source)
-  // Even included range slicing out `{"ok": [1, 2]}` (units 2..16 -> bytes 4..32).
-  let even_ranges : Array[@treesitter.Range] = [
+  // Included range slicing out `{"ok": [1, 2]}` (units 2..16 -> bytes 4..32).
+  let ranges : Array[@treesitter.Range] = [
     {
       start_byte: 4,
       end_byte: 32,
@@ -110,25 +110,11 @@ test "parse_string matches parse_utf16_le with included ranges including odd byt
       end_point: Point(0, 32),
     },
   ]
-  parser.set_included_ranges(even_ranges)
+  parser.set_included_ranges(ranges)
   let expected = parser.parse_utf16_le(units[:]).unwrap()
   let actual = parser.parse_string(source).unwrap()
   assert_trees_equal(actual.root_node(), expected.root_node())
   assert_eq(actual.root_node().string_text(source), "{\"ok\": [1, 2]}")
-
-  // Odd byte offset included range: must match `parse_utf16_le` identically.
-  let odd_ranges : Array[@treesitter.Range] = [
-    {
-      start_byte: 3,
-      end_byte: 31,
-      start_point: Point(0, 3),
-      end_point: Point(0, 31),
-    },
-  ]
-  parser.set_included_ranges(odd_ranges)
-  let expected_odd = parser.parse_utf16_le(units[:]).unwrap()
-  let actual_odd = parser.parse_string(source).unwrap()
-  assert_trees_equal(actual_odd.root_node(), expected_odd.root_node())
 }
 
 ///|
