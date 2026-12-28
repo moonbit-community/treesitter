@@ -98,7 +98,7 @@ pub struct HighlightConfiguration {
 /// For the best performance `Highlighter` values should be reused between
 /// syntax highlighting calls.
 struct Highlighter {
-  mut parser : @treesitter.Parser
+  parser : @treesitter.Parser
   cursors : Array[@treesitter.QueryCursor]
 }
 
@@ -205,14 +205,6 @@ pub fn Highlighter::Highlighter(parser? : @treesitter.Parser) -> Highlighter {
 ///|
 pub fn Highlighter::parser(self : Highlighter) -> @treesitter.Parser {
   self.parser
-}
-
-///|
-pub fn Highlighter::set_parser(
-  self : Highlighter,
-  parser : @treesitter.Parser,
-) -> Unit {
-  self.parser = parser
 }
 
 ///|
