@@ -37,6 +37,7 @@ pub struct Tree {
   language : @language.Language
   priv included_ranges : Array[Range]
   priv address : Int32
+  priv encoding : InputEncoding
 }
 
 ///|
@@ -45,13 +46,21 @@ pub fn Tree::Tree(
   root : Subtree,
   language : @language.Language,
   included_ranges : Array[Range],
+  encoding~ : InputEncoding = UTF8,
 ) -> Tree {
   {
     root_slot: [root],
     language,
     included_ranges: included_ranges.copy(),
     address: fresh_address(),
+    encoding,
   }
+}
+
+///|
+/// The input encoding used when this tree was parsed.
+pub fn Tree::encoding(self : Tree) -> InputEncoding {
+  self.encoding
 }
 
 ///|
@@ -68,7 +77,7 @@ fn Tree::root_ref(self : Tree) -> SubtreeSlot {
 /// `ts_tree_copy`.
 pub fn Tree::copy(self : Tree) -> Tree {
   self.root().retain()
-  Tree(self.root(), self.language, self.included_ranges)
+  Tree(self.root(), self.language, self.included_ranges, encoding=self.encoding)
 }
 
 ///|

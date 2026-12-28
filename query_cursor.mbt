@@ -27,6 +27,22 @@ pub impl TextProvider for BytesView with fn text(self, node) {
 }
 
 ///|
+/// The node's text in a UTF-16LE `StringView` source (parsed with
+/// [`Parser::parse_string`]), encoded to UTF-8 on demand when evaluating text
+/// predicates (`#eq?`, `#match?`, `#any-of?`).
+pub impl TextProvider for StringView with fn text(self, node) {
+  Iter::singleton(@utf8.encode(node.string_text(self))[:])
+}
+
+///|
+/// The node's text in a UTF-16LE `String` source (parsed with
+/// [`Parser::parse_string`]), encoded to UTF-8 on demand when evaluating text
+/// predicates (`#eq?`, `#match?`, `#any-of?`).
+pub impl TextProvider for String with fn text(self, node) {
+  TextProvider::text(self[:], node)
+}
+
+///|
 /// A [`TextProvider`] backed by a function from a node to its text chunks
 /// (upstream implements `TextProvider` for such closures directly).
 struct TextCallback {

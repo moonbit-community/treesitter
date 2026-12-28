@@ -224,6 +224,42 @@ pub fn Parser::parse(
 }
 
 ///|
+/// Parse a MoonBit `StringView` directly as UTF-16LE without UTF-8 encoding or
+/// copying.
+///
+/// * `text`: the UTF-16 string slice to parse. Node byte offsets and
+///   `Point.column` values are in bytes (twice the UTF-16 code unit offset,
+///   matching [`Parser::parse_utf16_le`]). Extract node text with
+///   [`Node::string_text`].
+/// * `old_tree`: a previous syntax tree parsed from the same document.
+/// * `options`: options for parsing the text, e.g. a progress callback.
+///
+/// Returns a [`Tree`] if parsing succeeded, or `None` if the parser has not
+/// yet had a language assigned with [`Parser::set_language`], or if the parse
+/// was cancelled by `options`.
+pub fn Parser::parse_string(
+  self : Parser,
+  text : StringView,
+  old_tree? : Tree,
+  options? : ParseOptions,
+) -> Tree? {
+  guard self.language is Some(language) else { return None }
+  let old = match old_tree {
+    Some(tree) => Some(tree.raw)
+    None => None
+  }
+  match
+    self.raw.parse_string_view(
+      old,
+      text,
+      parse_options=parse_options_to_ts(options),
+    ) {
+    Some(raw) => Some({ raw, language, })
+    None => None
+  }
+}
+
+///|
 /// Parse text provided in chunks by a callback.
 ///
 /// * `callback`: a function that takes a byte offset and position and
@@ -241,7 +277,7 @@ pub fn Parser::parse_with_options(
   self.parse_input(
     {
       read: (byte, position) => {
-        callback(from_u32(byte), Point::from_ts(position)).to_owned()
+        callback(from_u32(byte), Point::from_ts(position))
       },
       encoding: UTF8,
       decode: None,
@@ -366,7 +402,7 @@ pub fn Parser::parse_custom_encoding(
   self.parse_input(
     {
       read: (byte, position) => {
-        callback(from_u32(byte), Point::from_ts(position)).to_owned()
+        callback(from_u32(byte), Point::from_ts(position))
       },
       encoding: Custom,
       decode: Some(bytes => {
