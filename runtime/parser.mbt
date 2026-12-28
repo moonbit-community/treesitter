@@ -2265,8 +2265,7 @@ fn Parser::parse_core(
   language : @language.Language,
 ) -> Tree? {
   let encoding = self.lexer.input.encoding
-  if self.has_outstanding_parse() &&
-    self.outstanding_encoding is Some(prev_encoding) &&
+  if self.outstanding_encoding is Some(prev_encoding) &&
     prev_encoding != encoding {
     let saved_options = self.parse_options
     self.reset()

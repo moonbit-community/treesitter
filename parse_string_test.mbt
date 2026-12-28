@@ -213,6 +213,29 @@ test "parse_string resets instead of resuming a cancelled UTF-8 parse" {
 }
 
 ///|
+test "cross-encoding parse resets even if cancelled while only extras were consumed" {
+  let lang = json_test_language()
+  let parser = @treesitter.Parser()
+  parser.set_language(lang)
+  // Leading hidden comments keep the parser in state 1 with zero visible nodes
+  // (`has_outstanding_parse() == false`), so `outstanding_encoding` alone must
+  // trigger reset when switching from UTF-16LE back to UTF-8.
+  let src = "/*c*/".repeat(120) + "1234"
+  let cancelled = parser.parse_string(
+    src,
+    options=ParseOptions(progress_callback=_ => Break),
+  )
+  assert_true(cancelled is None)
+  let utf8 = @utf8.encode(src)
+  let tree = parser.parse(utf8).unwrap()
+  assert_eq(tree.root_node().end_byte(), utf8.length())
+  assert_eq(
+    tree.root_node().to_sexp(),
+    "(document " + "(comment) ".repeat(120) + "(number))",
+  )
+}
+
+///|
 test "panic Node::string_text rejects UTF-8 tree" {
   let lang = json_test_language()
   let parser = @treesitter.Parser()
