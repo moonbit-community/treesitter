@@ -19,11 +19,24 @@ test "parse_usize is str::parse::<usize>" {
 }
 
 ///|
+fn test_words_language() -> @treesitter.Language raise {
+  Language(
+    @language.Language::from_compact_base64(
+      (
+        #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB
+        #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB
+        #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=
+      ),
+    ),
+  )
+}
+
+///|
 fn included_ranges(
   input : String,
   delimiters : (String, String)?,
 ) -> String raise {
-  let parser = @treesitter.Parser()
+  let parser = @treesitter.Parser(test_words_language())
   @testing.set_included_ranges(parser, @utf8.encode(input), delimiters)
   parser
   .included_ranges()

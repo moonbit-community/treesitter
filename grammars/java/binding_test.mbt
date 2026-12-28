@@ -7,8 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_java.language())
   assert_eq(language.name(), Some("java"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|// This is a comment
     #|/* This is also a comment */

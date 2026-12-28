@@ -41,8 +41,7 @@ import {
 ///|
 test "parse json" {
   let language = @tree_sitter_json.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|[
     #|  345,

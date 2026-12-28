@@ -10,11 +10,14 @@ pub fn test_tag(
   source : Bytes,
 ) -> Int32 raise QueryTestError {
   let tags = get_tag_positions(tags_context, tags_config, source)
-  let assertions = parse_position_comments(
-    tags_context.parser(),
-    tags_config.language,
-    source,
-  )
+  let parser = match tags_context.parser() {
+    Some(parser) => parser
+    None =>
+      Parser(tags_config.language) catch {
+        e => raise Tags(InvalidLanguage(e))
+      }
+  }
+  let assertions = parse_position_comments(parser, tags_config.language, source)
 
   // Iterate through all of the assertions, checking against the actual tags.
   let mut i = 0

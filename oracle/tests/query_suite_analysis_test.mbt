@@ -877,8 +877,7 @@ async test "query_quantified_captures" {
     },
   ]
   for row in rows {
-    let parser = @treesitter.Parser()
-    parser.set_language(row.language)
+    let parser = @treesitter.Parser(row.language)
     let tree = parse(parser, row.code)
     let query = @treesitter.Query(row.language, row.pattern)
     let cursor = @treesitter.QueryCursor()
@@ -1015,8 +1014,7 @@ async test "query_max_start_depth" {
     },
   ]
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   for row in rows {
@@ -1043,8 +1041,7 @@ async test "query_error_does_not_oob" {
 ///|
 async test "consecutive_zero_or_modifiers" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let zero_source = ""
   let three_source = "/**/ /**/ /**/"
   let zero_tree = parse(parser, zero_source)
@@ -1126,8 +1123,7 @@ async test "query_max_start_depth_more" {
     },
   ]
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let query = @treesitter.Query(language, "(compound_statement) @capture")

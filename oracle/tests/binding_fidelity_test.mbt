@@ -179,7 +179,7 @@ test "scanner log messages are C strings delivered only when valid UTF-8" {
 }
 
 ///|
-test "deleting a parser destroys the scanner of a cancelled parse" {
+test "resetting a parser destroys the scanner of a cancelled parse and keeps its language" {
   let scanner = ReviewScanner()
   let language = scanner.language()
   let parser = parser_for(language)
@@ -187,12 +187,10 @@ test "deleting a parser destroys the scanner of a cancelled parse" {
   let options = @treesitter.ParseOptions(progress_callback=_ => Break)
   assert_true(parser.parse_with_options((i, _) => text[i:], options~) is None)
   assert_eq(scanner.destroyed, 0)
-  parser.delete()
+  parser.reset()
   assert_eq(scanner.destroyed, 1)
-  assert_true(parser.language() is None)
-  assert_true(parser.parse(text) is None)
-  // The parser can be used again.
-  parser.set_language(language)
+  assert_eq(parser.language(), language)
+  // The parser can be used again immediately.
   assert_true(parser.parse(text) is Some(_))
 }
 

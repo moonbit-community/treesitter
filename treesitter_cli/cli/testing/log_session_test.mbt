@@ -18,7 +18,7 @@ async test "LogSession" {
   defer @env.set_env_var("PATH", path)
   @env.set_env_var("PATH", dir + ":" + path)
   let log = dir + "/log.html"
-  let parser = @treesitter.Parser()
+  let parser = @treesitter.Parser(test_words_language())
   let session = @support.log_graphs(parser, log, false)
   session.close()
   session.close()

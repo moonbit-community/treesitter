@@ -46,8 +46,7 @@ import {
 ///|
 test "parse php" {
   let language = @tree_sitter_php.language_php()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|<?php
     #|define('self', 'value');

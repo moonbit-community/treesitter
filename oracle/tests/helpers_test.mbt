@@ -115,8 +115,7 @@ fn text(node : @treesitter.Node, source : Bytes) -> String {
 
 ///|
 fn parser_for(language : @treesitter.Language) -> @treesitter.Parser raise {
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   parser
 }
 

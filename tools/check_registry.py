@@ -26,8 +26,7 @@ test "core" {
     ),
   )
   let language = @treesitter.Language::Language(raw)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source = @utf8.encode("hello moonbit")
   guard parser.parse(source) is Some(tree) else { fail("parse failed") }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")
@@ -36,8 +35,7 @@ test "core" {
 
 TEST_GRAMMAR = '''///|
 test "{alias}.{function}" {
-  let parser = @treesitter.Parser()
-  parser.set_language(@{alias}.{function}())
+  let parser = @treesitter.Parser(@{alias}.{function}())
   guard parser.parse(@utf8.encode("")) is Some(tree) else { fail("parse failed") }
   ignore(tree.root_node().to_sexp())
 }

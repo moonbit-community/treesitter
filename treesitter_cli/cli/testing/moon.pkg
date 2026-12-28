@@ -11,3 +11,7 @@ import {
 supported_targets = "+native+wasm"
 
 warnings = "-reserved_keyword"
+
+import {
+  "moonbit-community/treesitter/language",
+} for "test"

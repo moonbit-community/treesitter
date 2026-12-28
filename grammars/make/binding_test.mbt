@@ -7,8 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_make.language())
   assert_eq(language.name(), Some("make"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|ifeq ("string $(sort 1 2 3)", 'string ${VAR}')
     #|endif

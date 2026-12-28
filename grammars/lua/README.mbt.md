@@ -45,8 +45,7 @@ import {
 ///|
 test "parse lua" {
   let language = @tree_sitter_lua.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|#!/usr/bin/env lua
     #|

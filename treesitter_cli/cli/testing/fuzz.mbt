@@ -227,8 +227,7 @@ pub async fn fuzz_language_corpus(
       failure_count += 1
       continue
     }
-    let parser = @treesitter.Parser()
-    parser.set_language(language)
+    let parser = @treesitter.Parser(language)
     let tree = parser.parse(flat.input).unwrap()
     for trial in 0UL..<options.iterations {
       // (`usize` addition, which wraps in release builds)
@@ -292,8 +291,7 @@ async fn fuzz_trial(
   let log_session = Ref(None)
   // (the session is dropped when the trial ends)
   defer @async.protect_from_cancel(() => end_log_session(log_session.val))
-  let parser = get_parser(log_session, "log.html")
-  parser.set_language(language)
+  let parser = get_parser(language, log_session, "log.html")
   let tree = tree.clone()
   let input = flat.input.to_array()
   if options.log_graphs {
@@ -437,8 +435,7 @@ pub async fn FlattenedTest::check_initial_parse(
   let log_session = Ref(None)
   // (the session is dropped when this function returns)
   defer @async.protect_from_cancel(() => end_log_session(log_session.val))
-  let parser = get_parser(log_session, "log.html")
-  parser.set_language(language)
+  let parser = get_parser(language, log_session, "log.html")
   set_included_ranges(parser, self.input, self.template_delimiters)
   let tree = parser.parse(self.input).unwrap()
   if !check_output {

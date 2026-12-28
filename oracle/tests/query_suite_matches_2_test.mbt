@@ -212,8 +212,7 @@ async test "query_matches_with_too_many_permutations_to_track" {
     ),
   )
   let source = "[" + "hello, ".repeat(50) + "];"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   cursor.set_match_limit(32)
@@ -272,8 +271,7 @@ async test "query_sibling_patterns_dont_match_children_of_an_error" {
     #|            >>>>>>>>>> add pub c fn () {}
     #|            }
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
@@ -307,8 +305,7 @@ async test "query_matches_with_alternatives_and_too_many_permutations_to_track" 
     ),
   )
   let source = "/* hi */ a.b(); ".repeat(50)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   cursor.set_match_limit(32)
@@ -429,8 +426,7 @@ async test "query_matches_within_byte_range" {
   guard get_parsing_language("javascript") is Some(language) else { return }
   let query = @treesitter.Query(language, "(identifier) @element")
   let source = "[a, b, c, d, e, f, g]"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor
@@ -479,8 +475,7 @@ async test "query_matches_within_point_range" {
       #|        
     ),
   )
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor
@@ -530,8 +525,7 @@ async test "query_captures_within_byte_range" {
     ),
   )
   let source = "DEFUN (\"safe-length\", Fsafe_length, Ssafe_length, 1, 1, 0)"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor
@@ -559,8 +553,7 @@ async test "query_cursor_next_capture_with_byte_range" {
   //            ^            ^    ^          ^
   // byte_pos   0           12    17        27
   // point_pos (0,0)      (1,0)  (1,5)    (1,15)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor
@@ -584,8 +577,7 @@ async test "query_cursor_next_capture_with_point_range" {
   //            ^            ^    ^          ^
   // byte_pos   0           12    17        27
   // point_pos (0,0)      (1,0)  (1,5)    (1,15)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor
@@ -607,8 +599,7 @@ async test "query_matches_with_unrooted_patterns_intersecting_byte_range" {
     ),
   )
   let source = "mod a { fn a<B: C, D: E>(f: B) { g(f) } }"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
 
@@ -683,8 +674,7 @@ async test "query_matches_with_wildcard_at_root_intersecting_byte_range" {
     )
     .trim()
     .to_owned()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
 
@@ -742,8 +732,7 @@ async test "query_captures_within_byte_range_assigned_after_iterating" {
     #|        }
     #|        
   let bytes = utf8(source)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), bytes)
@@ -813,9 +802,8 @@ async test "query_matches_within_range_of_long_repetition" {
       #|        
     ),
   )
-  let parser = @treesitter.Parser()
   let cursor = @treesitter.QueryCursor()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let matches = cursor
     .set_point_range(Point(8, 0), Point(20, 0))
@@ -861,8 +849,7 @@ async test "query_matches_contained_within_range" {
       #|        
     ),
   )
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let expected_matches = [
     (1, [("l_brace", "{"), ("r_brace", "}")]),
@@ -913,9 +900,8 @@ async test "query_matches_different_queries_same_cursor" {
     ),
   )
   let source = "[a, {b: b}, (c)];"
-  let parser = @treesitter.Parser()
   let cursor = @treesitter.QueryCursor()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let matches = cursor.matches(query1, tree.root_node(), utf8(source))
   assert_eq(collect_matches(matches, query1, source), [(0, [("id1", "a")])])
@@ -944,9 +930,8 @@ async test "query_matches_with_multiple_captures_on_a_node" {
     ),
   )
   let source = "function foo() { return 1; }"
-  let parser = @treesitter.Parser()
   let cursor = @treesitter.QueryCursor()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
   assert_eq(collect_matches(matches, query, source), [
@@ -1029,9 +1014,8 @@ async test "query_matches_with_captured_wildcard_at_root" {
     )
     .trim()
     .to_owned()
-  let parser = @treesitter.Parser()
   let cursor = @treesitter.QueryCursor()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let match_capture_names_and_rows = []
   let match_iter = cursor.matches(query, tree.root_node(), utf8(source))

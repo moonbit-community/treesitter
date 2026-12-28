@@ -48,8 +48,7 @@ import {
 ///|
 test "parse ocaml" {
   let language = @tree_sitter_ocaml.language_ocaml()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|[@@@id]
     #|[@@@I.D]

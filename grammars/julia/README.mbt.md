@@ -44,8 +44,7 @@ import {
 ///|
 test "parse julia" {
   let language = @tree_sitter_julia.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|()
     #|# There's no (,)

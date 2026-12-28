@@ -66,8 +66,7 @@ fn assert_trees_equal(a : @treesitter.Node, b : @treesitter.Node) -> Unit raise 
 ///|
 test "parse_string matches parse_utf16_le across ASCII, CJK, emoji, BOM, and slices" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let samples : Array[StringView] = [
     "{\"a\": 1, \"b\": [true, false, null]}",
     "{\"键\": \"你好世界\", \"emoji\": \"🚀🔥😀\", \"mix\": \"a😀中b\"}",
@@ -89,8 +88,7 @@ test "parse_string matches parse_utf16_le across ASCII, CJK, emoji, BOM, and sli
 ///|
 test "parse_string matches parse_utf16_le on unpaired surrogates" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   // Construct `"a<0xD800>b<0xDC00>c"` as UTF-16LE bytes -> unchecked String.
   let units : Array[UInt16] = [
     0x22, // "
@@ -116,8 +114,7 @@ test "parse_string matches parse_utf16_le on unpaired surrogates" {
 ///|
 test "parse_string matches parse_utf16_le with included ranges" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let source = "xx{\"ok\": [1, 2]}yy"
   // Included range slicing out `{"ok": [1, 2]}` (units 2..16 -> bytes 4..32).
   let ranges : Array[@treesitter.Range] = [
@@ -141,8 +138,7 @@ test "parse_string matches parse_utf16_le with included ranges" {
 ///|
 test "Node::string_text and QueryCursor TextProvider work on String and StringView" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let full = "skip: {\"greeting\": \"你好🚀\", \"count\": 42}"
   let view = full[6:]
   let tree = parser.parse_string(view).unwrap()
@@ -184,8 +180,7 @@ test "Node::string_text and QueryCursor TextProvider work on String and StringVi
 ///|
 test "parse_string supports incremental Tree::edit" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let old_src = "{\"a\": \"你好\", \"b\": 1}"
   let new_src = "{\"a\": \"你好\", \"b\": 200}"
   let tree = parser.parse_string(old_src).unwrap()
@@ -207,8 +202,7 @@ test "parse_string supports incremental Tree::edit" {
 ///|
 test "parse_string does not reuse incompatible UTF-8 old_tree" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let utf8_tree = parser.parse(b"1234").unwrap()
   assert_eq(utf8_tree.root_node().end_byte(), 4)
   let str_tree = parser.parse_string("1234", old_tree=utf8_tree).unwrap()
@@ -219,8 +213,7 @@ test "parse_string does not reuse incompatible UTF-8 old_tree" {
 ///|
 test "parse_string resets instead of resuming a cancelled UTF-8 parse" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let big_utf8 = b"[" + b"1,".repeat(500) + b"1]"
   let cancelled = parser.parse_with_options(
     (byte, _) => if byte < big_utf8.length() { big_utf8[byte:] } else { b""[:] },
@@ -236,8 +229,7 @@ test "parse_string resets instead of resuming a cancelled UTF-8 parse" {
 ///|
 test "cross-encoding parse resets even if cancelled while only extras were consumed" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   // Leading hidden comments keep the parser in state 1 with zero visible nodes
   // (`has_outstanding_parse() == false`), so `outstanding_encoding` alone must
   // trigger reset when switching from UTF-16LE back to UTF-8.
@@ -259,8 +251,7 @@ test "cross-encoding parse resets even if cancelled while only extras were consu
 ///|
 test "panic Node::string_text rejects UTF-8 tree" {
   let lang = json_test_language()
-  let parser = @treesitter.Parser()
-  parser.set_language(lang)
+  let parser = @treesitter.Parser(lang)
   let tree = parser.parse(b"{\"a\": 1}").unwrap()
   ignore(tree.root_node().string_text("{\"a\": 1}"))
 }

@@ -210,10 +210,7 @@ fn SyntaxTree::parse_with_options(
   analyze~ : Bool,
   keep_flow~ : Bool,
 ) -> SyntaxTree? {
-  let parser = @treesitter.Parser()
-  parser.set_language(grammar) catch {
-    _ => return None
-  }
+  let parser = @treesitter.Parser(grammar) catch { _ => return None }
   let flow_field_parents = if keep_flow {
     flow_adapter_for(language).map(a => a.field_parents)
   } else {

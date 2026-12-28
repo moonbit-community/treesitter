@@ -11,8 +11,7 @@ test "language parses a sample" {
     println("note: skipping jsdoc: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|/** This is {something} that should not {error}. */
     #|

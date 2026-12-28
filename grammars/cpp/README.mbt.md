@@ -43,8 +43,7 @@ import {
 ///|
 test "parse cpp" {
   let language = @tree_sitter_cpp.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|T1 a = b < c > d;
     #|T2 e = f<T3>(g);

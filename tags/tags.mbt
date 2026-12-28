@@ -40,7 +40,7 @@ pub(all) struct NamedCapture {
 
 ///|
 struct TagsContext {
-  parser : @treesitter.Parser
+  mut parser : @treesitter.Parser?
   cursor : @treesitter.QueryCursor
 }
 
@@ -258,11 +258,11 @@ pub fn TagsConfiguration::syntax_type_name(
 
 ///|
 pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
-  { parser: parser.unwrap_or_else(() => Parser()), cursor: QueryCursor(), }
+  { parser, cursor: QueryCursor(), }
 }
 
 ///|
-pub fn TagsContext::parser(self : TagsContext) -> @treesitter.Parser {
+pub fn TagsContext::parser(self : TagsContext) -> @treesitter.Parser? {
   self.parser
 }
 
@@ -275,11 +275,23 @@ pub fn TagsContext::generate_tags(
   source : Bytes,
   cancellation_flag? : Ref[Int32],
 ) -> (TagsIter, Bool) raise TagsError {
-  self.parser.set_language(config.language) catch {
-    e => raise InvalidLanguage(e)
+  let parser = match self.parser {
+    Some(parser) => {
+      parser.set_language(config.language) catch {
+        e => raise InvalidLanguage(e)
+      }
+      parser
+    }
+    None => {
+      let parser = @treesitter.Parser(config.language) catch {
+        e => raise InvalidLanguage(e)
+      }
+      self.parser = Some(parser)
+      parser
+    }
   }
-  self.parser.reset()
-  let tree = self.parser.parse_with_options(
+  parser.reset()
+  let tree = parser.parse_with_options(
     (i, _) => if i < source.length() { source[i:] } else { b""[:] },
     options=ParseOptions(progress_callback=_ => {
       if cancellation_flag is Some(cancellation_flag) {

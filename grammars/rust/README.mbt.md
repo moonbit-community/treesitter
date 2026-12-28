@@ -44,8 +44,7 @@ import {
 ///|
 test "parse rust" {
   let language = @tree_sitter_rust.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|async fn abc() {}
     #|

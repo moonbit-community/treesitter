@@ -238,8 +238,7 @@ async fn test_language_corpus(
       failure_count += 1
       continue
     }
-    let parser = @treesitter.Parser()
-    parser.set_language(language)
+    let parser = @treesitter.Parser(language)
     let tree = parser.parse(test_case.input).unwrap()
     for trial in 0UL..<@testing.iteration_count() {
       let seed = start_seed + trial
@@ -292,8 +291,7 @@ async fn corpus_trial(
   defer @async.protect_from_cancel(() => {
     @testing.end_log_session(log_session.val)
   })
-  let parser = @testing.get_parser(log_session, "log.html")
-  parser.set_language(language)
+  let parser = @testing.get_parser(language, log_session, "log.html")
   let tree = tree.clone()
   let input = test_case.input.to_array()
   if @testing.log_graph_enabled() {

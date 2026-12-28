@@ -18,8 +18,7 @@ fn edited_clone(
 ///|
 async test "tree_edit" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "  abc  !==  def")
   assert_eq(
     tree.root_node().to_sexp(),
@@ -222,8 +221,7 @@ async test "tree_edit" {
 ///|
 async test "tree_edit_with_included_ranges" {
   guard get_parsing_language("html") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source = "<div><% if a %><span>a</span><% else %><span>b</span><% end %></div>"
   let ranges = [(0, 5), (15, 29), (39, 53), (62, 68)]
   parser.set_included_ranges(
@@ -277,8 +275,7 @@ async test "tree_edit_with_included_ranges" {
 ///|
 async test "tree_cursor" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(
     parser, "\n                struct Stuff {\n                    a: A,\n                    b: Option<B>,\n                }\n            ",
   )
@@ -332,11 +329,10 @@ async test "tree_cursor" {
 
 ///|
 async test "tree_cursor_previous_sibling_with_aliases" {
-  let parser = @treesitter.Parser()
   guard get_test_fixture_language("aliases_in_root") is Some(language) else {
     return
   }
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let text = "# comment\n# \nfoo foo"
   let tree = parse(parser, text)
   let cursor = tree.walk()
@@ -360,8 +356,7 @@ async test "tree_cursor_previous_sibling_with_aliases" {
 ///|
 async test "tree_cursor_previous_sibling" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let text = "\n    // Hi there\n    // This is fun!\n    // Another one!\n"
   let tree = parse(parser, text)
   let cursor = tree.walk()
@@ -381,8 +376,7 @@ async test "tree_cursor_previous_sibling" {
 ///|
 async test "tree_cursor_fields" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "function /*1*/ bar /*2*/ () {}")
   let cursor = tree.walk()
   assert_eq(cursor.node().kind(), "program")
@@ -409,8 +403,7 @@ async test "tree_cursor_fields" {
 ///|
 async test "tree_cursor_child_for_point" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|    [
     #|        one,
@@ -501,8 +494,7 @@ async test "tree_cursor_child_for_point" {
 ///|
 async test "tree_node_equality" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "struct A {}")
   let node1 = tree.root_node()
   let node2 = tree.root_node()
@@ -553,8 +545,7 @@ fn get_changed_ranges(
 async test "get_changed_ranges" {
   let source_code = utf8("{a: null};\n").to_array()
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parser.parse(Bytes::from_array(source_code)).unwrap()
   assert_eq(
     tree.root_node().to_sexp(),
@@ -634,8 +625,7 @@ async test "get_changed_ranges" {
 ///|
 async test "consistency_with_mid_codepoint_edit" {
   guard get_parsing_language("php_php") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source_code = b"\n<?php\n\n<<<'\xE5\xAD\x97\xE6\xBC\xA2'\n  T\n\xE5\xAD\x97\xE6\xBC\xA2;".to_array()
   let tree = parser.parse(Bytes::from_array(source_code)).unwrap()
   let edit : @testing.Edit = {
@@ -664,8 +654,7 @@ async test "tree_cursor_on_aliased_root_with_extra_child" {
     #|}
     #|
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let function = tree.root_node().child(0).unwrap()
   let block = function.child(3).unwrap()
@@ -694,8 +683,7 @@ async test "reuse_invalidates_scanner_token_when_included_range_expands" {
     is Some(language) else {
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source = "``"
   parser.set_included_ranges([
     {

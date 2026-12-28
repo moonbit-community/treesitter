@@ -195,10 +195,11 @@ pub async fn end_log_session(session : LogSession?) -> Unit {
 /// whose debug graphs go to a `log_filename` log session (stored in
 /// `session`) when `TREE_SITTER_LOG_GRAPHS` is set.
 pub async fn get_parser(
+  language : @treesitter.Language,
   session : Ref[LogSession?],
   log_filename : String,
 ) -> @treesitter.Parser {
-  let parser = @treesitter.Parser()
+  let parser = @treesitter.Parser(language)
   if log_enabled() {
     parser.set_logger(
       Some((log_type, msg) => {

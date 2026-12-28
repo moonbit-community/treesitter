@@ -44,8 +44,7 @@ import {
 ///|
 test "parse haskell" {
   let language = @tree_sitter_haskell.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|a = 'a'
     #|a = 'b'

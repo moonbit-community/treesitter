@@ -84,26 +84,12 @@ pub impl Show for IncludedRangesError with fn output(self, logger) {
 /// source code.
 struct Parser {
   raw : @runtime.Parser
-  mut language : Language?
+  mut language : Language
   mut logger : Logger?
 }
 
 ///|
-/// Create a new parser.
-pub fn Parser::Parser() -> Parser {
-  { raw: Parser(), language: None, logger: None, }
-}
-
-///|
-/// Set the language that the parser should use for parsing.
-///
-/// Assignment fails if the language cannot be used for parsing, or if it was
-/// generated with an incompatible version of the Tree-sitter CLI. Check this
-/// using [`Language::is_parseable`] and [`Language::abi_version`].
-pub fn Parser::set_language(
-  self : Parser,
-  language : Language,
-) -> Unit raise LanguageError {
+fn validate_language(language : Language) -> Unit raise LanguageError {
   let version = language.abi_version()
   if version < min_compatible_language_version || version > language_version {
     raise Version(version)
@@ -111,20 +97,47 @@ pub fn Parser::set_language(
   if !language.is_parseable() {
     raise NotParseable
   }
-  let ok = self.raw.set_language(
-    Some(language.raw),
-    scanner?=language.external_scanner,
-  )
-  if !ok {
-    self.language = None
+}
+
+///|
+/// Create a new parser configured with `language`.
+///
+/// Fails if `language` cannot be used for parsing, or if it was generated with
+/// an incompatible version of the Tree-sitter CLI. Check this using
+/// [`Language::is_parseable`] and [`Language::abi_version`].
+pub fn Parser::Parser(language : Language) -> Parser raise LanguageError {
+  validate_language(language)
+  let raw = @runtime.Parser()
+  guard raw.set_language(Some(language.raw), scanner?=language.external_scanner) else {
     raise NotParseable
   }
-  self.language = Some(language)
+  { raw, language, logger: None, }
+}
+
+///|
+/// Set the language that the parser should use for parsing.
+///
+/// Assignment fails if the language cannot be used for parsing, or if it was
+/// generated with an incompatible version of the Tree-sitter CLI. Check this
+/// using [`Language::is_parseable`] and [`Language::abi_version`]. On failure,
+/// the parser keeps its previously installed language.
+pub fn Parser::set_language(
+  self : Parser,
+  language : Language,
+) -> Unit raise LanguageError {
+  validate_language(language)
+  guard self.raw.set_language(
+    Some(language.raw),
+    scanner?=language.external_scanner,
+  ) else {
+    abort("unreachable: validated language rejected by runtime parser")
+  }
+  self.language = language
 }
 
 ///|
 /// Get the parser's current language.
-pub fn Parser::language(self : Parser) -> Language? {
+pub fn Parser::language(self : Parser) -> Language {
   self.language
 }
 
@@ -190,13 +203,12 @@ fn Parser::parse_input(
   old_tree : Tree?,
   options : ParseOptions?,
 ) -> Tree? {
-  guard self.language is Some(language) else { return None }
   let old = match old_tree {
     Some(tree) => Some(tree.raw)
     None => None
   }
   match self.raw.parse_with_options(old, input, parse_options_to_ts(options)) {
-    Some(raw) => Some({ raw, language, })
+    Some(raw) => Some({ raw, language: self.language, })
     None => None
   }
 }
@@ -233,16 +245,14 @@ pub fn Parser::parse(
 /// * `old_tree`: a previous syntax tree parsed from the same document.
 /// * `options`: options for parsing the text, e.g. a progress callback.
 ///
-/// Returns a [`Tree`] if parsing succeeded, or `None` if the parser has not
-/// yet had a language assigned with [`Parser::set_language`], or if the parse
-/// was cancelled by `options`.
+/// Returns a [`Tree`] if parsing succeeded, or `None` if `old_tree` was parsed
+/// with a different language or the parse was cancelled by `options`.
 pub fn Parser::parse_string(
   self : Parser,
   text : StringView,
   old_tree? : Tree,
   options? : ParseOptions,
 ) -> Tree? {
-  guard self.language is Some(language) else { return None }
   let old = match old_tree {
     Some(tree) => Some(tree.raw)
     None => None
@@ -253,7 +263,7 @@ pub fn Parser::parse_string(
       text,
       parse_options=parse_options_to_ts(options),
     ) {
-    Some(raw) => Some({ raw, language, })
+    Some(raw) => Some({ raw, language: self.language, })
     None => None
   }
 }
@@ -330,21 +340,6 @@ pub fn Parser::parse_custom_encoding(
 /// document, you must call `reset` first.
 pub fn Parser::reset(self : Parser) -> Unit {
   self.raw.reset()
-}
-
-///|
-/// Release the parser, as dropping the Rust `Parser` does: stop printing dot
-/// graphs, remove the logger and delete the C parser, which destroys the
-/// external scanner of a parse that was cancelled and not reset.
-///
-/// MoonBit has no destructors, so this is explicit; without it, an
-/// outstanding scanner's `destroy` callback is never called. The parser is
-/// left without a language and can be given a new one.
-pub fn Parser::delete(self : Parser) -> Unit {
-  self.stop_printing_dot_graphs()
-  self.set_logger(None)
-  self.raw.delete()
-  self.language = None
 }
 
 ///|

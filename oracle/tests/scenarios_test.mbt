@@ -423,7 +423,7 @@ async test "included_ranges (json)" {
     ),
   )
   // test_parsing_error_in_invalid_included_ranges
-  let parser = @treesitter.Parser()
+  let parser = @treesitter.Parser(parser.language())
   assert_eq(
     Ok(
       parser.set_included_ranges([

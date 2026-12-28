@@ -42,8 +42,7 @@ import {
 ///|
 test "parse css" {
   let language = @tree_sitter_css.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|a {
     #|  color: rgba(0, 255, 0, 0.5);
