@@ -150,9 +150,19 @@ fn Lexer::get_chunk(self : Lexer) -> Unit {
       self.chunk = b""[:]
       self.has_chunk = false
     } else {
+      // Bound each virtual chunk to 0x3FFFFFFF code units (0x7FFFFFFE bytes)
+      // so virtual byte offsets and remaining lengths stay even and fit in
+      // non-negative Int32.
+      let max_virtual_units = 0x3FFFFFFF
+      let avail_units = src.length() - start_unit
+      let chunk_units = if avail_units > max_virtual_units {
+        max_virtual_units
+      } else {
+        avail_units
+      }
       self.chunk = b""[:]
       self.has_chunk = true
-      self.chunk_size = ((src.length() - start_unit) * 2).reinterpret_as_uint()
+      self.chunk_size = (chunk_units * 2).reinterpret_as_uint()
     }
     return
   }

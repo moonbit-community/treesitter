@@ -198,6 +198,35 @@ test "parse_string supports incremental Tree::edit" {
 }
 
 ///|
+test "parse_string does not reuse incompatible UTF-8 old_tree" {
+  let lang = json_test_language()
+  let parser = @treesitter.Parser()
+  parser.set_language(lang)
+  let utf8_tree = parser.parse(b"1234").unwrap()
+  assert_eq(utf8_tree.root_node().end_byte(), 4)
+  let str_tree = parser.parse_string("1234", old_tree=utf8_tree).unwrap()
+  assert_eq(str_tree.root_node().end_byte(), 8)
+  assert_eq(str_tree.root_node().string_text("1234"), "1234")
+}
+
+///|
+test "parse_string resets instead of resuming a cancelled UTF-8 parse" {
+  let lang = json_test_language()
+  let parser = @treesitter.Parser()
+  parser.set_language(lang)
+  let big_utf8 = b"[" + b"1,".repeat(500) + b"1]"
+  let cancelled = parser.parse_with_options(
+    (byte, _) => if byte < big_utf8.length() { big_utf8[byte:] } else { b""[:] },
+    options=ParseOptions(progress_callback=_ => Break),
+  )
+  assert_true(cancelled is None)
+  let src = "{\"ok\": 1234}"
+  let tree = parser.parse_string(src).unwrap()
+  assert_eq(tree.root_node().end_byte(), src.length() * 2)
+  assert_eq(tree.root_node().string_text(src), src[:])
+}
+
+///|
 test "panic Node::string_text rejects UTF-8 tree" {
   let lang = json_test_language()
   let parser = @treesitter.Parser()

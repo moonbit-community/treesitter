@@ -58,6 +58,8 @@ struct Parser {
   mut has_scanner_error : Bool
   mut canceled_balancing : Bool
   mut has_error : Bool
+  /// The encoding of an in-progress (cancelled) parse, cleared by `reset`.
+  mut outstanding_encoding : InputEncoding?
   /// `tree_pool.tree_stack`, used by subtree balancing.
   balance_stack : Array[Subtree]
   /// The language's `lex_fn` and `keyword_lex_fn`, compiled once in
@@ -2062,6 +2064,7 @@ pub fn Parser::Parser() -> Parser {
     has_scanner_error: false,
     canceled_balancing: false,
     has_error: false,
+    outstanding_encoding: None,
     balance_stack: [],
     lex_program: None,
     keyword_lex_program: None,
@@ -2198,6 +2201,7 @@ pub fn Parser::reset(self : Parser) -> Unit {
   self.has_scanner_error = false
   self.has_error = false
   self.canceled_balancing = false
+  self.outstanding_encoding = None
   self.parse_options = { progress_callback: None, }
   self.parse_state = { current_byte_offset: 0, has_error: false, }
   self.release_scratch()
@@ -2260,6 +2264,19 @@ fn Parser::parse_core(
   old_tree : Tree?,
   language : @language.Language,
 ) -> Tree? {
+  let encoding = self.lexer.input.encoding
+  if self.has_outstanding_parse() &&
+    self.outstanding_encoding is Some(prev_encoding) &&
+    prev_encoding != encoding {
+    let saved_options = self.parse_options
+    self.reset()
+    self.parse_options = saved_options
+  }
+  self.outstanding_encoding = Some(encoding)
+  let old_tree = match old_tree {
+    Some(old) if old.encoding() == encoding => Some(old)
+    _ => None
+  }
   self.included_range_differences.clear()
   self.included_range_difference_index = 0
   self.operation_count = 0

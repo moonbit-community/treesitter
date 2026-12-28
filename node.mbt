@@ -495,8 +495,8 @@ pub fn Node::utf16_text(
 }
 
 ///|
-/// The text of this node in MoonBit `StringView` `source` for a tree parsed
-/// with [`Parser::parse_string`] (or [`Parser::parse_utf16_le`]).
+/// The text of this node in well-formed UTF-16 `StringView` `source` for a tree
+/// parsed with [`Parser::parse_string`] (or [`Parser::parse_utf16_le`]).
 ///
 /// Aborts if the node's tree was not parsed as UTF-16LE, if either endpoint is
 /// an odd byte offset, or if the node's range is outside `source`.
@@ -506,12 +506,15 @@ pub fn Node::string_text(self : Node, source : StringView) -> StringView {
       "Node::string_text requires a UTF-16LE tree (parsed with parse_string or parse_utf16_le)",
     )
   }
-  let start = self.start_byte()
-  let end = self.end_byte()
-  if (start & 1) != 0 || (end & 1) != 0 {
+  let raw_start = self.raw.start_byte()
+  let raw_end = self.raw.end_byte()
+  if (raw_start & 1U) != 0U || (raw_end & 1U) != 0U {
     abort("Node::string_text requires even UTF-16 byte offsets")
   }
-  source.exact_view(start=start / 2, end=end / 2)
+  source.exact_view(
+    start=(raw_start >> 1).reinterpret_as_int(),
+    end=(raw_end >> 1).reinterpret_as_int(),
+  )
 }
 
 ///|
