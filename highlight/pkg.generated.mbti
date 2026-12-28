@@ -54,7 +54,6 @@ type Highlighter
 pub fn Highlighter::Highlighter(parser? : @treesitter.Parser) -> Self
 pub fn Highlighter::highlight(Self, HighlightConfiguration, Bytes, encoding? : UInt32, cancellation_flag? : @ref.Ref[Int32], (String) -> HighlightConfiguration?) -> HighlightIter raise HighlightError
 pub fn Highlighter::parser(Self) -> @treesitter.Parser
-pub fn Highlighter::set_parser(Self, @treesitter.Parser) -> Unit
 
 pub struct HtmlRenderer {
   html : Array[Byte]

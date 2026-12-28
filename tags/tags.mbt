@@ -40,7 +40,7 @@ pub(all) struct NamedCapture {
 
 ///|
 struct TagsContext {
-  mut parser : @treesitter.Parser
+  parser : @treesitter.Parser
   cursor : @treesitter.QueryCursor
 }
 
@@ -264,14 +264,6 @@ pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
 ///|
 pub fn TagsContext::parser(self : TagsContext) -> @treesitter.Parser {
   self.parser
-}
-
-///|
-pub fn TagsContext::set_parser(
-  self : TagsContext,
-  parser : @treesitter.Parser,
-) -> Unit {
-  self.parser = parser
 }
 
 ///|
