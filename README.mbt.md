@@ -17,9 +17,9 @@ source.
 ## Install
 
 ```sh
-moon add moonbit-community/treesitter@0.2.1
+moon add moonbit-community/treesitter@0.3.0
 moon add moonbit-community/tree-sitter-json@0.24.9   # or any module in grammars/
-moon install moonbit-community/treesitter-cli/cmd/treesitter@0.1.1   # the CLI (native)
+moon install moonbit-community/treesitter-cli/cmd/treesitter@0.2.0   # the CLI (native)
 ```
 
 ## Library
@@ -44,8 +44,8 @@ test "parse and query" {
   let language = @treesitter.Language::Language(raw)
   let parser = @treesitter.Parser()
   parser.set_language(language)
-  let source = @utf8.encode("hello moonbit")
-  guard parser.parse(source) is Some(tree) else { fail("parse failed") }
+  let source = "hello moonbit"
+  guard parser.parse_string(source) is Some(tree) else { fail("parse failed") }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")
   let query = @treesitter.Query(language, "(word) @w")
   let cursor = @treesitter.QueryCursor()
