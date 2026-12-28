@@ -4,8 +4,7 @@
 ///|
 async test "query_random" {
   guard get_parsing_language("rust") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let cursor = @treesitter.QueryCursor()
   cursor.set_match_limit(64)
 

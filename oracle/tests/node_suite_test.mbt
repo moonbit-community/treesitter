@@ -158,8 +158,7 @@ async test "node_children" {
 ///|
 async test "node_children_by_field_name" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source = "\n        if one:\n            a()\n        elif two:\n            b()\n        elif three:\n            c()\n        elif four:\n            d()\n    "
   let bytes = utf8(source)
   let tree = parse(parser, source)
@@ -176,8 +175,7 @@ async test "node_children_by_field_name" {
 ///|
 async test "node_parent_of_child_by_field_name" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "foo(a().b[0].c.d.e())")
   let call_node = tree
     .root_node()
@@ -199,8 +197,7 @@ async test "node_parent_of_child_by_field_name" {
 async test "parent_of_zero_width_node" {
   let code = "def dupa(foo):"
   guard get_parsing_language("python") is Some(python) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(python)
+  let parser = @treesitter.Parser(python)
   let tree = parse(parser, code)
   let root = tree.root_node()
   let function_definition = root.child(0).unwrap()
@@ -228,11 +225,10 @@ async test "parent_of_zero_width_node" {
 
 ///|
 async test "next_sibling_of_zero_width_node" {
-  let parser = @treesitter.Parser()
   guard get_test_fixture_language("next_sibling_from_zwt") is Some(language) else {
     return
   }
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "abdef")
   let root_node = tree.root_node()
   let missing_c = root_node.child(2).unwrap()
@@ -247,8 +243,7 @@ async test "next_sibling_of_zero_width_node" {
 ///|
 async test "first_child_for_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "x10 + 100")
   let sum_node = tree.root_node().child(0).unwrap().child(0).unwrap()
   assert_eq(sum_node.first_child_for_byte(0).unwrap().kind(), "identifier")
@@ -260,8 +255,7 @@ async test "first_child_for_offset" {
 ///|
 async test "first_named_child_for_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "x10 + 100")
   let sum_node = tree.root_node().child(0).unwrap().child(0).unwrap()
   assert_eq(
@@ -278,8 +272,7 @@ async test "first_named_child_for_offset" {
 ///|
 async test "node_field_name_for_child" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "int w = x + /* y is special! */ y;")
   let translation_unit_node = tree.root_node()
   let declaration_node = translation_unit_node.named_child(0).unwrap()
@@ -308,8 +301,7 @@ async test "node_field_name_for_child" {
 ///|
 async test "node_field_name_for_named_child" {
   guard get_parsing_language("c") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "int w = x + /* y is special! */ y;")
   let translation_unit_node = tree.root_node()
   let declaration_node = translation_unit_node.named_child(0).unwrap()
@@ -338,8 +330,7 @@ async test "node_field_name_for_named_child" {
 ///|
 async test "node_child_by_field_name_with_extra_hidden_children" {
   guard get_parsing_language("python") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
 
   // In the Python grammar, some fields are applied to `suite` nodes,
   // which consist of an invisible `indent` token followed by a block.
@@ -356,12 +347,11 @@ async test "node_child_by_field_name_with_extra_hidden_children" {
 
 ///|
 async test "node_child_by_field_name_through_hidden_nodes" {
-  let parser = @treesitter.Parser()
   guard get_test_fixture_language("field_lookup_through_hidden_nodes")
     is Some(language) else {
     return
   }
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
 
   // The first child that the tree cursor gives each field, if any.
   for
@@ -398,12 +388,11 @@ async test "node_child_by_field_name_through_hidden_nodes" {
 
 ///|
 async test "node_field_name_for_child_through_hidden_extras" {
-  let parser = @treesitter.Parser()
   guard get_test_fixture_language("field_lookup_through_hidden_nodes")
     is Some(language) else {
     return
   }
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
 
   // The tree cursor gives the nodes inside a hidden extra only the fields set
   // inside it, not the field of the child before it or of a rule around it.
@@ -498,8 +487,9 @@ test "node_named_child_with_aliases_and_extras" {
   let (parser_name, parser_code) = generate_parser(
     grammar_with_aliases_and_extras,
   )
-  let parser = @treesitter.Parser()
-  parser.set_language(get_test_language(parser_name, parser_code, None))
+  let parser = @treesitter.Parser(
+    get_test_language(parser_name, parser_code, None),
+  )
   let tree = parse(parser, "b ... b ... c")
   let root = tree.root_node()
   assert_eq(root.to_sexp(), "(a (b) (comment) (B) (comment) (C))")
@@ -533,8 +523,7 @@ async test "descendant_count_single_node_tree" {
   guard get_parsing_language("embedded-template") is Some(language) else {
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "hello")
   let nodes = get_all_nodes(tree)
   assert_eq(nodes.length(), 2)
@@ -662,8 +651,7 @@ async test "node_descendant_for_range" {
   {
     let code = "<script></script>"
     guard get_parsing_language("html") is Some(html) else { return }
-    let parser = @treesitter.Parser()
-    parser.set_language(html)
+    let parser = @treesitter.Parser(html)
     let tree = parse(parser, code)
     let root = tree.root_node()
     let child = root
@@ -713,8 +701,7 @@ async test "node_edit" {
 ///|
 async test "root_node_with_offset" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "  if (a) b")
   let node = tree.root_node_with_offset(6, Point(2, 2))
   assert_eq(node.byte_range(), (8, 16))
@@ -739,8 +726,7 @@ async test "root_node_with_offset" {
 ///|
 async test "node_is_extra" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "foo(/* hi */);")
   let root_node = tree.root_node()
   let comment_node = root_node.descendant_for_byte_range(7, 7).unwrap()
@@ -753,8 +739,7 @@ async test "node_is_extra" {
 ///|
 async test "node_is_error" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "foo(")
   let root_node = tree.root_node()
   assert_eq(root_node.kind(), "program")
@@ -767,8 +752,7 @@ async test "node_is_error" {
 ///|
 async test "node_has_error" {
   guard get_parsing_language("json") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "!")
   let root = tree.root_node()
   assert_true(root.has_error())
@@ -859,8 +843,7 @@ test "edit_range" {
 ///|
 async test "node_sexp" {
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "if (a) b")
   let root_node = tree.root_node()
   let if_node = root_node.descendant_for_byte_range(0, 0).unwrap()
@@ -947,9 +930,8 @@ test "node_field_names" {
       #|
     ),
   )
-  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "child-0 child-1 child-2 child-3 child-4")
   let root_node = tree.root_node()
   assert_eq(root_node.child_by_field_name("field_1"), root_node.child(0))
@@ -1009,9 +991,8 @@ test "node_field_calls_in_language_without_fields" {
       #|
     ),
   )
-  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "b c d")
   let root_node = tree.root_node()
   assert_eq(root_node.kind(), "a")
@@ -1029,9 +1010,8 @@ async test "node_is_named_but_aliased_as_anonymous" {
     return
   }
   let (parser_name, parser_code) = generate_parser(grammar_json)
-  let parser = @treesitter.Parser()
   let language = get_test_language(parser_name, parser_code, None)
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, "B C B")
   let root_node = tree.root_node()
   assert_false(root_node.has_error())
@@ -1046,8 +1026,7 @@ async test "node_is_named_but_aliased_as_anonymous" {
 ///|
 async test "node_numeric_symbols_respect_simple_aliases" {
   guard get_parsing_language("python") is Some(python) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(python)
+  let parser = @treesitter.Parser(python)
 
   // Example 1:
   // Python argument lists can contain "splat" arguments, which are not allowed
@@ -1109,8 +1088,7 @@ async test "hidden_zero_width_node_with_visible_child" {
     #|};
     #|
   guard get_parsing_language("cpp") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, code)
   let root = tree.root_node()
   let class_specifier = root.child(0).unwrap()
@@ -1148,8 +1126,7 @@ fn parse_deeply_nested_tree(depth : Int32) -> @treesitter.Tree raise {
   )
   let language = get_test_language(parser_name, parser_code, None)
   let source = "(".repeat(depth) + "x" + ")".repeat(depth)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   parse(parser, source)
 }
 
@@ -1226,8 +1203,7 @@ test "previous_sibling_of_zero_width_nodes_in_hidden_rules" {
     ),
   )
   let language = get_test_language(parser_name, parser_code, None)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   for depth in [3, 63, 64, 65, 66, 128] {
     let source = "(".repeat(depth) + "x" + ")".repeat(depth)
     let tree = parse(parser, source)
@@ -1316,8 +1292,7 @@ test "deeply_nested_trailing_empty_descendant_search" {
     ),
   )
   let language = get_test_language(parser_name, parser_code, None)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   for depth in [63, 64, 65, 100_000] {
     let source = "(".repeat(depth) + "x" + ")".repeat(depth) + "ab"
     let tree = parse(parser, source)
@@ -1377,8 +1352,7 @@ test "deeply_nested_field_search_does_not_overflow_stack" {
   let language = get_test_language(parser_name, parser_code, None)
   let depth = 100_000
   let source = utf8("(".repeat(depth) + "x" + ")z".repeat(depth))
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parser.parse(source).unwrap()
   let target = tree.root_node().child_by_field_name("target").unwrap()
   assert_eq(text(target, source), "x")

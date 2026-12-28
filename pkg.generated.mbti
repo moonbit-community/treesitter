@@ -194,10 +194,9 @@ pub fn ParseState::current_byte_offset(Self) -> Int32
 pub fn ParseState::has_error(Self) -> Bool
 
 type Parser
-pub fn Parser::Parser() -> Self
-pub fn Parser::delete(Self) -> Unit
+pub fn Parser::Parser(Language) -> Self raise LanguageError
 pub fn Parser::included_ranges(Self) -> Array[Range]
-pub fn Parser::language(Self) -> Language?
+pub fn Parser::language(Self) -> Language
 pub fn Parser::logger(Self) -> ((LogType, String) -> Unit)?
 pub fn Parser::parse(Self, BytesView, old_tree? : Tree) -> Tree?
 pub fn Parser::parse_custom_encoding(Self, (BytesView) -> (Int32, Int32), (Int32, Point) -> BytesView, old_tree? : Tree, options? : ParseOptions) -> Tree?

@@ -11,8 +11,7 @@ test "language parses a sample" {
     println("note: skipping javascript: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|({a, b: c.d, ...e[f]} = object);
     #|let {a, b, ...c} = object

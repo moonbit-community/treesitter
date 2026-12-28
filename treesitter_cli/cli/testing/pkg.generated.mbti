@@ -32,7 +32,7 @@ pub fn flatten_tests(TestEntry, @regex.Regex?, @regex.Regex?) -> Array[Flattened
 
 pub async fn fuzz_language_corpus(@treesitter.Language, String, UInt64, String, FuzzOptions) -> Unit
 
-pub async fn get_parser(@ref.Ref[@support.LogSession?], String) -> @treesitter.Parser
+pub async fn get_parser(@treesitter.Language, @ref.Ref[@support.LogSession?], String) -> @treesitter.Parser
 
 pub fn get_random_edit(Rand, ArrayView[Byte]) -> Edit
 

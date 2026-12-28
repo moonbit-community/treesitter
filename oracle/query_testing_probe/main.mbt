@@ -267,7 +267,9 @@ async fn query_test(name : String, source : Bytes) -> Unit {
     println("SKIP")
     return
   }
-  try @query_testing.parse_position_comments(Parser(), language, source) catch {
+  try
+    @query_testing.parse_position_comments(Parser(language), language, source)
+  catch {
     e => println("ASSERTIONS ERROR \{e}")
   } noraise {
     assertions =>

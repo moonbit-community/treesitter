@@ -10,7 +10,7 @@ async test "tags_test_with_basic_test" {
     "",
   ].join("\n")
   let assertions = @query_testing.parse_position_comments(
-    Parser(),
+    Parser(language),
     language,
     utf8(source),
   )

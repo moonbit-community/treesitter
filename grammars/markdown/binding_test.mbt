@@ -11,8 +11,7 @@ test "language parses a sample" {
     println("note: skipping markdown: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|| foo | bar |
     #|| --- | --- |
@@ -38,8 +37,7 @@ test "inline_language parses a sample" {
     )
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|$$This$$ has $$an odd$$ number of instances of $$.
     #|

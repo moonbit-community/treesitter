@@ -42,8 +42,7 @@ import {
 ///|
 test "parse toml" {
   let language = @tree_sitter_toml.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|# This is a TOML comment
     #|

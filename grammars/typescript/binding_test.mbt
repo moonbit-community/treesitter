@@ -11,8 +11,7 @@ test "language_typescript parses a sample" {
     println("note: skipping typescript: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|try {}
     #|catch (e: unknown) {}
@@ -36,8 +35,7 @@ test "language_tsx parses a sample" {
     println("note: skipping tsx: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|<Element<T>>hi</Element>;
     #|<Element<T> />;

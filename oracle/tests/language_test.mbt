@@ -76,13 +76,28 @@ async test "language accessors" {
   guard get_language("javascript") is Some(javascript) else { return }
   let unparseable = @treesitter.Language::Language(javascript.raw())
   assert_false(unparseable.is_parseable())
-  let parser = @treesitter.Parser()
-  try parser.set_language(unparseable) catch {
+  try ignore(@treesitter.Parser(unparseable)) catch {
     e => inspect(e, content="Language cannot be used for parsing.")
   } noraise {
     _ => fail("expected an error")
   }
   let old : @language.Language = { ..language.raw(), abi_version: 12, }
+  try ignore(@treesitter.Parser(Language(old))) catch {
+    e =>
+      inspect(
+        e,
+        content="Incompatible language version 12. Expected minimum 13, maximum 15",
+      )
+  } noraise {
+    _ => fail("expected an error")
+  }
+  // Failed `set_language` preserves the previously installed language.
+  let parser = @treesitter.Parser(language)
+  try parser.set_language(unparseable) catch {
+    e => inspect(e, content="Language cannot be used for parsing.")
+  } noraise {
+    _ => fail("expected an error")
+  }
   try parser.set_language(Language(old)) catch {
     e =>
       inspect(
@@ -92,5 +107,5 @@ async test "language accessors" {
   } noraise {
     _ => fail("expected an error")
   }
-  assert_true(parser.language() is None)
+  assert_eq(parser.language(), language)
 }

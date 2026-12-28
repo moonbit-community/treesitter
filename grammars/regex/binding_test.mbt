@@ -7,8 +7,7 @@ test "language parses a sample" {
   assert_true(language == @tree_sitter_regex.language())
   assert_eq(language.name(), Some("regex"))
   assert_eq(language.abi_version(), 15)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|hello
     #|

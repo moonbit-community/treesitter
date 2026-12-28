@@ -42,8 +42,7 @@ test "parse and query" {
     ),
   )
   let language = @treesitter.Language::Language(raw)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source = "hello moonbit"
   guard parser.parse_string(source) is Some(tree) else { fail("parse failed") }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")

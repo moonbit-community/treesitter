@@ -26,8 +26,7 @@ test "core" {
     ),
   )
   let language = @treesitter.Language::Language(raw)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  {init_parser}
   let source = @utf8.encode("hello moonbit")
   guard parser.parse(source) is Some(tree) else { fail("parse failed") }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")
@@ -36,12 +35,15 @@ test "core" {
 
 TEST_GRAMMAR = '''///|
 test "{alias}.{function}" {
-  let parser = @treesitter.Parser()
-  parser.set_language(@{alias}.{function}())
+  {init_grammar_parser}
   guard parser.parse(@utf8.encode("")) is Some(tree) else { fail("parse failed") }
   ignore(tree.root_node().to_sexp())
 }
 '''
+
+
+def parser_requires_language(version: str) -> bool:
+    return tuple(int(part) for part in version.split('.')) >= (0, 4, 0)
 
 
 def main():
@@ -49,6 +51,13 @@ def main():
         sys.exit(__doc__)
     version = sys.argv[1]
     grammars = sys.argv[2:]
+    requires_language = parser_requires_language(version)
+    test_core = TEST_CORE.replace(
+        '{init_parser}',
+        'let parser = @treesitter.Parser(language)'
+        if requires_language
+        else 'let parser = @treesitter.Parser()\n  parser.set_language(language)',
+    )
     root = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix='treesitter-registry-') as tmp:
         project = Path(tmp).resolve() / 'consumer'
@@ -69,7 +78,7 @@ def main():
             aliases.append((name, alias))
         (project / 'moon.pkg').write_text(
             'import {\n  ' + ',\n  '.join(imports) + ',\n} for "test"\n')
-        (project / 'consumer_test.mbt').write_text(TEST_CORE)
+        (project / 'consumer_test.mbt').write_text(test_core)
         env = dict(os.environ)
         run = lambda *command: (print('$', ' '.join(command), flush=True),
                                 subprocess.run(command, cwd=project, env=env, check=True))
@@ -77,7 +86,7 @@ def main():
         # Download the dependencies, then test every language constructor
         # the installed grammar modules export.
         run('moon', 'check', '--target', 'native')
-        tests = TEST_CORE
+        tests = test_core
         for name, alias in aliases:
             mbti = project / '.mooncakes' / name / 'pkg.generated.mbti'
             functions = re.findall(r'^pub fn (\w+)\(\) -> @treesitter\.Language$', mbti.read_text(), re.M)
@@ -85,7 +94,16 @@ def main():
                 sys.exit(f'{name} exports no language constructor ({mbti})')
             for function in functions:
                 print(f'checking {name} {function}()')
-                tests += TEST_GRAMMAR.replace('{alias}', alias).replace('{function}', function)
+                init_grammar_parser = (
+                    f'let parser = @treesitter.Parser(@{alias}.{function}())'
+                    if requires_language
+                    else f'let parser = @treesitter.Parser()\n  parser.set_language(@{alias}.{function}())'
+                )
+                tests += (
+                    TEST_GRAMMAR.replace('{alias}', alias)
+                    .replace('{function}', function)
+                    .replace('{init_grammar_parser}', init_grammar_parser)
+                )
         (project / 'consumer_test.mbt').write_text(tests)
         run('moon', 'test', '--target', 'native')
     print('registry check passed')

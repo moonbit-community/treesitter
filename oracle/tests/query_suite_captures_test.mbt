@@ -139,8 +139,7 @@ async test "query_captures_basic" {
     #|            },
     #|          });
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
@@ -212,8 +211,7 @@ async test "query_captures_with_text_conditions" {
     #|          module;
     #|          console;
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -269,8 +267,7 @@ async test "query_captures_with_predicates" {
   ])
   guard get_parsing_language("javascript") is Some(language) else { return }
   let source = "const a = window.b"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let query = @treesitter.Query(
     language,
@@ -340,8 +337,7 @@ async test "query_captures_with_duplicates" {
     #|
     #|          var x = function() {};
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -383,8 +379,7 @@ async test "query_captures_with_many_nested_results_without_fields" {
   }
   source.write_string("}};\n")
   let source = source.to_string()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -438,8 +433,7 @@ async test "query_captures_with_many_nested_results_with_fields" {
   }
   source.write_string("} : null;\n")
   let source = source.to_string()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -532,8 +526,7 @@ async test "query_captures_with_too_many_nested_results" {
     )
     .trim()
     .to_owned()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   cursor.set_match_limit(32)
@@ -587,8 +580,7 @@ async test "query_captures_with_definite_pattern_containing_many_nested_matches"
     #|            a.b.c.d.e.f.g.h.i,
     #|        ]
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -617,8 +609,7 @@ async test "query_captures_ordered_by_both_start_and_end_positions" {
     #|
     #|          a.b(c.d().e).f;
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -653,8 +644,7 @@ async test "query_captures_with_matches_removed" {
     #|          a === b && c > d && e < f;
     #|        
   let bytes = utf8(source)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captured_strings = []
@@ -695,8 +685,7 @@ async test "query_captures_with_matches_removed_before_they_finish" {
     #|          import * as name from 'module-name';
     #|        
   let bytes = utf8(source)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captured_strings = []
@@ -735,8 +724,7 @@ async test "query_captures_and_matches_iterators_are_fused" {
     #|          // three
     #|          /* unfinished
     #|        
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(query, tree.root_node(), utf8(source))
@@ -807,8 +795,7 @@ async test "query_text_callback_returns_chunks" {
   }
   assert_eq(collect_string(chunks_in_range((0, 9))), "SOMETHING")
   assert_eq(collect_string(chunks_in_range((15, 24))), "transform")
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let captures = cursor.captures(
@@ -939,8 +926,7 @@ async test "query_lifetime_is_separate_from_nodes_lifetime" {
   let query = "(call_expression) @call"
   let source = "a(1); b(2);"
   guard get_parsing_language("javascript") is Some(language) else { return }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let node = m3_take_first_node_from_captures(source, query, tree.root_node())
   assert_eq(node.kind(), "call_expression")
@@ -972,8 +958,7 @@ async test "query_comments" {
     ),
   )
   let source = "function one() { }"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
@@ -1003,8 +988,7 @@ async test "query_disable_pattern" {
   query.disable_pattern(0)
   query.disable_pattern(2)
   let source = "class A { constructor() {} } function b() { return 1; }"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))
@@ -1031,8 +1015,7 @@ async test "query_deep_clone" {
   let clone = query.deep_clone()
   clone.disable_pattern(1)
   let source = "function foo() { return 1; }"
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parse(parser, source)
   let cursor = @treesitter.QueryCursor()
 

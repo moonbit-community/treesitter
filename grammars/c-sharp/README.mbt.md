@@ -43,8 +43,7 @@ import {
 ///|
 test "parse c-sharp" {
   let language = @tree_sitter_c_sharp.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|[assembly: Single]
     #|[module: A, C()]

@@ -86,8 +86,7 @@ pub async fn query_file_at_path(
   if opts.containing_point_range is Some((start, end)) {
     ignore(query_cursor.set_containing_point_range(start, end))
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let results = []
   let should_test = test_summary is Some(_)
   if !should_test && !opts.stdin {

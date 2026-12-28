@@ -299,8 +299,7 @@ pub fn parse(id : String, code : String, query_source : String) -> String {
   guard loaded_languages.get(id) is Some(language) else {
     return Json::object({ "error": json("language `\{id}` is not loaded yet") }).stringify()
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language) catch {
+  let parser = @treesitter.Parser(language) catch {
     e => return Json::object({ "error": json(Show::to_string(e)) }).stringify()
   }
   let bytes = @utf8.encode(code)

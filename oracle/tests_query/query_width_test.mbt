@@ -27,8 +27,7 @@ fn matches(
   query : @query.Query,
   source : String,
 ) -> Array[String] raise {
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parser.parse(@utf8.encode(source)).unwrap()
   let cursor = @query.QueryCursor()
   cursor.exec(query, tree.root_node().raw())

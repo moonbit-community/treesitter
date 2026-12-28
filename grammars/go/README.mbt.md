@@ -42,8 +42,7 @@ import {
 ///|
 test "parse go" {
   let language = @tree_sitter_go.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|package main
     #|

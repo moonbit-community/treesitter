@@ -47,7 +47,7 @@ async test "highlight_test_with_basic_test" {
     "  // ^ function", "  //       ^ keyword",
   ].join("\n")
   let assertions = @query_testing.parse_position_comments(
-    Parser(),
+    Parser(language),
     language,
     utf8(source),
   )

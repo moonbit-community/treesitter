@@ -30,8 +30,7 @@ test "generate a grammar, parse and query" {
     Json(grammar).stringify(),
   )
   let language = @treesitter.Language::Language(generated.language)
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   guard parser.parse_string("hello moonbit") is Some(tree) else {
     fail("parse failed")
   }

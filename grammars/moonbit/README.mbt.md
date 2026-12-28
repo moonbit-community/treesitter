@@ -46,8 +46,7 @@ import {
 ///|
 test "parse moonbit" {
   let language = @tree_sitter_moonbit.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|traitalias @quickcheck.Arbitrary
     #|

@@ -11,8 +11,7 @@ test "language_php parses a sample" {
     println("note: skipping php: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|<?php
     #|define('self', 'value');
@@ -36,8 +35,7 @@ test "language_php_only parses a sample" {
     println("note: skipping php_only: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|if ($a==0) {
     #|  echo "bad";

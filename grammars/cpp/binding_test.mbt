@@ -11,8 +11,7 @@ test "language parses a sample" {
     println("note: skipping cpp: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|T1 a = b < c > d;
     #|T2 e = f<T3>(g);

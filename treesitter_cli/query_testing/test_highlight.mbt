@@ -81,8 +81,15 @@ pub fn test_highlight(
   let highlights = get_highlight_positions(
     highlighter, highlight_config, injection_callback, source,
   )
+  let parser = match highlighter.parser() {
+    Some(parser) => parser
+    None =>
+      Parser(highlight_config.language) catch {
+        e => raise Highlight(InvalidLanguage(e))
+      }
+  }
   let assertions = parse_position_comments(
-    highlighter.parser(),
+    parser,
     highlight_config.language,
     source,
   )

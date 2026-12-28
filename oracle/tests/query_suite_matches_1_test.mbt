@@ -349,8 +349,7 @@ async test "query_matches_with_named_wildcard" {
 
   let source = "return a + b - c;"
 
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let tree = parser.parse(utf8(source)).unwrap()
   let cursor = @treesitter.QueryCursor()
   let matches = cursor.matches(query, tree.root_node(), utf8(source))

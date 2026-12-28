@@ -42,8 +42,7 @@ import {
 ///|
 test "parse c" {
   let language = @tree_sitter_c.language()
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|// this is a macro
     #|GIT_INLINE(int *) x = 5;

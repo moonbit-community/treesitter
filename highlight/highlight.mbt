@@ -98,7 +98,7 @@ pub struct HighlightConfiguration {
 /// For the best performance `Highlighter` values should be reused between
 /// syntax highlighting calls.
 struct Highlighter {
-  parser : @treesitter.Parser
+  mut parser : @treesitter.Parser?
   cursors : Array[@treesitter.QueryCursor]
 }
 
@@ -199,11 +199,11 @@ fn unbounded_range() -> @treesitter.Range {
 
 ///|
 pub fn Highlighter::Highlighter(parser? : @treesitter.Parser) -> Highlighter {
-  { parser: parser.unwrap_or_else(() => Parser()), cursors: [], }
+  { parser, cursors: [], }
 }
 
 ///|
-pub fn Highlighter::parser(self : Highlighter) -> @treesitter.Parser {
+pub fn Highlighter::parser(self : Highlighter) -> @treesitter.Parser? {
   self.parser
 }
 
@@ -472,15 +472,40 @@ fn HighlightIterLayer::new(
   let mut depth = depth
   let mut ranges = ranges
   for ;; {
-    let included = try highlighter.parser.set_included_ranges(ranges) catch {
-      _ => false
-    } noraise {
-      _ => true
-    }
-    if included {
-      highlighter.parser.set_language(config.language) catch {
-        e => raise InvalidLanguage(e)
+    let parser = match highlighter.parser {
+      Some(parser) => {
+        let included = try parser.set_included_ranges(ranges) catch {
+          _ => false
+        } noraise {
+          _ => true
+        }
+        if !included {
+          None
+        } else {
+          parser.set_language(config.language) catch {
+            e => raise InvalidLanguage(e)
+          }
+          Some(parser)
+        }
       }
+      None => {
+        let parser = @treesitter.Parser(config.language) catch {
+          e => raise InvalidLanguage(e)
+        }
+        highlighter.parser = Some(parser)
+        let included = try parser.set_included_ranges(ranges) catch {
+          _ => false
+        } noraise {
+          _ => true
+        }
+        if included {
+          Some(parser)
+        } else {
+          None
+        }
+      }
+    }
+    if parser is Some(parser) {
       let progress_callback = (_ : @treesitter.ParseState) => {
         if cancellation_flag is Some(cancellation_flag) {
           if cancellation_flag.val != 0 {
@@ -496,7 +521,7 @@ fn HighlightIterLayer::new(
       let tree = match encoding {
         Some(encoding) if encoding == input_encoding_utf16le => {
           let utf16_bytes = source[:source.length() & -2]
-          highlighter.parser.parse_custom_encoding(
+          parser.parse_custom_encoding(
             decode_utf16_le,
             (i, _) => {
               let start = i & -2
@@ -511,7 +536,7 @@ fn HighlightIterLayer::new(
         }
         Some(encoding) if encoding == input_encoding_utf16be => {
           let utf16_bytes = swap_byte_pairs(source)
-          highlighter.parser.parse_custom_encoding(
+          parser.parse_custom_encoding(
             decode_utf16_be,
             (i, _) => {
               let start = i & -2
@@ -525,7 +550,7 @@ fn HighlightIterLayer::new(
           )
         }
         _ =>
-          highlighter.parser.parse_with_options(
+          parser.parse_with_options(
             (i, _) => if i < source.length() { source[i:] } else { b""[:] },
             options=parse_opts,
           )

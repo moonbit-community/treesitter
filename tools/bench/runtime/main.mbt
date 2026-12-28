@@ -157,8 +157,7 @@ fn run(
   }
   let text = @fs.read_file_to_bytes(path)
   println("\{name} \{path} (\{text.length()} bytes)")
-  let parser = @ts.Parser()
-  parser.set_language(language)
+  let parser = @ts.Parser(language)
   let tree = parser.parse(text).unwrap()
   let query = @ts.Query(language, highlights)
   let tags = @ts.Query(language, tags)

@@ -690,8 +690,7 @@ pub fn FlattenedTest::check_initial_parse(
   display_name : String,
   check_output : Bool,
 ) -> Bool raise {
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   guard parser.parse(self.input) is Some(tree) else {
     println("Failed to parse \{display_name}")
     return false

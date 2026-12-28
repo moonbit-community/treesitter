@@ -11,8 +11,7 @@ test "language_ocaml parses a sample" {
     println("note: skipping ocaml: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|[@@@id]
     #|[@@@I.D]
@@ -42,8 +41,7 @@ test "language_ocaml_interface parses a sample" {
     )
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|val x : t
     #|val x : 'a . 'a
@@ -66,8 +64,7 @@ test "language_ocaml_type parses a sample" {
     println("note: skipping ocaml_type: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|'a
     #|

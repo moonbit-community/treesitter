@@ -11,8 +11,7 @@ test "language parses a sample" {
     println("note: skipping scala: its external scanner is not ported yet")
     return
   }
-  let parser = @treesitter.Parser()
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let source =
     #|@deprecated("Use D", "1.0") class C {}
     #|

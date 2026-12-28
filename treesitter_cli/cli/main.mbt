@@ -336,7 +336,6 @@ async fn parse_run(
   let encoding = parse_encoding(m.get_one("encoding"))
   let time = m.get_flag("time")
   let edits = m.get_many("edits").unwrap_or([])
-  let parser = @treesitter.Parser()
   loader.debug_build(m.get_flag("debug_build"))
   loader.force_rebuild(m.get_flag("rebuild") || m.contains_id("grammar_path"))
   if m.get_flag("wasm") {
@@ -409,6 +408,7 @@ async fn parse_run(
         max_path_length = max_path_length.max(@support.char_count(p))
       }
       options.stats.source_count = paths.length()
+      let mut parser : @treesitter.Parser? = None
       for path in paths {
         let language = select_language(
           loader,
@@ -423,9 +423,15 @@ async fn parse_run(
               "Failed to load language for path \"\{path}\"",
             )
         }
-        parse_file_at_path(
-          parser, language, path, path, max_path_length, options,
-        )
+        let p = match parser {
+          Some(p) => p
+          None => {
+            let p = @treesitter.Parser(language)
+            parser = Some(p)
+            p
+          }
+        }
+        parse_file_at_path(p, language, path, path, max_path_length, options)
         update_stats(options.stats)
       }
     }
@@ -443,6 +449,7 @@ async fn parse_run(
           }
         None => pick_test_language(languages, language_names)
       }
+      let parser = @treesitter.Parser(language)
       parse_file_at_path(
         parser,
         language,
@@ -460,6 +467,7 @@ async fn parse_run(
       let path = get_tmp_source_file(contents)
       let name = "stdin"
       let language = select_language(loader, None, current_dir, scope, lib_info)
+      let parser = @treesitter.Parser(language)
       parse_file_at_path(
         parser,
         language,
@@ -580,7 +588,6 @@ async fn test_run(
   }
   loader.debug_build(m.get_flag("debug_build"))
   loader.force_rebuild(m.get_flag("rebuild") || m.contains_id("grammar_path"))
-  let mut parser = @treesitter.Parser()
   if m.get_flag("wasm") {
     raise wasm_unsupported()
   }
@@ -606,7 +613,7 @@ async fn test_run(
         None => raise anyhow("No language found")
       }
   }
-  parser.set_language(language)
+  let parser = @treesitter.Parser(language)
   let test_dir = @support.path_join(current_dir, "test")
   let update = m.get_flag("update")
   let json_summary = m.get_flag("json_summary")
@@ -658,7 +665,6 @@ async fn test_run(
         loader, loader_config, highlighter, test_highlight_dir, test_summary,
       )
     })
-    parser = highlighter.parser()
     test_summary.test_num = 1
   }
   let test_tag_dir = @support.path_join(test_dir, "tags")

@@ -22,8 +22,7 @@ async test "next_capture shares a match's capture list between its captures" {
   guard @fixtures.get_language("json") is Some(json) else { return }
   let (arrays, count) = (20, 4000)
   let source = nested_arrays(arrays, count)
-  let parser = @treesitter.Parser()
-  parser.set_language(json)
+  let parser = @treesitter.Parser(json)
   let tree = parser.parse(@utf8.encode(source)).unwrap()
   let query = @query.Query(json.raw(), @utf8.encode(anchored_numbers(count)))
   let cursor = @query.QueryCursor()
@@ -60,8 +59,7 @@ async test "QueryCaptures converts a match's captures once" {
   guard @fixtures.get_language("json") is Some(json) else { return }
   let (arrays, count) = (20, 4000)
   let source = @utf8.encode(nested_arrays(arrays, count))
-  let parser = @treesitter.Parser()
-  parser.set_language(json)
+  let parser = @treesitter.Parser(json)
   let tree = parser.parse(source).unwrap()
   let query = @treesitter.Query(json, anchored_numbers(count))
   let cursor = @treesitter.QueryCursor()
