@@ -7,7 +7,7 @@ configuration (`config`), and upstream test harness for
 ## Install
 
 ```sh
-moon install moonbit-community/treesitter-cli/cmd/treesitter@0.1.1
+moon install moonbit-community/treesitter-cli/cmd/treesitter@0.2.0
 ```
 
 Or build from this repository:
@@ -27,13 +27,14 @@ test "generate a grammar, parse and query" {
     ("word", @grammar.pattern("[a-z]+")),
   ])
   let generated = @generate.generate_from_grammar_json(
-    ToJson::to_json(grammar).stringify(),
+    Json(grammar).stringify(),
   )
   let language = @treesitter.Language::Language(generated.language)
   let parser = @treesitter.Parser()
   parser.set_language(language)
-  let source = @utf8.encode("hello moonbit")
-  guard parser.parse(source) is Some(tree) else { fail("parse failed") }
+  guard parser.parse_string("hello moonbit") is Some(tree) else {
+    fail("parse failed")
+  }
   inspect(tree.root_node().to_sexp(), content="(document (word) (word))")
 }
 ```
