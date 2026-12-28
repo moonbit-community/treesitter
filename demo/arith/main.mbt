@@ -1,12 +1,7 @@
 ///|
-fn node_text(node : @treesitter.Node, source : Bytes) -> String {
-  @utf8.decode_lossy(source[node.start_byte():node.end_byte()])
-}
-
-///|
-fn eval_node(node : @treesitter.Node, source : Bytes) -> Int32 raise {
+fn eval_node(node : @treesitter.Node, source : StringView) -> Int32 raise {
   match node.kind() {
-    "number" => @string.parse_int(node_text(node, source))
+    "number" => @string.parse_int(node.string_text(source))
     "expr" =>
       match
         (
@@ -17,7 +12,7 @@ fn eval_node(node : @treesitter.Node, source : Bytes) -> Int32 raise {
         (Some(lhs), Some(op), Some(rhs)) => {
           let l = eval_node(lhs, source)
           let r = eval_node(rhs, source)
-          match node_text(op, source) {
+          match op.string_text(source) {
             "+" => l + r
             "-" => l - r
             "*" => l * r
@@ -36,13 +31,12 @@ fn eval_node(node : @treesitter.Node, source : Bytes) -> Int32 raise {
 }
 
 ///|
-pub fn parse_and_eval(input : String) -> (String, Int32) raise {
+pub fn parse_and_eval(input : StringView) -> (String, Int32) raise {
   let parser = @treesitter.Parser()
   parser.set_language(language())
-  let source = @utf8.encode(input)
-  guard parser.parse(source) is Some(tree) else { fail("parse failed") }
+  guard parser.parse_string(input) is Some(tree) else { fail("parse failed") }
   let root = tree.root_node()
-  (root.to_sexp(), eval_node(root, source))
+  (root.to_sexp(), eval_node(root, input))
 }
 
 ///|
