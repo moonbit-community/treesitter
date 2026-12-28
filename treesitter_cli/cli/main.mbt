@@ -613,7 +613,7 @@ async fn test_run(
         None => raise anyhow("No language found")
       }
   }
-  let mut parser = @treesitter.Parser(language)
+  let parser = @treesitter.Parser(language)
   let test_dir = @support.path_join(current_dir, "test")
   let update = m.get_flag("update")
   let json_summary = m.get_flag("json_summary")
@@ -665,9 +665,6 @@ async fn test_run(
         loader, loader_config, highlighter, test_highlight_dir, test_summary,
       )
     })
-    if highlighter.parser() is Some(p) {
-      parser = p
-    }
     test_summary.test_num = 1
   }
   let test_tag_dir = @support.path_join(test_dir, "tags")

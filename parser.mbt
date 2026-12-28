@@ -221,8 +221,8 @@ fn Parser::parse_input(
 ///   text of the document has changed since `old_tree` was created, then you
 ///   must edit `old_tree` to match the new text using [`Tree::edit`].
 ///
-/// Returns a [`Tree`] if parsing succeeded, or `None` if the parser has not
-/// yet had a language assigned with [`Parser::set_language`].
+/// Returns a [`Tree`] if parsing succeeded, or `None` if `old_tree` was parsed
+/// with a different language.
 pub fn Parser::parse(
   self : Parser,
   text : BytesView,
