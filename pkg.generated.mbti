@@ -175,6 +175,7 @@ pub fn Node::range(Self) -> Range
 pub fn Node::raw(Self) -> @runtime.Node
 pub fn Node::start_byte(Self) -> Int32
 pub fn Node::start_position(Self) -> Point
+pub fn Node::string_text(Self, StringView) -> StringView
 pub fn Node::to_sexp(Self) -> String
 pub fn Node::utf16_text(Self, ArrayView[UInt16]) -> ArrayView[UInt16]
 pub fn Node::utf8_text(Self, BytesView) -> String raise @hir.Utf8Error
@@ -201,6 +202,7 @@ pub fn Parser::language(Self) -> Language?
 pub fn Parser::logger(Self) -> ((LogType, String) -> Unit)?
 pub fn Parser::parse(Self, BytesView, old_tree? : Tree) -> Tree?
 pub fn Parser::parse_custom_encoding(Self, (BytesView) -> (Int32, Int32), (Int32, Point) -> BytesView, old_tree? : Tree, options? : ParseOptions) -> Tree?
+pub fn Parser::parse_string(Self, StringView, old_tree? : Tree, options? : ParseOptions) -> Tree?
 pub fn Parser::parse_utf16_be(Self, ArrayView[UInt16], old_tree? : Tree) -> Tree?
 pub fn Parser::parse_utf16_be_with_options(Self, (Int32, Point) -> ArrayView[UInt16], old_tree? : Tree, options? : ParseOptions) -> Tree?
 pub fn Parser::parse_utf16_le(Self, ArrayView[UInt16], old_tree? : Tree) -> Tree?
@@ -389,5 +391,7 @@ pub impl DotGraphOutput for StringBuilder
 pub(open) trait TextProvider {
   fn text(Self, Node) -> Iter[BytesView]
 }
+pub impl TextProvider for String
 pub impl TextProvider for Bytes
 pub impl TextProvider for BytesView
+pub impl TextProvider for StringView

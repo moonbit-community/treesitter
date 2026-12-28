@@ -2237,6 +2237,29 @@ fn Parser::parse_input(self : Parser, old_tree : Tree?, input : Input) -> Tree? 
     return None
   }
   self.lexer.set_input(input)
+  self.parse_core(old_tree, language)
+}
+
+///|
+fn Parser::parse_string_input(
+  self : Parser,
+  old_tree : Tree?,
+  text : StringView,
+) -> Tree? {
+  guard self.language is Some(language) else { return None }
+  if old_tree is Some(old) && !physical_equal(old.language, language) {
+    return None
+  }
+  self.lexer.set_string_input(text)
+  self.parse_core(old_tree, language)
+}
+
+///|
+fn Parser::parse_core(
+  self : Parser,
+  old_tree : Tree?,
+  language : @language.Language,
+) -> Tree? {
   self.included_range_differences.clear()
   self.included_range_difference_index = 0
   self.operation_count = 0
@@ -2356,10 +2379,31 @@ fn Parser::parse_input(self : Parser, old_tree : Tree?, input : Input) -> Tree? 
     self.log("done")
   }
   self.log_tree(self.finished_tree)
-  let result = Tree(self.finished_tree, language, self.lexer.included_ranges)
+  let result = Tree(
+    self.finished_tree,
+    language,
+    self.lexer.included_ranges,
+    encoding=self.lexer.input.encoding,
+  )
   self.finished_tree = Subtree::null()
   self.reset()
   Some(result)
+}
+
+///|
+/// Parse a MoonBit `StringView` directly as UTF-16LE without copying or
+/// encoding to UTF-8.
+pub fn Parser::parse_string_view(
+  self : Parser,
+  old_tree : Tree?,
+  text : StringView,
+  parse_options~ : ParseOptions = { progress_callback: None, },
+) -> Tree? {
+  self.parse_options = parse_options
+  let result = self.parse_string_input(old_tree, text)
+  self.lexer.release_input()
+  self.parse_options = { progress_callback: None, }
+  result
 }
 
 ///|

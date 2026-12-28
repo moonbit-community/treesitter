@@ -159,6 +159,7 @@ pub fn Lexer::reset(Self, Length) -> Unit
 pub fn Lexer::set_included_ranges(Self, Array[Range]) -> Bool
 pub fn Lexer::set_input(Self, Input) -> Unit
 pub fn Lexer::set_logger(Self, ((LogType, String) -> Unit)?) -> Unit
+pub fn Lexer::set_string_input(Self, StringView) -> Unit
 pub fn Lexer::start(Self) -> Unit
 pub fn Lexer::token_end_position(Self) -> Length
 pub fn Lexer::token_start_position(Self) -> Length
@@ -239,6 +240,7 @@ pub fn Parser::logger(Self) -> ((LogType, String) -> Unit)?
 pub fn Parser::parse(Self, Tree?, Input) -> Tree?
 pub fn Parser::parse_string(Self, Tree?, Bytes) -> Tree?
 pub fn Parser::parse_string_encoding(Self, Tree?, Bytes, InputEncoding) -> Tree?
+pub fn Parser::parse_string_view(Self, Tree?, StringView, parse_options? : ParseOptions) -> Tree?
 pub fn Parser::parse_with_options(Self, Tree?, Input, ParseOptions) -> Tree?
 pub fn Parser::print_dot_graphs(Self, ((Bytes) -> Unit)?) -> Unit
 pub fn Parser::reset(Self) -> Unit
@@ -440,11 +442,12 @@ pub struct Tree {
   language : @language.Language
   // private fields
 }
-pub fn Tree::Tree(Subtree, @language.Language, Array[Range]) -> Self
+pub fn Tree::Tree(Subtree, @language.Language, Array[Range], encoding? : InputEncoding) -> Self
 pub fn Tree::changed_ranges(Self, Self) -> Array[Range]
 pub fn Tree::copy(Self) -> Self
 pub fn Tree::delete(Self) -> Unit
 pub fn Tree::edit(Self, InputEdit) -> Unit
+pub fn Tree::encoding(Self) -> InputEncoding
 pub fn Tree::included_ranges(Self) -> Array[Range]
 pub fn Tree::language(Self) -> @language.Language
 pub fn Tree::print_dot_graph(Self, @buffer.Buffer) -> Unit

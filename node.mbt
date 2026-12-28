@@ -495,6 +495,26 @@ pub fn Node::utf16_text(
 }
 
 ///|
+/// The text of this node in MoonBit `StringView` `source` for a tree parsed
+/// with [`Parser::parse_string`] (or [`Parser::parse_utf16_le`]).
+///
+/// Aborts if the node's tree was not parsed as UTF-16LE, if either endpoint is
+/// an odd byte offset, or if the node's range is outside `source`.
+pub fn Node::string_text(self : Node, source : StringView) -> StringView {
+  if self.raw.tree() is Some(tree) && !(tree.encoding() is UTF16LE) {
+    abort(
+      "Node::string_text requires a UTF-16LE tree (parsed with parse_string or parse_utf16_le)",
+    )
+  }
+  let start = self.start_byte()
+  let end = self.end_byte()
+  if (start & 1) != 0 || (end & 1) != 0 {
+    abort("Node::string_text requires even UTF-16 byte offsets")
+  }
+  source.exact_view(start=start / 2, end=end / 2)
+}
+
+///|
 /// Create a new [`TreeCursor`] starting from this node.
 ///
 /// Note that the given node is considered the root of the cursor, and the

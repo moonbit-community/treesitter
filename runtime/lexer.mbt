@@ -32,6 +32,8 @@ pub(all) struct Lexer {
   /// The current chunk, meaningful only when `has_chunk` (C: `chunk` is
   /// non-NULL).
   priv mut chunk : BytesView
+  /// Backing source for zero-copy UTF-16LE `StringView` parsing.
+  priv mut string_source : StringView?
   priv mut has_chunk : Bool
   priv mut input : Input
   priv mut logger : Logger?
@@ -140,6 +142,20 @@ fn Lexer::clear_chunk(self : Lexer) -> Unit {
 /// the current position.
 fn Lexer::get_chunk(self : Lexer) -> Unit {
   self.chunk_start = self.current_position.bytes
+  if self.string_source is Some(src) {
+    let start_unit = (self.current_position.bytes >> 1).reinterpret_as_int()
+    if start_unit >= src.length() {
+      self.chunk_size = 0
+      self.current_included_range_index = self.included_ranges.length()
+      self.chunk = b""[:]
+      self.has_chunk = false
+    } else {
+      self.chunk = b""[:]
+      self.has_chunk = true
+      self.chunk_size = ((src.length() - start_unit) * 2).reinterpret_as_uint()
+    }
+    return
+  }
   let chunk = (self.input.read)(
     self.current_position.bytes,
     self.current_position.extent,
@@ -152,6 +168,53 @@ fn Lexer::get_chunk(self : Lexer) -> Unit {
     self.chunk = b""[:]
     self.has_chunk = false
   }
+}
+
+///|
+/// Decode one UTF-16LE code point directly from `src` at virtual byte offset
+/// `rel` within a chunk starting at code unit `start_unit`, matching
+/// `decode_utf16_le` for both even and odd byte offsets.
+fn decode_string_utf16(
+  src : StringView,
+  start_unit : Int32,
+  rel : Int32,
+  remaining_bytes : Int32,
+) -> (UInt32, Int32) {
+  if remaining_bytes < 2 {
+    return (remaining_bytes.reinterpret_as_uint(), ts_decode_error)
+  }
+  if (rel & 1) == 0 {
+    let idx = start_unit + (rel >> 1)
+    let c = src.code_unit_at(idx).to_int()
+    if (c & 0xfffffc00) == 0xd800 && remaining_bytes >= 4 {
+      let c2 = src.code_unit_at(idx + 1).to_int()
+      if (c2 & 0xfffffc00) == 0xdc00 {
+        return (4U, (c << 10) + c2 - ((0xd800 << 10) + 0xdc00 - 0x10000))
+      }
+    }
+    return (2U, c)
+  }
+  // Odd byte offset inside an existing virtual chunk: assemble misaligned
+  // little-endian 16-bit code units from adjacent code units.
+  let units = remaining_bytes >> 1
+  let base = start_unit + (rel >> 1)
+  fn odd_unit(index : Int32) -> Int32 {
+    let a = src.code_unit_at(base + index).to_int() >> 8
+    let b = src.code_unit_at(base + index + 1).to_int() & 0xff
+    a | (b << 8)
+  }
+
+  let mut i = 0
+  let mut c = odd_unit(0)
+  i += 1
+  if (c & 0xfffffc00) == 0xd800 && i < units {
+    let c2 = odd_unit(1)
+    if (c2 & 0xfffffc00) == 0xdc00 {
+      i += 1
+      c = (c << 10) + c2 - ((0xd800 << 10) + 0xdc00 - 0x10000)
+    }
+  }
+  ((i * 2).reinterpret_as_uint(), c)
 }
 
 ///|
@@ -182,6 +245,44 @@ fn Lexer::get_lookahead(self : Lexer) -> Unit {
   }
   if !self.has_chunk {
     abort("no chunk")
+  }
+  if self.string_source is Some(src) {
+    let rel = position_in_chunk.reinterpret_as_int()
+    let remaining = size.reinterpret_as_int()
+    let start_unit = (self.chunk_start >> 1).reinterpret_as_int()
+    if (rel & 1) == 0 && remaining >= 2 {
+      let c = src.code_unit_at(start_unit + (rel >> 1)).to_int()
+      if (c & 0xfffffc00) != 0xd800 {
+        self.lookahead = c
+        self.lookahead_size = 2
+        return
+      }
+    }
+    let (lookahead_size, lookahead) = decode_string_utf16(
+      src, start_unit, rel, remaining,
+    )
+    self.lookahead_size = lookahead_size
+    self.lookahead = lookahead
+    if self.lookahead == ts_decode_error && size < 4 {
+      self.get_chunk()
+      let (lookahead_size, lookahead) = if !self.has_chunk ||
+        self.chunk_size == 0 {
+        (0U, ts_decode_error)
+      } else {
+        decode_string_utf16(
+          src,
+          (self.chunk_start >> 1).reinterpret_as_int(),
+          0,
+          self.chunk_size.reinterpret_as_int(),
+        )
+      }
+      self.lookahead_size = lookahead_size
+      self.lookahead = lookahead
+    }
+    if self.lookahead == ts_decode_error {
+      self.lookahead_size = 1
+    }
+    return
   }
   let data = self.chunk
   let chunk = data[position_in_chunk.reinterpret_as_int():self.chunk_size.reinterpret_as_int()]
@@ -364,6 +465,36 @@ pub fn Lexer::advance(self : Lexer, skip : Bool) -> Unit {
       self.lookahead = next_byte.to_int()
       return
     }
+  } else if self.string_source is Some(src) &&
+    self.lookahead_size == 2 &&
+    self.lookahead != '\n' &&
+    (self.current_position.bytes != 0 || self.lookahead != byte_order_mark) {
+    let next_utf16_position = self.current_position.bytes + 2
+    if next_utf16_position < current_range_end {
+      let rel = next_utf16_position - self.chunk_start
+      if (rel & 1U) == 0U &&
+        rel < self.chunk_size &&
+        self.chunk_size - rel >= 2U {
+        let idx = (self.chunk_start >> 1).reinterpret_as_int() +
+          (rel >> 1).reinterpret_as_int()
+        let next_unit = src.code_unit_at(idx).to_int()
+        if (next_unit & 0xfffffc00) != 0xd800 {
+          self.increment_column_data()
+          self.current_position = {
+            bytes: next_utf16_position,
+            extent: {
+              ..self.current_position.extent,
+              column: self.current_position.extent.column + 2,
+            },
+          }
+          if skip {
+            self.token_start_position = self.current_position
+          }
+          self.lookahead = next_unit
+          return
+        }
+      }
+    }
   }
   self.do_advance(skip)
 }
@@ -456,6 +587,7 @@ pub fn Lexer::Lexer() -> Lexer {
     token_end_position: length_zero(),
     included_ranges: [],
     chunk: b""[:],
+    string_source: None,
     has_chunk: false,
     input: no_input,
     logger: None,
@@ -476,7 +608,17 @@ pub fn Lexer::Lexer() -> Lexer {
 ///|
 /// `ts_lexer_set_input`.
 pub fn Lexer::set_input(self : Lexer, input : Input) -> Unit {
+  self.string_source = None
   self.input = input
+  self.clear_chunk()
+  self.goto(self.current_position)
+}
+
+///|
+/// Configure the lexer to read UTF-16LE code units directly from `text`.
+pub fn Lexer::set_string_input(self : Lexer, text : StringView) -> Unit {
+  self.string_source = Some(text)
+  self.input = string_input
   self.clear_chunk()
   self.goto(self.current_position)
 }
@@ -486,12 +628,21 @@ pub fn Lexer::set_input(self : Lexer, input : Input) -> Unit {
 let no_input : Input = { read: (_, _) => b"", encoding: UTF8, decode: None, }
 
 ///|
+/// Static UTF-16LE input descriptor for zero-copy `StringView` parsing.
+let string_input : Input = {
+  read: (_, _) => b"",
+  encoding: UTF16LE,
+  decode: None,
+}
+
+///|
 /// Forget the input and its current chunk once a parse call returns. Upstream
 /// keeps dangling pointers to them (the Rust binding's input payload ends
 /// with the call); a retained closure would keep the source alive. Every
 /// parse call starts with `set_input`, which clears the chunk anyway.
 fn Lexer::release_input(self : Lexer) -> Unit {
   self.input = no_input
+  self.string_source = None
   self.clear_chunk()
 }
 

@@ -49,6 +49,7 @@ fn[T] spare_slots(array : Array[T], upto? : Int32) -> Array[T] {
 /// No scratch state of an idle parser refers to a tree or to the input.
 fn assert_parser_scratch_released(parser : Parser) -> Unit raise {
   assert_true(physical_equal(parser.lexer.input, no_input))
+  assert_true(parser.lexer.string_source is None)
   assert_true(!parser.lexer.has_chunk)
   assert_eq(parser.lexer.chunk.length(), 0)
   assert_eq(parser.stack.slices.length(), 0)
@@ -135,6 +136,28 @@ test "an idle parser drops its scratch references" {
   assert_parser_scratch_released(parser)
   ignore(parser.parse_string(None, source).unwrap())
   ignore(parser.set_language(None))
+  assert_parser_scratch_released(parser)
+}
+
+///|
+test "parse_string_view releases its string source after completion and cancellation" {
+  let parser = extra_non_terminals_parser()
+  let source = "a" + "(x)".repeat(100) + "bcd" + "(y)".repeat(100)
+  let tree = parser.parse_string_view(None, source).unwrap()
+  assert_true(tree.encoding() is UTF16LE)
+  assert_parser_scratch_released(parser)
+  let tree2 = parser.parse_string_view(Some(tree), source).unwrap()
+  assert_true(tree2.encoding() is UTF16LE)
+  assert_parser_scratch_released(parser)
+  let cancelled = parser.parse_string_view(None, source, parse_options={
+    progress_callback: Some(_ => true),
+  })
+  assert_true(cancelled is None)
+  assert_true(parser.has_outstanding_parse())
+  assert_true(physical_equal(parser.lexer.input, no_input))
+  assert_true(parser.lexer.string_source is None)
+  assert_true(!parser.lexer.has_chunk)
+  parser.reset()
   assert_parser_scratch_released(parser)
 }
 
