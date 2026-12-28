@@ -57,8 +57,8 @@ async test "text_provider_for_vec_utf16_text" {
   guard get_parsing_language("c") is Some(language) else { return }
   let parser = @treesitter.Parser()
   parser.set_language(language)
-  let tree = parser.parse_utf16_le(source_text).unwrap()
-  let tree_text = tree.root_node().utf16_text(source_text)
+  let tree = parse_utf16_le(parser, source_text).unwrap()
+  let tree_text = utf16_text(tree.root_node(), source_text)
   assert_eq(source_text, tree_text.to_owned())
 }
 

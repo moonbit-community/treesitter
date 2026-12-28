@@ -485,25 +485,15 @@ pub fn Node::utf8_text(
 }
 
 ///|
-/// The text of this node in UTF-16 `source` (node offsets are in bytes,
-/// i.e. twice the code unit offsets).
-pub fn Node::utf16_text(
-  self : Node,
-  source : ArrayView[UInt16],
-) -> ArrayView[UInt16] {
-  source.exact_view(start=self.start_byte() / 2, end=self.end_byte() / 2)
-}
-
-///|
 /// The text of this node in well-formed UTF-16 `StringView` `source` for a tree
-/// parsed with [`Parser::parse_string`] (or [`Parser::parse_utf16_le`]).
+/// parsed with [`Parser::parse_string`].
 ///
 /// Aborts if the node's tree was not parsed as UTF-16LE, if either endpoint is
 /// an odd byte offset, or if the node's range is outside `source`.
 pub fn Node::string_text(self : Node, source : StringView) -> StringView {
   if self.raw.tree() is Some(tree) && !(tree.encoding() is UTF16LE) {
     abort(
-      "Node::string_text requires a UTF-16LE tree (parsed with parse_string or parse_utf16_le)",
+      "Node::string_text requires a UTF-16LE tree (parsed with parse_string)",
     )
   }
   let raw_start = self.raw.start_byte()

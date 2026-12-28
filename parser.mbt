@@ -227,10 +227,9 @@ pub fn Parser::parse(
 /// Parse a MoonBit `StringView` directly as UTF-16LE without UTF-8 encoding or
 /// copying.
 ///
-/// * `text`: the UTF-16 string slice to parse. Node byte offsets and
-///   `Point.column` values are in bytes (twice the UTF-16 code unit offset,
-///   matching [`Parser::parse_utf16_le`]). Extract node text with
-///   [`Node::string_text`].
+/// * `text`: the well-formed UTF-16 string slice to parse. Node byte offsets
+///   and `Point.column` values are in bytes (twice the UTF-16 code unit
+///   offset). Extract node text with [`Node::string_text`].
 /// * `old_tree`: a previous syntax tree parsed from the same document.
 /// * `options`: options for parsing the text, e.g. a progress callback.
 ///
@@ -285,100 +284,6 @@ pub fn Parser::parse_with_options(
     old_tree,
     options,
   )
-}
-
-///|
-/// The bytes of UTF-16 code units in memory order on a little-endian host,
-/// which is what lib.rs hands to the C library for both UTF-16 encodings.
-fn utf16_memory_bytes(units : ArrayView[UInt16]) -> Bytes {
-  Bytes::makei(units.length() * 2, i => {
-    let unit = units[i / 2].to_int()
-    (if i % 2 == 0 { unit & 0xFF } else { unit >> 8 }).to_byte()
-  })
-}
-
-///|
-fn utf16_input(
-  callback : (Int32, Point) -> ArrayView[UInt16],
-  encoding : @runtime.InputEncoding,
-) -> @runtime.Input {
-  {
-    read: (byte, position) => {
-      let point : Point = {
-        row: from_u32(position.row),
-        // lib.rs divides the `u32` values, so halve before converting.
-        column: from_u32(position.column / 2),
-      }
-      utf16_memory_bytes(callback(from_u32(byte / 2), point))
-    },
-    encoding,
-    decode: None,
-  }
-}
-
-///|
-/// Parse a slice of UTF16 little-endian text.
-///
-/// * `input`: the UTF16-encoded text to parse.
-/// * `old_tree`: a previous syntax tree parsed from the same document.
-pub fn Parser::parse_utf16_le(
-  self : Parser,
-  input : ArrayView[UInt16],
-  old_tree? : Tree,
-) -> Tree? {
-  let len = input.length()
-  self.parse_utf16_le_with_options(
-    (i, _) => if i < len { input[i:] } else { [][:] },
-    old_tree?,
-  )
-}
-
-///|
-/// Parse UTF16 little-endian text provided in chunks by a callback.
-///
-/// * `callback`: a function that takes a code unit offset and position and
-///   returns a slice of UTF16-encoded text starting at that offset and
-///   position. If the given position is at the end of the text, the callback
-///   should return an empty slice.
-/// * `old_tree`: a previous syntax tree parsed from the same document.
-/// * `options`: options for parsing the text, e.g. a progress callback.
-pub fn Parser::parse_utf16_le_with_options(
-  self : Parser,
-  callback : (Int32, Point) -> ArrayView[UInt16],
-  old_tree? : Tree,
-  options? : ParseOptions,
-) -> Tree? {
-  self.parse_input(utf16_input(callback, UTF16LE), old_tree, options)
-}
-
-///|
-/// Parse a slice of UTF16 big-endian text.
-///
-/// As in lib.rs, the code units are passed to the parser in memory order of
-/// a little-endian host, so big-endian input is given as byte-swapped units
-/// (Rust's `u16::to_be`).
-pub fn Parser::parse_utf16_be(
-  self : Parser,
-  input : ArrayView[UInt16],
-  old_tree? : Tree,
-) -> Tree? {
-  let len = input.length()
-  self.parse_utf16_be_with_options(
-    (i, _) => if i < len { input[i:] } else { [][:] },
-    old_tree?,
-  )
-}
-
-///|
-/// Parse UTF16 big-endian text provided in chunks by a callback. See
-/// [`Parser::parse_utf16_be`] for how the code units are interpreted.
-pub fn Parser::parse_utf16_be_with_options(
-  self : Parser,
-  callback : (Int32, Point) -> ArrayView[UInt16],
-  old_tree? : Tree,
-  options? : ParseOptions,
-) -> Tree? {
-  self.parse_input(utf16_input(callback, UTF16BE), old_tree, options)
 }
 
 ///|

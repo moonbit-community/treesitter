@@ -3,6 +3,7 @@ import {
   "moonbit-community/clap",
   "moonbit-community/clap/complete" @clap_complete,
   "moonbit-community/treesitter",
+  "moonbit-community/treesitter/runtime",
   "moonbit-community/treesitter-cli/cli/commands",
   "moonbit-community/treesitter-cli/cli/glob",
   "moonbit-community/treesitter-cli/cli/init",

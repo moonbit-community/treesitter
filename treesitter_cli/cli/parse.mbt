@@ -434,11 +434,23 @@ pub struct ParseFileOptions {
 }
 
 ///|
-fn utf16_units(bytes : Bytes, big_endian : Bool) -> Array[UInt16] {
-  Array::makei(bytes.length() / 2, i => {
-    let (a, b) = (bytes[2 * i].to_int(), bytes[2 * i + 1].to_int())
-    (if big_endian { (a << 8) | b } else { (b << 8) | a }).to_uint16()
-  })
+fn decode_utf16_le(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_le(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+fn decode_utf16_be(bytes : BytesView) -> (Int32, Int32) {
+  let (len, cp) = @runtime.decode_utf16_be(bytes)
+  (cp, len.reinterpret_as_int())
+}
+
+///|
+/// Swap each 2-byte pair (discarding any trailing odd byte) to match upstream
+/// `source_code.as_chunks::<2>().0.map(u16::from_be_bytes)` in little-endian
+/// host memory order.
+fn swap_byte_pairs(bytes : Bytes) -> Bytes {
+  Bytes::makei(bytes.length() & -2, i => bytes[i ^ 1])
 }
 
 ///|
@@ -519,16 +531,32 @@ pub async fn parse_file_at_path(
   let parse_opts = @treesitter.ParseOptions(progress_callback~)
   let tree = match encoding {
     Some(Utf16LE) => {
-      let units = utf16_units(source_code, false)
-      parser.parse_utf16_le_with_options(
-        (i, _) => units[i:],
+      let utf16_bytes = source_code[:source_code.length() & -2]
+      parser.parse_custom_encoding(
+        decode_utf16_le,
+        (i, _) => {
+          let start = i & -2
+          if start < utf16_bytes.length() {
+            utf16_bytes[start:]
+          } else {
+            b""[:]
+          }
+        },
         options=parse_opts,
       )
     }
     Some(Utf16BE) => {
-      let units = utf16_units(source_code, true)
-      parser.parse_utf16_be_with_options(
-        (i, _) => units[i:],
+      let utf16_bytes = swap_byte_pairs(source_code)
+      parser.parse_custom_encoding(
+        decode_utf16_be,
+        (i, _) => {
+          let start = i & -2
+          if start < utf16_bytes.length() {
+            utf16_bytes[start:]
+          } else {
+            b""[:]
+          }
+        },
         options=parse_opts,
       )
     }

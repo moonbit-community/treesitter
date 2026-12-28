@@ -29,8 +29,25 @@ fn json_test_language() -> @treesitter.Language raise {
 }
 
 ///|
-fn string_to_u16_array(s : StringView) -> Array[UInt16] {
-  Array::makei(s.length(), i => s[i])
+fn string_to_u16_le_bytes(s : StringView) -> Bytes {
+  Bytes::makei(s.length() * 2, i => {
+    let u = s[i / 2].to_int()
+    (if i % 2 == 0 { u & 0xFF } else { u >> 8 }).to_byte()
+  })
+}
+
+///|
+fn parse_utf16_le_reference(
+  parser : @treesitter.Parser,
+  bytes : Bytes,
+) -> @treesitter.Tree? {
+  parser.parse_custom_encoding(
+    chunk => {
+      let (len, cp) = @runtime.decode_utf16_le(chunk)
+      (cp, len.reinterpret_as_int())
+    },
+    (byte, _) => if byte < bytes.length() { bytes[byte:] } else { b""[:] },
+  )
 }
 
 ///|
@@ -59,8 +76,10 @@ test "parse_string matches parse_utf16_le across ASCII, CJK, emoji, BOM, and sli
     "{\"lines\": [\n  \"第一行\",\n  \"🚀 line 2\"\n]}",
   ]
   for sample in samples {
-    let units = string_to_u16_array(sample)
-    let expected = parser.parse_utf16_le(units[:]).unwrap()
+    let expected = parse_utf16_le_reference(
+      parser,
+      string_to_u16_le_bytes(sample),
+    ).unwrap()
     let actual = parser.parse_string(sample).unwrap()
     assert_trees_equal(actual.root_node(), expected.root_node())
     assert_eq(actual.root_node().to_sexp(), expected.root_node().to_sexp())
@@ -87,7 +106,7 @@ test "parse_string matches parse_utf16_le on unpaired surrogates" {
     (if i % 2 == 0 { u & 0xFF } else { u >> 8 }).to_byte()
   })
   let s = raw_bytes.to_unchecked_string()
-  let expected = parser.parse_utf16_le(units[:]).unwrap()
+  let expected = parse_utf16_le_reference(parser, raw_bytes).unwrap()
   let actual = parser.parse_string(s).unwrap()
   assert_trees_equal(actual.root_node(), expected.root_node())
   let str_node = actual.root_node().named_child(0).unwrap()
@@ -100,7 +119,6 @@ test "parse_string matches parse_utf16_le with included ranges" {
   let parser = @treesitter.Parser()
   parser.set_language(lang)
   let source = "xx{\"ok\": [1, 2]}yy"
-  let units = string_to_u16_array(source)
   // Included range slicing out `{"ok": [1, 2]}` (units 2..16 -> bytes 4..32).
   let ranges : Array[@treesitter.Range] = [
     {
@@ -111,7 +129,10 @@ test "parse_string matches parse_utf16_le with included ranges" {
     },
   ]
   parser.set_included_ranges(ranges)
-  let expected = parser.parse_utf16_le(units[:]).unwrap()
+  let expected = parse_utf16_le_reference(
+    parser,
+    string_to_u16_le_bytes(source),
+  ).unwrap()
   let actual = parser.parse_string(source).unwrap()
   assert_trees_equal(actual.root_node(), expected.root_node())
   assert_eq(actual.root_node().string_text(source), "{\"ok\": [1, 2]}")
