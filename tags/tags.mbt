@@ -39,9 +39,9 @@ pub(all) struct NamedCapture {
 }
 
 ///|
-pub struct TagsContext {
-  parser : @treesitter.Parser
-  priv cursor : @treesitter.QueryCursor
+struct TagsContext {
+  mut parser : @treesitter.Parser
+  cursor : @treesitter.QueryCursor
 }
 
 ///|
@@ -257,13 +257,21 @@ pub fn TagsConfiguration::syntax_type_name(
 }
 
 ///|
-pub fn TagsContext::TagsContext() -> TagsContext {
-  { parser: Parser(), cursor: QueryCursor(), }
+pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
+  { parser: parser.unwrap_or_else(() => Parser()), cursor: QueryCursor(), }
 }
 
 ///|
 pub fn TagsContext::parser(self : TagsContext) -> @treesitter.Parser {
   self.parser
+}
+
+///|
+pub fn TagsContext::set_parser(
+  self : TagsContext,
+  parser : @treesitter.Parser,
+) -> Unit {
+  self.parser = parser
 }
 
 ///|
