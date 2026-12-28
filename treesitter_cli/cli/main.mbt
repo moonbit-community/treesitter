@@ -651,21 +651,19 @@ async fn test_run(
   // Run the syntax highlighting tests.
   let test_highlight_dir = @support.path_join(test_dir, "highlight")
   if is_dir(test_highlight_dir) {
-    let highlighter = @highlight.Highlighter()
-    move_parser(parser, highlighter.parser)
+    let highlighter = @highlight.Highlighter(parser~)
     let loader_config = load_loader_config(config)
     check_test(test_summary, json_summary, () => {
       test_highlights(
         loader, loader_config, highlighter, test_highlight_dir, test_summary,
       )
     })
-    parser = highlighter.parser
+    parser = highlighter.parser()
     test_summary.test_num = 1
   }
   let test_tag_dir = @support.path_join(test_dir, "tags")
   if is_dir(test_tag_dir) {
-    let tags_context = @tags.TagsContext()
-    move_parser(parser, tags_context.parser)
+    let tags_context = @tags.TagsContext(parser~)
     let loader_config = load_loader_config(config)
     check_test(test_summary, json_summary, () => {
       test_tags(loader, loader_config, tags_context, test_tag_dir, test_summary)
@@ -705,24 +703,6 @@ async fn test_run(
   } else {
     @support.print_out("\{test_summary}\n")
   }
-}
-
-///|
-/// `highlighter.parser = parser` / `tags_context.parser = parser`: upstream
-/// hands the corpus tests' parser on to the highlight tests and then to the
-/// tag tests, so the `test --debug` logger keeps logging and the tag tests
-/// start from the highlighter's language and included ranges. The
-/// highlighter and tags context own their parsers here, so the parser's
-/// configuration is copied into them instead.
-fn move_parser(
-  from : @treesitter.Parser,
-  to : @treesitter.Parser,
-) -> Unit raise {
-  if from.language() is Some(language) {
-    to.set_language(language)
-  }
-  to.set_included_ranges(from.included_ranges())
-  to.set_logger(from.logger())
 }
 
 ///|
