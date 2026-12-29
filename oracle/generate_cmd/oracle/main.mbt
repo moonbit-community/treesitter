@@ -5,7 +5,7 @@
 /// dump with `<name>.expected.json` (variable info, supertype symbol map and
 /// `node-types.json` text or error). When `<ref-dir>/<name>/src/node-types.json`
 /// exists, also compare the generated text with that file byte for byte.
-async fn main {
+fn main {
   let args = @env.args()
   guard args.length() >= 2 else { fail("usage: oracle <dump-dir> [<ref-dir>]") }
   let dir = args[1]

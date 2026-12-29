@@ -154,7 +154,7 @@ fn ts(p : String, f : String) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   if args[1] == "nfa" {
     for path in args[2:] {

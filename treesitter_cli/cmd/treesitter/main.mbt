@@ -7,7 +7,7 @@
 /// `tree-sitter`; under those default names the program presents itself as
 /// `tree-sitter`, and under any other name (a renamed copy, a link or
 /// `exec -a`) as that name, like upstream.
-async fn main {
+fn main {
   let args = @env.args()
   if args.get(0) is Some(argv0) && is_default_executable_name(argv0) {
     args[0] = "tree-sitter"

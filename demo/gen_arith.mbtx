@@ -12,7 +12,7 @@ import {
 ///
 /// Usage:
 ///   moonx demo/gen_arith.mbtx
-async fn main {
+fn main {
   let expr : @grammar.Rule = Symbol("expr")
   let grammar = @grammar.Grammar("arith", extras=[@grammar.pattern("\\s+")]) <| [
     (

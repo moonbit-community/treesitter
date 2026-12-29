@@ -194,7 +194,7 @@ fn run(
 }
 
 ///|
-fn main raise {
+fn main {
   // The program's name and an even number of arguments, after Node's own name
   // when run by it.
   let args = @env.args()

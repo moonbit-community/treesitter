@@ -22,7 +22,7 @@ fn find_results(regex : @regex.Regex, haystack : Bytes) -> String {
 ///|
 /// Usage: probe <corpus> [is_match|find|find-utf8], as
 /// tools/oracle/regex_harness.
-async fn main {
+fn main {
   let args = @env.args()
   let text = @fs.read_text(args[1])
   let mode = if args.length() > 2 { args[2] } else { "is_match" }
