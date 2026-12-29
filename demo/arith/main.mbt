@@ -32,8 +32,7 @@ fn eval_node(node : @treesitter.Node, source : StringView) -> Int32 raise {
 
 ///|
 pub fn parse_and_eval(input : StringView) -> (String, Int32) raise {
-  let parser = @treesitter.Parser()
-  parser.set_language(language())
+  let parser = @treesitter.Parser(language())
   guard parser.parse_string(input) is Some(tree) else { fail("parse failed") }
   let root = tree.root_node()
   (root.to_sexp(), eval_node(root, input))
