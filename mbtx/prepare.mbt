@@ -4,43 +4,27 @@ pub suberror ScriptError {
 }
 
 ///|
-/// Split the standard mbtx import prelude from its body. Preserve line numbers
-/// in the body for compiler diagnostics. String/comment contents do not close
-/// the import block. Package imports retain their MoonBit aliases.
+/// Split an mbtx frontmatter block (`---- ... ----`) from its MoonBit body.
+/// Preserves line numbers in the body for compiler diagnostics.
 pub fn prepare(source : String) -> (String, String) raise ScriptError {
-  let import_block = skip_trivia(source)
-  guard import_block =~ (re"^import[ \t\r\n]*", after=rest) else {
-    raise InvalidScript("grammar.mbtx must start with an import block")
+  guard source =~ (re"^----[ \t]*\r?\n", after=frontmatter_start) else {
+    raise InvalidScript(
+      "mbtx file must start with a `---- ... ----` frontmatter block",
+    )
   }
-  guard rest =~ (re"^[{]", after=rest) else {
-    raise InvalidScript("expected '{' after import")
-  }
-  let body = for rest = rest {
-    lexmatch rest with longest {
-      (re"^[^\"/}]+", after~) => continue after
-      (re"^\"([^\"\\]|\\(.|\n))*\"", after~) => continue after
-      (re"^//[^\n]*", after~) => continue after
-      (re"^/", after~) => continue after
-      (re"^\}", after~) => break after
-      _ => raise InvalidScript("unterminated import block")
+  let (frontmatter, body_rest) = for cur = frontmatter_start {
+    if cur =~ (re"^----[ \t]*(\r?\n|$)", after=after_close) {
+      let fm = frontmatter_start[:frontmatter_start.length() - cur.length()].to_owned()
+      break (fm, after_close)
     }
-  }
-  let imports = import_block[:import_block.length() - body.length()].to_owned()
-  let blank = String::from_iter(
-    imports.iter().map(c => if c is ('\n' | '\r') { c } else { ' ' }),
-  )
-  let leading = source[:source.length() - import_block.length()]
-  (imports, "\{leading}\{blank}\{body}")
-}
-
-///|
-/// `source` without its leading whitespace and line comments.
-fn skip_trivia(source : StringView) -> StringView {
-  for rest = source {
-    lexmatch rest with longest {
-      (re"^[ \t\r\n]+", after~) => continue after
-      (re"^//[^\n]*", after~) => continue after
-      _ => break rest
+    if cur =~ (re"^[^\n]*\n", after=next_line) {
+      continue next_line
     }
+    raise InvalidScript(
+      "unterminated frontmatter block: expected closing `----`",
+    )
   }
+  let prefix = source[:source.length() - body_rest.length()]
+  let blank = String::from_iter(prefix.iter().filter(c => c is ('\n' | '\r')))
+  (frontmatter, "\{blank}\{body_rest}")
 }

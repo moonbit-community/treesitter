@@ -1,10 +1,11 @@
-///|
+----
 import {
   "moonbit-community/treesitter/grammar",
 }
+----
 
 ///|
-fn main raise {
+fn main {
   println(
     Json(
       @grammar.Grammar(
