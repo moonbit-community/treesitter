@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "css" ]
 description = "CSS grammar for tree-sitter (tree-sitter/tree-sitter-css v0.25.0), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.2.0",
+  "moonbit-community/treesitter@0.4.0",
 }

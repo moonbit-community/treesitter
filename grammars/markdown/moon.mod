@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "markdown", "markdown_inline" ]
 description = "Markdown grammar for tree-sitter (tree-sitter-grammars/tree-sitter-markdown v0.5.4), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.2.0",
+  "moonbit-community/treesitter@0.4.0",
 }
