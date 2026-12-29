@@ -16,7 +16,8 @@ fn whole_source_events(
 }
 
 ///|
-test "panic html lines with invalid utf-8" {
+#panic
+test "html lines with invalid utf-8" {
   // `str::from_utf8(..).unwrap()` panics on the byte the callback writes.
   let renderer = @highlight.HtmlRenderer()
   renderer.render(whole_source_events(b"a"), b"a", (_, attrs) => {

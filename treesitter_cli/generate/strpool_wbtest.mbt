@@ -14,7 +14,8 @@ test "StrPool tracks its UTF-8 size" {
 }
 
 ///|
-test "panic StrPool rejects more than u32::MAX bytes" {
+#panic
+test "StrPool rejects more than u32::MAX bytes" {
   let pool = StrPool()
   pool.buf_len = 0xFFFFFFFEL
   ignore(pool.intern("ab"))

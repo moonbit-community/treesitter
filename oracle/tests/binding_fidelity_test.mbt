@@ -247,7 +247,8 @@ test "utf8_text raises Rust's Utf8Error" {
 }
 
 ///|
-test "panic utf8_text outside the source" {
+#panic
+test "utf8_text outside the source" {
   let scanner = ReviewScanner()
   let parser = parser_for(scanner.language()) catch { _ => panic() }
   let root = parser.parse(b"ab ab").unwrap().root_node()
@@ -256,7 +257,8 @@ test "panic utf8_text outside the source" {
 }
 
 ///|
-test "panic string_text outside the source" {
+#panic
+test "string_text outside the source" {
   let scanner = ReviewScanner()
   let parser = parser_for(scanner.language()) catch { _ => panic() }
   let root = parser.parse_string("ab ab").unwrap().root_node()
@@ -264,7 +266,8 @@ test "panic string_text outside the source" {
 }
 
 ///|
-test "panic Bytes text provider outside the source" {
+#panic
+test "Bytes text provider outside the source" {
   let scanner = ReviewScanner()
   let language = scanner.language() catch { _ => panic() }
   let parser = parser_for(language) catch { _ => panic() }
