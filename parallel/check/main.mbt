@@ -87,7 +87,7 @@ async fn open_files() -> Int32 {
 }
 
 ///|
-async fn main {
+fn main {
   @parallel.serve([job, job_inside])
   let setup = { factor: 3, broken: false, }
 

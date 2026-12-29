@@ -340,7 +340,7 @@ fn regex_find(source : String) -> Unit {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   match args[1] {
     "graphemes" => graphemes(@fs.read_binary(args[2]))

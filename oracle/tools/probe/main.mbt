@@ -23,7 +23,7 @@ fn new_parser(language : @language.Language) -> @runtime.Parser {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   match args[1] {
     "parse" => {

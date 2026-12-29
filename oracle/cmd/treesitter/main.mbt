@@ -2,7 +2,7 @@
 // upstream fixture & test-grammar scanners pre-registered.
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   if args.get(0) is Some(argv0) && is_default_executable_name(argv0) {
     args[0] = "tree-sitter"

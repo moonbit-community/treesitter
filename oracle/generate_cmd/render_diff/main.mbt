@@ -25,7 +25,7 @@ fn first_difference(expected : String, actual : String) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let dir = if args.length() > 1 { args[1] } else { "_build/render_dump" }
   let only = if args.length() > 2 { args[2:].to_owned() } else { [] }

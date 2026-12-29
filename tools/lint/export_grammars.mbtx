@@ -373,7 +373,7 @@ async fn load_metadata(path : String) -> Map[String, GrammarMeta] {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   if args.length() != 2 {
     println("usage: export_grammars.mbtx OUTPUT_DIR")

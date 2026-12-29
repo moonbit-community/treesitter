@@ -35,7 +35,7 @@ fn run_one(inputs : BuildTablesInputs, report : String?) -> String {
 }
 
 ///|
-async fn main {
+fn main {
   let args = @env.args()
   let root = args[1]
   let mut repeat = 1

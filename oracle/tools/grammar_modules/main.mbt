@@ -150,7 +150,7 @@ async fn bench(paths : ArrayView[String]) -> Unit {
 }
 
 ///|
-async fn main {
+fn main {
   guard @env.args() is [_, command, .. rest] else {
     println("usage: grammar_modules emit|dump|bench ...")
     return

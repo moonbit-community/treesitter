@@ -4,7 +4,7 @@ import {
 }
 
 ///|
-fn main raise {
+fn main {
   let string_char = @grammar.Rule::Choice([
     @grammar.pattern("[^\"\\\\\\x00-\\x1f]+"),
     Seq([
