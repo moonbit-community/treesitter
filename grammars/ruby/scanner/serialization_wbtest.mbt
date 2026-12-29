@@ -10,7 +10,8 @@ test "ruby guards use unsigned arithmetic" {
 }
 
 ///|
-test "panic ruby deserialize assertion" {
+#panic
+test "ruby deserialize assertion" {
   // One heredoc with an empty word, followed by a stray byte: the C scanner
   // fails `assert(size == length)`.
   let scanner : RubyScanner = {

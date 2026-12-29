@@ -249,7 +249,8 @@ test "cross-encoding parse resets even if cancelled while only extras were consu
 }
 
 ///|
-test "panic Node::string_text rejects UTF-8 tree" {
+#panic
+test "Node::string_text rejects UTF-8 tree" {
   let lang = json_test_language()
   let parser = @treesitter.Parser(lang)
   let tree = parser.parse(b"{\"a\": 1}").unwrap()

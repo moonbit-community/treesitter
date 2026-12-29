@@ -67,7 +67,8 @@ test "large literal alternations" {
 }
 
 ///|
-test "panic find_at past the end" {
+#panic
+test "find_at past the end" {
   // `Input::span(3..1)`: "invalid span 3..1 for haystack of length 1".
   ignore(@regex.Regex("a").find_at(b"a", 3))
 }
