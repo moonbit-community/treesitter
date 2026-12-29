@@ -24,7 +24,7 @@ jobs:
       - run: moon version --all
       - run: moon update
       - name: Validate release
-        run: sh tools/check.sh
+        run: moon run tools/check.mbtx
       - name: Publish
         env:
           MOONCAKES_CREDENTIALS: ${{ secrets.MOONCAKES_MOONBIT_COMMUNITY_TOKEN || secrets.MOONCAKES_TOKEN }}
@@ -59,4 +59,4 @@ jobs:
       - name: Verify registry installation and mbtx execution
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' moon.mod)
-          python3 tools/check_registry.py "$version"
+          moon run tools/check_registry.mbtx -- "$version"

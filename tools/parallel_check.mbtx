@@ -1,0 +1,80 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Check the library in parallel/ with real workers, natively and on WebAssembly.
+//
+// Usage: moon run tools/parallel_check.mbtx [-- native|wasm ...]
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @env.current_dir().unwrap_or(".")
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return @env.current_dir().unwrap_or(".")
+    }
+  }
+  @env.current_dir().unwrap_or(".")
+}
+
+///|
+fn count_matching_lines(text : String, needle : String) -> Int32 {
+  let mut count = 0
+  for line in text.split("\n") {
+    if line.contains(needle) {
+      count += 1
+    }
+  }
+  count
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let args = @env.args()
+  let targets : Array[String] = if args.length() <= 1 {
+    ["native", "wasm"]
+  } else {
+    let list : Array[String] = []
+    for i = 1; i < args.length(); i = i + 1 {
+      list.push(args[i])
+    }
+    list
+  }
+  for target in targets {
+    let result = @process.run(
+      "moon",
+      ["run", "--target", target, "parallel/check"],
+      cwd=root,
+      stdout=Collect,
+      stderr=Inherit,
+      accepted_exit_code=code => code == 0,
+    ) catch {
+      @process.CommandFailed(code, ..) => @env.exit(code)
+      e => raise e
+    }
+    let out = result.stdout_text()
+    @stdio.stdout.text.write_string(out)
+    if !out.is_empty() && !out.has_suffix("\n") {
+      @stdio.stdout.text.write_string("\n")
+    }
+    // What the job prints in a worker comes out here, once.
+    for text in ["a line", "no end", "parallel check passed"] {
+      if count_matching_lines(out, text) != 1 {
+        @stdio.stderr.text.write_string(
+          "not printed once on \{target}: \{text}\n",
+        )
+        @env.exit(1)
+      }
+    }
+  }
+}

@@ -17,7 +17,7 @@ typed metavariables, and no cross-file name resolution). Intraprocedural
 `try`/`catch`/`noraise`, and `defer`.
 
 Try it in the browser: <https://moonbit-community.github.io/treesitter/>.
-`sh tools/lint/demo.sh DIRECTORY` builds that page from [demo](demo), and every push
+`moon run tools/lint/demo.mbtx -- DIRECTORY` builds that page from [demo](demo), and every push
 to `main` publishes it. Its colors are from
 [codemirror.mbt](https://github.com/bobzhang/codemirror.mbt).
 
@@ -298,7 +298,7 @@ line, and `ok: some-rule` that it does not; what is reported without annotation 
 a failure. `todoruleid` and `todook` mark known mistakes of a rule, which do
 not count. A `ruleid` for a rule that is not in the file is an error.
 
-`sh tools/lint/semgrep_rules.sh` runs the OCaml rules of
+`moon run tools/lint/semgrep_rules.mbtx` runs the OCaml rules of
 [semgrep-rules](https://github.com/semgrep/semgrep-rules) against their own
 tests. Their licence does not allow a copy in this repository, so the
 script fetches them.

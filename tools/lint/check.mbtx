@@ -1,0 +1,1018 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Build the linter, run its rule tests and exercise its command line: natively
+// as `treesitter-lint`, and on WebAssembly as `sgrep`, the way `moonx` runs it.
+//
+// Usage: moon run tools/lint/check.mbtx [-- native|wasm]
+
+///|
+priv suberror CheckFailed {
+  CheckFailed(String)
+}
+
+///|
+priv enum Target {
+  Native
+  Wasm
+}
+
+///|
+priv enum Runner {
+  Direct
+  Override(String)
+}
+
+///|
+priv struct Ctx {
+  target : Target
+  lint : String
+  program : String
+  work : String
+  mut runner : Runner
+  mut last_out : String
+  mut last_err : String
+}
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @env.current_dir().unwrap_or(".")
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return @env.current_dir().unwrap_or(".")
+    }
+  }
+  @env.current_dir().unwrap_or(".")
+}
+
+///|
+async fn find_in_path(name : String) -> String {
+  let path_env = @env.get_env_var("PATH").unwrap_or("")
+  for dir in path_env.split(":") {
+    if dir.is_empty() {
+      continue
+    }
+    let candidate = "\{dir}/\{name}"
+    if @fs.exists(candidate) && @fs.can_execute(candidate) {
+      return candidate
+    }
+  }
+  raise CheckFailed("cannot find `\{name}` in PATH")
+}
+
+///|
+async fn read_version(path : String) -> String {
+  let text = @fs.read_text(path)
+  let prefix = "version = \""
+  for raw_line in text.split("\n") {
+    let line = raw_line.trim_end(chars="\r").to_owned()
+    if line.has_prefix(prefix) && line.has_suffix("\"") {
+      return line[prefix.length():line.length() - 1].to_owned()
+    }
+  }
+  raise CheckFailed("version not found in \{path}")
+}
+
+///|
+async fn write_text(path : String, content : String) -> Unit {
+  @fs.write_text(path, content, create_mode=CreateOrTruncate)
+}
+
+///|
+async fn write_script(path : String, content : String) -> Unit {
+  write_text(path, content)
+  @fs.chmod(path, 0o755)
+}
+
+///|
+async fn copy_file(src : String, dst : String) -> Unit {
+  let data = @fs.read_binary(src)
+  @fs.write_binary(dst, data, create_mode=CreateOrTruncate)
+}
+
+///|
+async fn Ctx::invoke(
+  self : Ctx,
+  args : Array[String],
+  cwd? : String,
+) -> (Int32, String, String) {
+  let dir = cwd.unwrap_or(self.work)
+  let result = match self.runner {
+    Direct =>
+      match self.target {
+        Native =>
+          @process.run(
+            self.lint,
+            args,
+            cwd=dir,
+            stdout=Collect,
+            stderr=Collect,
+            accepted_exit_code=fn(_) { true },
+          )
+        Wasm =>
+          @process.run(
+            self.program,
+            [self.lint, "--", ..args],
+            cwd=dir,
+            stdout=Collect,
+            stderr=Collect,
+            accepted_exit_code=fn(_) { true },
+          )
+      }
+    Override(name) =>
+      match self.target {
+        Native =>
+          // It is started again by its own name.
+          @process.run(
+            "bash",
+            ["-c", "exec -a \"$0\" \"$@\"", name, self.lint, ..args],
+            cwd=dir,
+            stdout=Collect,
+            stderr=Collect,
+            accepted_exit_code=fn(_) { true },
+          )
+        Wasm => {
+          // `moonrun` is started, from the PATH.
+          let moonrun_link = "\{self.work}/bin/moonrun"
+          @fs.remove(moonrun_link, allow_missing=true)
+          @fs.symlink(target=name, moonrun_link)
+          @process.run(
+            self.program,
+            [self.lint, "--", ..args],
+            cwd=dir,
+            extra_env={ "PATH": "\{self.work}/bin:/usr/bin:/bin" },
+            stdout=Collect,
+            stderr=Collect,
+            accepted_exit_code=fn(_) { true },
+          )
+        }
+      }
+  }
+  (result.exit_code, result.stdout_text(), result.stderr_text())
+}
+
+///|
+async fn Ctx::expect(
+  self : Ctx,
+  expected : Int32,
+  args : Array[String],
+  cwd? : String,
+) -> Unit {
+  let (status, out, err) = self.invoke(args, cwd?)
+  self.last_out = out
+  self.last_err = err
+  if status != expected {
+    let joined = args.join(" ")
+    raise CheckFailed(
+      "\{self.lint} \{joined}: status \{status} instead of \{expected}\n\{out}\{err}",
+    )
+  }
+}
+
+///|
+fn check_contains(
+  label : String,
+  haystack : String,
+  needle : String,
+) -> Unit raise CheckFailed {
+  if !haystack.contains(needle) {
+    raise CheckFailed("missing in \{label}: \{needle}\n\{haystack}")
+  }
+}
+
+///|
+fn check_lacks(
+  label : String,
+  haystack : String,
+  needle : String,
+) -> Unit raise CheckFailed {
+  if haystack.contains(needle) {
+    raise CheckFailed("not expected in \{label}: \{needle}\n\{haystack}")
+  }
+}
+
+///|
+fn Ctx::contains_out(self : Ctx, needle : String) -> Unit raise CheckFailed {
+  check_contains("the output", self.last_out, needle)
+}
+
+///|
+fn Ctx::contains_err(self : Ctx, needle : String) -> Unit raise CheckFailed {
+  check_contains("the errors", self.last_err, needle)
+}
+
+///|
+fn Ctx::lacks_err(self : Ctx, needle : String) -> Unit raise CheckFailed {
+  check_lacks("the errors", self.last_err, needle)
+}
+
+///|
+fn is_ascii_digit(c : Char) -> Bool {
+  c >= '0' && c <= '9'
+}
+
+///|
+fn Ctx::found(self : Ctx, expected : Array[String]) -> Unit raise CheckFailed {
+  let actual : Array[String] = []
+  for raw_line in self.last_out.split("\n") {
+    let line = raw_line.trim_end(chars="\r").to_owned()
+    match line.find(":") {
+      Some(colon) => {
+        let path = line[:colon].to_owned()
+        let rest = line[colon + 1:].to_owned()
+        if !path.contains(" ") &&
+          path.has_suffix(".ml") &&
+          !rest.is_empty() &&
+          is_ascii_digit(rest.iter().next().unwrap()) {
+          actual.push(path)
+        }
+      }
+      None => ()
+    }
+  }
+  if actual != expected {
+    let exp_s = expected.join("\n")
+    let act_s = actual.join("\n")
+    raise CheckFailed(
+      "findings in other files than expected:\n--- expected ---\n\{exp_s}\n--- actual ---\n\{act_s}",
+    )
+  }
+}
+
+///|
+async fn Ctx::same(self : Ctx, expected : Int32, args : Array[String]) -> Unit {
+  let joined = args.join(" ")
+  self.expect(expected, ["scan", "--jobs", "1", ..args])
+  let out1 = self.last_out
+  let err1 = self.last_err
+  for jobs in ["2", "5", "100"] {
+    self.expect(expected, ["scan", "--jobs", jobs, ..args])
+    if self.last_out != out1 {
+      raise CheckFailed(
+        "stdout differed between --jobs 1 and --jobs \{jobs} for \{joined}",
+      )
+    }
+    if self.last_err != err1 {
+      raise CheckFailed(
+        "stderr differed between --jobs 1 and --jobs \{jobs} for \{joined}",
+      )
+    }
+  }
+  self.expect(expected, ["scan", ..args])
+  if self.last_out != out1 {
+    raise CheckFailed(
+      "stdout differed between --jobs 1 and default jobs for \{joined}",
+    )
+  }
+  if self.last_err != err1 {
+    raise CheckFailed(
+      "stderr differed between --jobs 1 and default jobs for \{joined}",
+    )
+  }
+}
+
+///|
+async fn require_file_eq(a : String, b : String) -> Unit {
+  let ba = @fs.read_binary(a)
+  let bb = @fs.read_binary(b)
+  if ba != bb {
+    raise CheckFailed("files differ: \{a} vs \{b}")
+  }
+}
+
+///|
+async fn require_file_text_eq(path : String, expected : String) -> Unit {
+  let actual = @fs.read_text(path)
+  if actual != expected {
+    raise CheckFailed(
+      "unexpected content in \{path}:\n--- expected ---\n\{expected}\n--- actual ---\n\{actual}",
+    )
+  }
+}
+
+///|
+fn extract_jobs_prefixes(text : String) -> Array[String] {
+  let out : Array[String] = []
+  for raw_line in text.split("\n") {
+    let line = raw_line.trim_end(chars="\r").to_owned()
+    if line.has_prefix("jobs/") {
+      let mut end = 5
+      while end < line.length() {
+        let ch = line.code_unit_at(end).to_int()
+        if ch >= '0'.to_int() && ch <= '9'.to_int() {
+          end += 1
+        } else {
+          break
+        }
+      }
+      out.push(line[:end].to_owned())
+    }
+  }
+  out
+}
+
+///|
+fn uniq_consecutive(items : Array[String]) -> Array[String] {
+  let out : Array[String] = []
+  for item in items {
+    if out.is_empty() || out[out.length() - 1] != item {
+      out.push(item)
+    }
+  }
+  out
+}
+
+///|
+async fn check_target(root : String, target : Target) -> Unit {
+  let (mode_name, lint, program, worker) = match target {
+    Native => {
+      ignore(
+        @process.run(
+          "moon",
+          [
+            "build", "--target", "native", "--release", "lint/cmd/treesitter-lint",
+          ],
+          cwd=root,
+          accepted_exit_code=code => code == 0,
+        ),
+      )
+      let exe = "\{root}/_build/native/release/build/moonbit-community/treesitter-lint/cmd/treesitter-lint/treesitter-lint.exe"
+      ("native", exe, exe, "--parallel-worker")
+    }
+    Wasm => {
+      ignore(
+        @process.run(
+          "moon",
+          ["build", "--target", "wasm", "--release", "sgrep"],
+          cwd=root,
+          accepted_exit_code=code => code == 0,
+        ),
+      )
+      let wasm = "\{root}/_build/wasm/release/build/moonbit-community/sgrep/sgrep.wasm"
+      let moonrun = find_in_path("moonrun")
+      ("wasm", wasm, moonrun, "\{wasm} -- --parallel-worker")
+    }
+  }
+
+  let rules_dir = "\{root}/lint/tests/ocaml"
+  let version = read_version("\{root}/lint/moon.mod")
+
+  @async.with_task_group(group => {
+    let work = @fs.tmpdir(prefix="treesitter-lint-")
+    group.add_defer(() => {
+      @fs.remove(work, recursive=true, allow_missing=true) catch {
+        _ => ()
+      }
+    })
+    let ctx : Ctx = {
+      target,
+      lint,
+      program,
+      work,
+      runner: Direct,
+      last_out: "",
+      last_err: "",
+    }
+
+    // Run rule tests.
+    match target {
+      Native =>
+        ignore(
+          @process.run(lint, ["test", "\{root}/lint/tests"], cwd=root, accepted_exit_code=code => {
+            code == 0
+          }),
+        )
+      Wasm =>
+        ignore(
+          @process.run(
+            program,
+            [lint, "--", "test", "\{root}/lint/tests"],
+            cwd=root,
+            accepted_exit_code=code => code == 0,
+          ),
+        )
+    }
+
+    @fs.mkdir("\{work}/src/_build", recursive=true, allow_existing=true)
+    @fs.mkdir("\{work}/broken", recursive=true, allow_existing=true)
+    write_text(
+      "\{work}/src/a.ml",
+      "let a = [1] @ b\nlet é = [2] @ f ([3] @ c)\n",
+    )
+    write_text("\{work}/src/a.mli", "val a : int\n")
+    write_text("\{work}/src/_build/a.ml", "let a = [1] @ b\n")
+    write_text("\{work}/broken/a.ml", "let = = [1] @ b\n")
+    copy_file("\{rules_dir}/simplify.yaml", "\{work}/rules.yaml")
+
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "src"])
+    ctx.contains_out(
+      "src/a.ml:2:9: info: Use `::` instead of `@` with one element [append-singleton]",
+    )
+    ctx.contains_err("3 findings from 3 rules in 2 files")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--json", "src"])
+    ctx.contains_out("\"check_id\": \"append-singleton\"")
+    ctx.expect(0, ["scan", "-l", "ocaml", "-e", "nothing", "src"])
+    ctx.expect(1, ["scan", "-l", "ocaml", "-e", "[$X]", "src"])
+    ctx.contains_out("src/a.ml:1:9")
+
+    // Each rule runs on the files of its language.
+    @fs.mkdir("\{work}/mixed", recursive=true, allow_existing=true)
+    copy_file("\{work}/src/a.ml", "\{work}/mixed/a.ml")
+    write_text("\{work}/mixed/a.mbt", "fn main {\n  println([1])\n}\n")
+    write_text(
+      "\{work}/mixed/pkg.mbti",
+      "package \"a/b\"\n\npub fn f(Int) -> Unit\n",
+    )
+    write_text("\{work}/mixed/a.mbtx", "fn main {\n  println(2)\n}\n")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "mixed"])
+    ctx.contains_err("3 findings from 3 rules in 1 file")
+    ctx.expect(1, ["scan", "-l", "moonbit", "-e", "println($X)", "mixed"])
+    ctx.contains_err("2 findings from 1 rule in 3 files")
+    ctx.contains_out("mixed/a.mbt:2:3")
+    ctx.contains_out("mixed/a.mbtx:2:3")
+    ctx.expect(1, ["scan", "-l", "mbt", "-e", "fn $F(...) -> Unit", "mixed"])
+    ctx.contains_out("mixed/pkg.mbti:3:1")
+    ctx.expect(2, ["scan", "-l", "moonbit", "-e", "println(", "mixed"])
+    write_text(
+      "\{work}/println.yaml",
+      (
+        #|rules:
+        #|  - id: println
+        #|    message: println
+        #|    severity: INFO
+        #|    languages: [moonbit]
+        #|    pattern: println($X)
+        #|
+      ),
+    )
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "-c", "println.yaml", "mixed"])
+    ctx.contains_err("5 findings from 4 rules in 4 files")
+
+    // A file of a language without rules is not even read: its syntax errors and
+    // its size do not matter.
+    @fs.mkdir("\{work}/other", recursive=true, allow_existing=true)
+    write_text("\{work}/other/a.ml", "let a = b\n")
+    write_text("\{work}/other/a.mbt", "fn main { let = }\n")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--strict", "other"])
+    ctx.contains_err("0 findings from 3 rules in 1 file")
+    ctx.lacks_err("a.mbt")
+    ctx.expect(0, [
+      "scan", "-c", "rules.yaml", "--max-target-bytes", "12", "other",
+    ])
+    ctx.lacks_err("skipped")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--exclude", "*.mbt", "other"])
+    ctx.lacks_err("left out")
+    // It is when there are rules for both.
+    ctx.expect(2, [
+      "scan", "-c", "rules.yaml", "-c", "println.yaml", "--strict", "other",
+    ])
+    ctx.contains_err("other/a.mbt:1:11: warning: syntax error")
+    // The other way round.
+    write_text("\{work}/other/a.ml", "let = = b\n")
+    write_text("\{work}/other/a.mbt", "fn main {\n  println(1)\n}\n")
+    ctx.expect(1, [
+      "scan", "-l", "moonbit", "-e", "println($X)", "--strict", "other",
+    ])
+    ctx.contains_err("1 finding from 1 rule in 1 file")
+    ctx.lacks_err("a.ml")
+    // A file given by name is listed, and not read either: this one is broken.
+    ctx.expect(0, [
+      "scan", "-l", "moonbit", "-e", "println($X)", "--strict", "other/a.ml",
+    ])
+    ctx.contains_err("0 findings from 1 rule in 0 files; skipped 1 file")
+    ctx.contains_err("skipped other/a.ml: no rule for `ocaml`")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--json", "other/a.mbt"])
+    ctx.contains_out("\"path\": \"other/a.mbt\"")
+    write_text("\{work}/other/a.txt", "a\n")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "other/a.txt"])
+    ctx.contains_err("skipped other/a.txt: unknown language")
+
+    // Incomplete results.
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "broken"])
+    ctx.contains_err("broken/a.ml:1:5: warning: syntax error")
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--strict", "broken"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "missing"])
+    ctx.contains_err("missing: error: No such file or directory")
+    ctx.expect(2, ["scan", "-c", "missing.yaml", "src"])
+    ctx.expect(2, ["scan", "src"])
+    ctx.expect(2, ["scan", "--json", "-l", "ocaml", "-e", "((", "src"])
+    ctx.contains_out("\"type\": \"Usage error\"")
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--max-steps", "0", "src"])
+    ctx.expect(2, ["scan", "-l", "cobol", "-e", "x", "src"])
+    ctx.expect(2, ["scan", "-l", "ocaml", "-e", "((", "src"])
+    ctx.expect(2, [
+      "scan", "-l", "ocaml", "-e", "[...; $X; ...] @ $Y", "--max-steps", "3", "src",
+    ])
+    ctx.contains_err("took more than 3 steps")
+
+    // Many matches inside many others: each needs a few steps, not one for each
+    // of the others.
+    let many_buf = StringBuilder()
+    for i = 0; i < 1000; i = i + 1 {
+      ignore(i)
+      many_buf.write_string(
+        "let f x = match x with Some y -> List.length y = 0 | None -> List.length x = 0\n",
+      )
+    }
+    write_text("\{work}/many.ml", many_buf.to_string())
+    write_text(
+      "\{work}/many.yaml",
+      (
+        #|rules:
+        #|  - id: inside
+        #|    message: inside
+        #|    severity: INFO
+        #|    languages: [ocaml]
+        #|    patterns:
+        #|      - pattern: List.length $X = 0
+        #|      - pattern-inside: match $Y with Some $Z -> ... | None -> ...
+        #|  - id: not-inside
+        #|    message: not inside
+        #|    severity: INFO
+        #|    languages: [ocaml]
+        #|    patterns:
+        #|      - pattern: List.length $X = 0
+        #|      - pattern-not-inside: let g = ...
+        #|      - pattern-not: List.length y = 0
+        #|      - pattern-not-inside: List.length y
+        #|
+      ),
+    )
+    ctx.expect(1, [
+      "scan", "-c", "many.yaml", "--max-steps", "200000", "many.ml",
+    ])
+    ctx.contains_err("3000 findings from 2 rules in 1 file")
+    let rules_text = @fs.read_text("\{work}/rules.yaml")
+    write_text(
+      "\{work}/unsupported.yaml",
+      rules_text.replace_all(old="pattern: \"[", new="options: \"["),
+    )
+    ctx.expect(2, ["scan", "-c", "unsupported.yaml", "src"])
+    ctx.contains_err("`options` is not supported")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--max-target-bytes", "5", "src"])
+    ctx.contains_err("larger than 5 bytes")
+
+    // A bad command line.
+    ctx.expect(2, [])
+    ctx.contains_err("Usage: treesitter-lint <command>")
+    ctx.expect(2, ["unknown"])
+    ctx.expect(2, ["scan", "--unknown"])
+    ctx.expect(2, ["scan", "-c"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "-l", "ocaml", "-e", "x", "src"])
+    ctx.expect(2, ["scan", "-e", "x", "src"])
+    ctx.expect(2, ["scan", "-l", "ocaml", "src"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--dryrun", "src"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "-o", "a", "-o", "b", "src"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--max-steps", "x", "src"])
+    ctx.expect(0, ["--help"])
+    ctx.contains_out("Check rules against annotated files")
+    ctx.expect(0, ["scan", "--help"])
+    ctx.contains_out("--config <config>")
+
+    // What to check. The files of a project: a repository with ignore files.
+    for
+      sub in [
+        "repo/.git", "repo/src/gen", "repo/src/ppx", "repo/vendor", "repo/bench",
+        "repo/lib/test",
+      ] {
+      @fs.mkdir("\{work}/\{sub}", recursive=true, allow_existing=true)
+    }
+    for
+      f in [
+        "src/a", "src/b_test", "src/gen/a", "src/ppx/a", "vendor/a", "bench/a", "lib/a",
+        "lib/test/a",
+      ] {
+      write_text("\{work}/repo/\{f}.ml", "let a = [1] @ b\n")
+    }
+    write_text("\{work}/repo/.gitignore", "vendor/\n")
+    write_text(
+      "\{work}/repo/.semgrepignore",
+      "# generated\n:include more.txt\n*_test.ml\n**/test/\n",
+    )
+    write_text("\{work}/repo/more.txt", "/bench\n")
+    write_text("\{work}/repo/src/.semgrepignore", "/gen\n")
+
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo"])
+    ctx.found(["repo/lib/a.ml", "repo/src/a.ml", "repo/src/ppx/a.ml"])
+    ctx.contains_err("left out 5 paths by ignore files or --exclude")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--no-git-ignore", "repo"])
+    ctx.found([
+      "repo/lib/a.ml", "repo/src/a.ml", "repo/src/ppx/a.ml", "repo/vendor/a.ml",
+    ])
+    ctx.expect(1, [
+      "scan", "-c", "rules.yaml", "--exclude", "ppx", "--exclude", "/lib/*.ml", "repo",
+    ])
+    ctx.found(["repo/src/a.ml"])
+    // The ignore files around a directory count, but not for a file given by name.
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/src"])
+    ctx.found(["repo/src/a.ml", "repo/src/ppx/a.ml"])
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "repo/vendor", "repo/src/gen"])
+    ctx.contains_err("left out 2 paths")
+    ctx.expect(1, [
+      "scan", "-c", "rules.yaml", "repo/src/b_test.ml", "repo/vendor/a.ml",
+    ])
+    ctx.found(["repo/src/b_test.ml", "repo/vendor/a.ml"])
+    ctx.expect(0, [
+      "scan", "-c", "rules.yaml", "--exclude", "*_test.ml", "repo/src/b_test.ml",
+    ])
+    // What is excluded is not even looked into.
+    write_text("\{work}/repo/bench/.semgrepignore", ":unknown\n")
+    ctx.expect(0, [
+      "scan", "-c", "rules.yaml", "--exclude", "/bench", "repo/bench",
+    ])
+    @fs.remove("\{work}/repo/bench/.semgrepignore")
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--exclude", "/", "repo"])
+    ctx.contains_err("is empty")
+    write_text("\{work}/repo/lib/.semgrepignore", ":unknown\n")
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "repo"])
+    ctx.contains_err("unknown directive")
+    // An included file counts where it is included.
+    write_text("\{work}/repo/lib/.semgrepignore", "*.ml\n:include keep.txt\n")
+    write_text("\{work}/repo/lib/keep.txt", "!a.ml\n")
+    write_text("\{work}/repo/lib/b.ml", "let a = [1] @ b\n")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+    ctx.found(["repo/lib/a.ml"])
+    // Also when that is the .gitignore, which may be missing.
+    write_text(
+      "\{work}/repo/lib/.semgrepignore",
+      "!b.ml\n:include .gitignore\n",
+    )
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+    ctx.found(["repo/lib/a.ml", "repo/lib/b.ml"])
+    write_text("\{work}/repo/lib/.gitignore", "b.ml\n")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+    ctx.found(["repo/lib/a.ml"])
+    for line in [":include ", ":include"] {
+      write_text("\{work}/repo/lib/.semgrepignore", "\{line}\n")
+      ctx.expect(2, ["scan", "-c", "rules.yaml", "repo/lib"])
+      ctx.contains_err("`:include` without a file")
+    }
+    // Reading these would never end.
+    ignore(
+      @process.run("mkfifo", ["pipe"], cwd=work, accepted_exit_code=code => {
+        code == 0
+      }),
+    )
+    for file in ["/dev/zero", "../../pipe"] {
+      @fs.remove("\{work}/repo/lib/.semgrepignore", allow_missing=true)
+      @fs.symlink(target=file, "\{work}/repo/lib/.semgrepignore")
+      ctx.expect(2, ["scan", "-c", "rules.yaml", "repo/lib"])
+      ctx.contains_err("not a regular file")
+    }
+    @fs.remove("\{work}/repo/lib/.semgrepignore")
+    @fs.remove("\{work}/pipe")
+    write_text(
+      "\{work}/repo/lib/.semgrepignore",
+      ":include ../../../../../../../../../../../../dev/zero\n",
+    )
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "repo/lib"])
+    // --no-git-ignore is also about a .gitignore somewhere else.
+    write_text(
+      "\{work}/repo/lib/.semgrepignore",
+      ":include ../lib/.gitignore\n",
+    )
+    write_text("\{work}/repo/lib/.gitignore", "b.ml\n")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--no-git-ignore", "repo/lib"])
+    ctx.found(["repo/lib/a.ml", "repo/lib/b.ml"])
+    // Git does not read a .gitignore that is a link.
+    @fs.rename(
+      "\{work}/repo/lib/.gitignore",
+      "\{work}/repo/lib/patterns",
+      replace=true,
+    )
+    @fs.symlink(target="patterns", "\{work}/repo/lib/.gitignore")
+    write_text("\{work}/repo/lib/.semgrepignore", "")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+    ctx.found(["repo/lib/a.ml", "repo/lib/b.ml"])
+    @fs.remove("\{work}/repo/lib/.gitignore")
+    @fs.remove("\{work}/repo/lib/patterns")
+    // A byte order mark is not part of the first pattern.
+    for file in [".gitignore", ".semgrepignore"] {
+      @fs.remove("\{work}/repo/lib/.semgrepignore", allow_missing=true)
+      write_text("\{work}/repo/lib/\{file}", "\u{feff}b.ml\n")
+      ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+      ctx.found(["repo/lib/a.ml"])
+      write_text("\{work}/repo/lib/.gitignore", "")
+      if !@fs.exists("\{work}/repo/lib/.semgrepignore") {
+        write_text("\{work}/repo/lib/.semgrepignore", "")
+      }
+    }
+    // A `:` is nothing special in a .gitignore.
+    write_text("\{work}/repo/lib/.semgrepignore", ":include\t.gitignore\n")
+    write_text("\{work}/repo/lib/.gitignore", ":a\nb.ml\n")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "repo/lib"])
+    ctx.found(["repo/lib/a.ml"])
+    @fs.remove("\{work}/repo/lib/.semgrepignore")
+    @fs.remove("\{work}/repo/lib/.gitignore")
+    @fs.remove("\{work}/repo/lib/b.ml")
+
+    // `paths` of rules are relative to the repository, wherever the scan starts.
+    write_text(
+      "\{work}/paths.yaml",
+      (
+        #|rules:
+        #|  - id: append
+        #|    message: append
+        #|    severity: INFO
+        #|    languages: [ocaml]
+        #|    pattern: "[$X] @ $L"
+        #|    paths:
+        #|      include: [/src]
+        #|      exclude: ["/src/ppx/**"]
+        #|
+      ),
+    )
+    ctx.expect(1, ["scan", "-c", "paths.yaml", "repo"])
+    ctx.found(["repo/src/a.ml"])
+    ctx.expect(
+      1,
+      ["scan", "-c", "../../paths.yaml", "."],
+      cwd="\{work}/repo/src",
+    )
+    ctx.found(["a.ml"])
+    ctx.expect(0, ["scan", "-c", "paths.yaml", "repo/src/ppx/a.ml"])
+    // Without a repository each path is a root, and one of them is enough.
+    @fs.mkdir("\{work}/plain/src", recursive=true, allow_existing=true)
+    copy_file("\{work}/repo/src/a.ml", "\{work}/plain/src/a.ml")
+    ctx.expect(
+      1,
+      ["scan", "-c", "../paths.yaml", "src", "."],
+      cwd="\{work}/plain",
+    )
+    ctx.found(["src/a.ml"])
+    ctx.expect(
+      1,
+      ["scan", "-c", "../paths.yaml", ".", "src"],
+      cwd="\{work}/plain",
+    )
+    ctx.found(["src/a.ml"])
+    @fs.remove("\{work}/plain", recursive=true)
+    // A file that is not for any rule is not even read.
+    write_text("\{work}/repo/lib/broken.ml", "let = =\n")
+    ctx.expect(1, ["scan", "-c", "paths.yaml", "--strict", "repo"])
+    // Nor when only rules for another language would take it.
+    ctx.expect(1, [
+      "scan", "-c", "paths.yaml", "-c", "println.yaml", "--strict", "repo",
+    ])
+    @fs.remove("\{work}/repo/lib/broken.ml")
+
+    // Results in a file.
+    ctx.expect(1, [
+      "scan", "-c", "rules.yaml", "--json", "--output", "report.json", "src",
+    ])
+    check_contains(
+      "report.json",
+      @fs.read_text("\{work}/report.json"),
+      "\"check_id\": \"append-singleton\"",
+    )
+    if !ctx.last_out.is_empty() {
+      raise CheckFailed("expected empty stdout when --output is used")
+    }
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "-o", "report.txt", "src"])
+    check_contains(
+      "report.txt",
+      @fs.read_text("\{work}/report.txt"),
+      "[append-singleton]",
+    )
+    copy_file("\{work}/report.txt", "\{work}/before.txt")
+    ctx.expect(2, [
+      "scan", "-c", "rules.yaml", "-o", "report.txt", "--exclude", "/", "src",
+    ])
+    require_file_eq("\{work}/report.txt", "\{work}/before.txt")
+    ctx.expect(2, [
+      "scan", "-c", "rules.yaml", "-o", "missing/report.txt", "src",
+    ])
+    ctx.contains_err("missing/report.txt: error: No such file or directory")
+
+    ctx.expect(0, ["--version"])
+    ctx.contains_out(" \{version}")
+
+    // Several files at a time: the results are the same, in the same order.
+    @fs.mkdir("\{work}/jobs", recursive=true, allow_existing=true)
+    for i = 0; i < 40; i = i + 1 {
+      write_text("\{work}/jobs/\{i}.ml", "let a = [\{i}] @ b\n")
+    }
+    write_text("\{work}/jobs/7.ml", "let = = [1] @ b\n")
+    let zeros = String::make(80, '0')
+    write_text("\{work}/jobs/8.ml", "let a = 1 (* \{zeros} *)\n")
+    write_text(
+      "\{work}/numbers.yaml",
+      (
+        #|rules:
+        #|  - id: numbers
+        #|    message: numbers of $X
+        #|    severity: INFO
+        #|    languages: [ocaml]
+        #|    pattern: "[$X] @ $L"
+        #|    fix: "$X :: $L"
+        #|    metadata: {a: 1.50, b: 12345678901234567890, c: [1e3, "\u00e9"]}
+        #|
+      ),
+    )
+
+    ctx.same(1, [
+      "-c", "rules.yaml", "-c", "numbers.yaml", "--max-target-bytes", "60", "jobs",
+      "jobs/8.ml", "other/a.txt",
+    ])
+    ctx.contains_err("jobs/7.ml:1:5: warning: syntax error")
+    ctx.contains_err("skipped jobs/8.ml: larger than 60 bytes")
+    ctx.contains_err("skipped other/a.txt: unknown language")
+    ctx.same(1, [
+      "-c", "rules.yaml", "-c", "numbers.yaml", "--max-target-bytes", "60", "--json",
+      "jobs", "jobs/8.ml", "other/a.txt",
+    ])
+    ctx.contains_out("\"b\": 12345678901234567890")
+    ctx.same(2, ["-c", "numbers.yaml", "--max-steps", "3", "jobs"])
+    ctx.same(2, ["-c", "rules.yaml", "--strict", "jobs"])
+    ctx.same(1, ["-l", "ocaml", "-e", "[$X] @ $L", "jobs"])
+    ctx.same(1, ["-c", "numbers.yaml", "--autofix", "--dryrun", "jobs"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--jobs", "0", "jobs"])
+    ctx.expect(2, ["scan", "-c", "rules.yaml", "--jobs", "x", "jobs"])
+
+    // The rules can come from a pipe, which can be read only once.
+    ignore(
+      @process.run("mkfifo", ["rules.fifo"], cwd=work, accepted_exit_code=code => {
+        code == 0
+      }),
+    )
+    @async.with_task_group(fifo_group => {
+      let writer = fifo_group.spawn(() => {
+        ignore(
+          @process.run(
+            "sh",
+            ["-c", "cat numbers.yaml > rules.fifo"],
+            cwd=work,
+            accepted_exit_code=code => code == 0,
+          ),
+        )
+      })
+      ctx.expect(1, ["scan", "--jobs", "3", "-c", "rules.fifo", "jobs"])
+      writer.wait()
+    })
+    ctx.contains_err("38 findings from 1 rule in 40 files")
+
+    // Run the linter so that its workers are another program.
+    @fs.mkdir("\{work}/bin", recursive=true, allow_existing=true)
+    write_script(
+      "\{work}/counted",
+      "#!/bin/sh\necho \"$*\" >> \"\{work}/started\"\nexec \"\{program}\" \"$@\"\n",
+    )
+    ctx.runner = Override("\{work}/counted")
+    ctx.expect(1, ["scan", "--jobs", "3", "-c", "numbers.yaml", "jobs"])
+    require_file_text_eq("\{work}/started", "\{worker}\n\{worker}\n\{worker}\n")
+
+    // When that is another program, or one that is not there, it does all by itself.
+    ctx.runner = Override("\{work}/not-there")
+    ctx.same(1, ["-c", "numbers.yaml", "jobs"])
+    write_script("\{work}/another", "#!/bin/sh\necho hello\n")
+    ctx.runner = Override("\{work}/another")
+    ctx.same(1, ["-c", "numbers.yaml", "jobs"])
+
+    // What a worker says first, and when it is ready (parallel/message.mbt).
+    write_text("\{work}/greeting", "\u{1e}\"moonbit-community/parallel 1\"\n")
+    // One that ends in the middle costs the file it was at, and is replaced.
+    write_script(
+      "\{work}/failing",
+      "#!/bin/sh\ncat \"\{work}/greeting\"\nread -r rules\ncat \"\{work}/greeting\"\nread -r file\n: > \"\{work}/failed\"\nexit 3\n",
+    )
+    ctx.runner = Override("\{work}/failing")
+    ctx.expect(2, [
+      "scan", "--jobs", "2", "-c", "numbers.yaml", "jobs/1.ml", "jobs/2.ml", "jobs/3.ml",
+    ])
+    ctx.contains_err("jobs/1.ml: error: its process exited with status 3")
+    ctx.contains_err("jobs/3.ml: error: its process exited with status 3")
+    ctx.contains_err("0 findings from 1 rule in 0 files")
+
+    // The others go on, and the order stays: only the first one fails here.
+    write_script(
+      "\{work}/once",
+      "#!/bin/sh\n# Not with mkdir: that of uutils succeeds for two at the same time.\nif (set -C; : > \"\{work}/once.lock\") 2> /dev/null; then exec \"\{work}/failing\"; fi\n# Leave a file for it.\nwhile [ ! -e \"\{work}/failed\" ]; do sleep 0.1; done\nexec \"\{program}\" \"$@\"\n",
+    )
+    @fs.remove("\{work}/failed")
+    ctx.runner = Override("\{work}/once")
+    ctx.expect(2, [
+      "scan", "--jobs", "2", "-c", "numbers.yaml", "jobs/0.ml", "jobs/1.ml", "jobs/2.ml",
+      "jobs/3.ml", "jobs/4.ml", "jobs/5.ml", "jobs/6.ml", "jobs/7.ml", "jobs/8.ml",
+      "jobs/9.ml",
+    ])
+    ctx.contains_err("exited with status 3")
+    ctx.contains_err(" in 9 files")
+    let prefixes = extract_jobs_prefixes(ctx.last_out)
+    let dedup = uniq_consecutive(prefixes)
+    let sorted = prefixes.copy()
+    sorted.sort()
+    let sorted_dedup = uniq_consecutive(sorted)
+    if dedup != sorted_dedup {
+      raise CheckFailed(
+        "parallel output was not ordered or grouped by file:\n\{ctx.last_out}",
+      )
+    }
+
+    // One that ends before it has read the rules is not used.
+    write_script("\{work}/early", "#!/bin/sh\ncat \"\{work}/greeting\"\n")
+    ctx.runner = Override("\{work}/early")
+    ctx.same(1, ["-c", "numbers.yaml", "jobs"])
+
+    // One that goes on without an answer is ended.
+    write_script(
+      "\{work}/silent",
+      "#!/bin/sh\ncat \"\{work}/greeting\"\nread -r rules\ncat \"\{work}/greeting\"\nread -r file\nexec sleep 60 > /dev/null\n",
+    )
+    ctx.runner = Override("\{work}/silent")
+    ctx.expect(2, [
+      "scan", "--jobs", "2", "-c", "numbers.yaml", "jobs/1.ml", "jobs/2.ml",
+    ])
+    ctx.contains_err("jobs/2.ml: error: its process gave no answer")
+
+    ctx.runner = Direct
+    // Fixing goes on in one process, as here where both paths are one file.
+    write_text("\{work}/jobs/0.ml", "let a = [1] @ ([2] @ b)\n")
+    @fs.symlink(target="0.ml", "\{work}/jobs/00.ml")
+    ctx.expect(1, [
+      "scan", "--jobs", "8", "-c", "numbers.yaml", "--autofix", "jobs",
+    ])
+    require_file_text_eq("\{work}/jobs/0.ml", "let a = 1 :: (2 :: b)\n")
+
+    // Fixes: nested ones take two runs.
+    copy_file("\{work}/src/a.ml", "\{work}/before.ml")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--autofix", "--dryrun", "src"])
+    require_file_eq("\{work}/src/a.ml", "\{work}/before.ml")
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--autofix", "src"])
+    ctx.expect(1, ["scan", "-c", "rules.yaml", "--autofix", "src"])
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "src"])
+    require_file_text_eq(
+      "\{work}/src/a.ml",
+      "let a = 1 :: b\nlet é = 2 :: f (3 :: c)\n",
+    )
+
+    // --disable-nosem also applies to fixes.
+    write_text("\{work}/nosem.ml", "let a = [1] @ b (* nosemgrep *)\n")
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--autofix", "nosem.ml"])
+    ctx.expect(1, [
+      "scan", "-c", "rules.yaml", "--autofix", "--disable-nosem", "nosem.ml",
+    ])
+    ctx.expect(0, ["scan", "-c", "rules.yaml", "--disable-nosem", "nosem.ml"])
+
+    // A failing rule test, and one about an unknown rule.
+    write_text(
+      "\{work}/rules.ml",
+      "(* ruleid: append-singleton *)\nlet a = b\n",
+    )
+    ctx.expect(1, ["test", "rules.yaml"])
+    ctx.contains_out("annotated with `ruleid`, but not reported")
+    write_text("\{work}/rules.ml", "(* ruleid: unknown *)\nlet a = b\n")
+    ctx.expect(2, ["test", "rules.yaml"])
+  })
+
+  println("lint check passed (\{mode_name})")
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let args = @env.args()
+  let targets : Array[Target] = if args.length() <= 1 {
+    [Native, Wasm]
+  } else if args.length() == 2 {
+    match args[1] {
+      "native" => [Native]
+      "wasm" => [Wasm]
+      "--help" | "-h" => {
+        println("usage: moon run tools/lint/check.mbtx [-- native|wasm]")
+        return
+      }
+      _ => {
+        @stdio.stderr.text.write_string(
+          "usage: moon run tools/lint/check.mbtx [-- native|wasm]\n",
+        )
+        @env.exit(2)
+      }
+    }
+  } else {
+    @stdio.stderr.text.write_string(
+      "usage: moon run tools/lint/check.mbtx [-- native|wasm]\n",
+    )
+    @env.exit(2)
+  }
+  for target in targets {
+    check_target(root, target) catch {
+      CheckFailed(msg) => {
+        @stdio.stderr.text.write_string("\{msg}\n")
+        @env.exit(1)
+      }
+      @process.CommandFailed(code, ..) => @env.exit(code)
+      e => raise e
+    }
+  }
+}

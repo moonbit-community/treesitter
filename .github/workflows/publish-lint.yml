@@ -25,8 +25,8 @@ jobs:
       - run: moon update
       - name: Validate release
         run: |
-          sh tools/parallel_check.sh
-          sh tools/lint/check.sh
+          moon run tools/parallel_check.mbtx
+          moon run tools/lint/check.mbtx
       - name: Publish
         env:
           MOONCAKES_CREDENTIALS: ${{ secrets.MOONCAKES_MOONBIT_COMMUNITY_TOKEN || secrets.MOONCAKES_TOKEN }}

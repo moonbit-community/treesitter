@@ -1,0 +1,82 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Run the OCaml rules of semgrep-rules against their own annotated files. The
+// repository is fetched into .repos: its licence (Semgrep Rules License v1.0)
+// does not allow a copy here.
+//
+// Usage: moon run tools/lint/semgrep_rules.mbtx
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @env.current_dir().unwrap_or(".")
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return @env.current_dir().unwrap_or(".")
+    }
+  }
+  @env.current_dir().unwrap_or(".")
+}
+
+///|
+async fn run_checked(cwd : String, cmd : String, args : Array[String]) -> Unit {
+  ignore(
+    @process.run(cmd, args, cwd~, accepted_exit_code=code => code == 0) catch {
+      @process.CommandFailed(code, ..) => @env.exit(code)
+      e => raise e
+    },
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() > 1 {
+    if args[1] == "--help" || args[1] == "-h" {
+      println("usage: moon run tools/lint/semgrep_rules.mbtx")
+      return
+    }
+    @stdio.stderr.text.write_string(
+      "usage: moon run tools/lint/semgrep_rules.mbtx\n",
+    )
+    @env.exit(2)
+  }
+  let root = find_repo_root()
+  let revision = "bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3"
+  let rules = "\{root}/.repos/semgrep-rules"
+  if !@fs.exists("\{rules}/.git") {
+    run_checked(root, "git", [
+      "clone", "--quiet", "--filter=blob:none", "--no-checkout", "https://github.com/semgrep/semgrep-rules",
+      rules,
+    ])
+  }
+  let has_commit = @process.run(
+    "git",
+    ["-C", rules, "cat-file", "-e", "\{revision}^{commit}"],
+    cwd=root,
+    stderr=Discard,
+    accepted_exit_code=fn(_) { true },
+  )
+  if has_commit.exit_code != 0 {
+    run_checked(root, "git", [
+      "-C", rules, "fetch", "--quiet", "origin", revision,
+    ])
+  }
+  run_checked(root, "git", ["-C", rules, "sparse-checkout", "set", "ocaml"])
+  run_checked(root, "git", ["-C", rules, "checkout", "--quiet", revision])
+  run_checked(root, "moon", [
+    "build", "--target", "native", "--release", "lint/cmd/treesitter-lint",
+  ])
+  let lint_exe = "\{root}/_build/native/release/build/moonbit-community/treesitter-lint/cmd/treesitter-lint/treesitter-lint.exe"
+  run_checked(root, lint_exe, ["test", "\{rules}/ocaml"])
+}

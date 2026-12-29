@@ -81,4 +81,4 @@ jobs:
             v=$(sed -n 's/^version = "\(.*\)"/\1/p' grammars/$m/moon.mod)
             mods="$mods moonbit-community/tree-sitter-$m@$v"
           done
-          python3 tools/check_registry.py "$core" $mods
+          moon run tools/check_registry.mbtx -- "$core" $mods

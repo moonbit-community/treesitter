@@ -22,11 +22,11 @@ generated tables.
 | `cli`, `loader`, `config`, `cmd/treesitter` | `crates/cli`, `crates/loader`, `crates/config` | 1,148 command lines identical to the upstream CLI |
 
 CI runs all tests, the ported suites included, on WebAssembly
-(`tools/check.sh wasm`) and, unless a pull request is only about the linter or
-documentation, those of the other backends (`tools/check.sh js`; the native ones
+(`moon run tools/check.mbtx -- wasm`) and, unless a pull request is only about the linter or
+documentation, those of the other backends (`moon run tools/check.mbtx -- js`; the native ones
 in the oracle, on Linux) and the whole differential oracle against a fresh build
 of the pinned upstream (`tools/oracle/oracle_setup.sh`, `tools/oracle/oracle.sh`,
-`tools/oracle/diff_cli.sh`). The native checks (`tools/check.sh native`) run
+`tools/oracle/diff_cli.sh`). The native checks (`moon run tools/check.mbtx -- native`) run
 every night on Linux and macOS, and by hand (`gh workflow run nightly.yml`).
 
 ## Remaining

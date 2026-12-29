@@ -1,7 +1,7 @@
 // The checks that need real workers, which tests cannot start: they are not a
 // program with a `main` of its own. Run them with
 //
-//   sh tools/parallel_check.sh
+//   moon run tools/parallel_check.mbtx
 
 ///|
 #derive(ToJson, @json.FromJson)

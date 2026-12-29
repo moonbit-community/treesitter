@@ -71,5 +71,5 @@ async test "count words" {
   does not know, raise an error.
 - More kinds of `ItemFailure` can come: a `match` needs a case for the others.
 
-The checks run on Linux and macOS (`sh tools/parallel_check.sh`), but not on
+The checks run on Linux and macOS (`moon run tools/parallel_check.mbtx`), but not on
 Windows.
