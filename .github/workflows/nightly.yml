@@ -32,4 +32,4 @@ jobs:
       - run: moon version --all
       - run: moon update
       - name: Check the native tests, CLI and linter
-        run: sh tools/check.sh native
+        run: moon run tools/check.mbtx -- native

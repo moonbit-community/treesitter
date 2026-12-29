@@ -1,0 +1,276 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Type-check every backend, run the test suites and exercise the CLI on the
+// examples. The differential checks against upstream are separate
+// (tools/oracle/oracle_setup.sh, tools/oracle/oracle.sh, tools/oracle/diff_cli.sh).
+//
+// Usage: moon run tools/check.mbtx [-- wasm|js|native]
+//   wasm    what needs no C compiler: formatting, types on every backend, and
+//           the tests (the CLI's, the loader's and the ported upstream suites
+//           too) and the linter on WebAssembly. It is the one to run while
+//           working on anything; `moon test --target wasm PACKAGE` takes a
+//           second or two.
+//   js      the tests on JavaScript and Wasm GC.
+//   native  the native tests, the native CLI on the examples and the native
+//           linter. The few tests that only run natively say why.
+// Without an argument, all of them.
+
+///|
+let tool_scripts : ReadOnlyArray[String] = [
+  "tools/check.mbtx", "tools/check_registry.mbtx", "tools/parallel_check.mbtx", "tools/lint/check.mbtx",
+  "tools/lint/demo.mbtx", "tools/lint/export_grammars.mbtx", "tools/lint/semgrep_rules.mbtx",
+]
+
+///|
+let example_scripts : ReadOnlyArray[String] = [
+  "examples/arithmetic/grammar.mbtx", "examples/json/grammar.mbtx", "examples/quoted/grammar.mbtx",
+  "examples/quoted/src/scanner.mbtx",
+]
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @env.current_dir().unwrap_or(".")
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return @env.current_dir().unwrap_or(".")
+    }
+  }
+  @env.current_dir().unwrap_or(".")
+}
+
+///|
+async fn run_in(
+  cwd : String,
+  cmd : String,
+  args : Array[String],
+  extra_env? : Map[String, String],
+) -> Unit {
+  ignore(
+    @process.run(cmd, args, cwd~, extra_env?, accepted_exit_code=code => {
+      code == 0
+    }),
+  )
+}
+
+///|
+async fn copy_tree(src : String, dst : String) -> Unit {
+  match @fs.kind(src) {
+    Directory => {
+      @fs.mkdir(dst, recursive=true, allow_existing=true)
+      let entries = @fs.readdir(src, include_hidden=true, sort=true)
+      for entry in entries {
+        copy_tree("\{src}/\{entry}", "\{dst}/\{entry}")
+      }
+    }
+    _ => {
+      let data = @fs.read_binary(src)
+      @fs.write_binary(dst, data, create_mode=CreateOrTruncate)
+    }
+  }
+}
+
+///|
+priv suberror CheckFailed {
+  CheckFailed(String)
+}
+
+///|
+async fn require_file(path : String) -> Unit {
+  if !@fs.exists(path) {
+    raise CheckFailed("missing expected file: \{path}")
+  }
+  match @fs.kind(path) {
+    Regular => ()
+    _ => raise CheckFailed("not a regular file: \{path}")
+  }
+}
+
+///|
+async fn require_nonempty_file(path : String) -> Unit {
+  require_file(path)
+  if @fs.file_size(path) <= 0L {
+    raise CheckFailed("expected non-empty file: \{path}")
+  }
+}
+
+///|
+async fn check_wasm(root : String) -> Unit {
+  run_in(root, "moon", ["fmt", "--check"])
+  let fmt_args : Array[String] = ["fmt", "--check"]
+  for script in example_scripts {
+    fmt_args.push(script)
+  }
+  for script in tool_scripts {
+    fmt_args.push(script)
+  }
+  run_in(root, "moon", fmt_args)
+  run_in(root, "moon", [
+    "check", "--target", "all", "--deny-warn", "--warn-list", "+unnecessary_annotation",
+  ])
+  run_in(root, "moon", ["test", "--target", "wasm", "--deny-warn"])
+  // The web page of the linter has no other target.
+  for pkg in ["lint/demo", "lint/demo/cst", "lint/demo/highlight"] {
+    run_in(root, "moon", ["test", "--target", "js", "--deny-warn", pkg])
+  }
+  for script in tool_scripts {
+    run_in(root, "moon", [
+      "check", "--target", "wasm", "--deny-warn", "--target-dir", "_build/tools-check",
+      script,
+    ])
+  }
+  for script in example_scripts {
+    run_in(root, "moon", [
+      "check", "--target", "wasm", "--deny-warn", "--warn-list", "+unnecessary_annotation",
+      "--target-dir", "_build/examples-check", script,
+    ])
+  }
+  run_in(root, "moon", [
+    "run", "--target-dir", "_build/tools-run", "tools/parallel_check.mbtx", "--",
+    "wasm",
+  ])
+  run_in(root, "moon", [
+    "run", "--target-dir", "_build/tools-run", "tools/lint/check.mbtx", "--", "wasm",
+  ])
+  println("check passed (wasm)")
+}
+
+///|
+async fn check_js(root : String) -> Unit {
+  run_in(root, "moon", ["test", "--target", "js", "--deny-warn"])
+  run_in(root, "moon", ["test", "--target", "wasm-gc", "--deny-warn"])
+  println("check passed (js)")
+}
+
+///|
+async fn check_native(root : String) -> Unit {
+  run_in(root, "moon", ["test", "--target", "native", "--deny-warn"])
+  run_in(root, "moon", [
+    "build", "--target", "native", "--release", "treesitter_cli/cmd/treesitter",
+  ])
+  let ts = "\{root}/_build/native/release/build/moonbit-community/treesitter-cli/cmd/treesitter/treesitter.exe"
+
+  @async.with_task_group(group => {
+    let work = @fs.tmpdir(prefix="treesitter-check-")
+    group.add_defer(() => {
+      @fs.remove(work, recursive=true, allow_missing=true) catch {
+        _ => ()
+      }
+    })
+    let config_dir = "\{work}/config"
+    let cache_dir = "\{work}/cache"
+    @fs.mkdir(config_dir, recursive=true, allow_existing=true)
+    @fs.mkdir(cache_dir, recursive=true, allow_existing=true)
+    let cli_env : Map[String, String] = {
+      "TREE_SITTER_DIR": config_dir,
+      "XDG_CACHE_HOME": cache_dir,
+    }
+
+    // Grammars written in MoonBit (.mbtx), one of them with a MoonBit scanner.
+    for example in ["arithmetic", "json", "quoted"] {
+      let example_dir = "\{work}/\{example}"
+      copy_tree("\{root}/examples/\{example}", example_dir)
+      run_in(example_dir, ts, ["generate", "grammar.mbtx"], extra_env=cli_env)
+      require_file("\{example_dir}/src/parser.c")
+      require_file("\{example_dir}/src/node-types.json")
+      require_file("\{example_dir}/src/language.json")
+      if @fs.exists("\{example_dir}/test/corpus") {
+        run_in(example_dir, ts, ["test"], extra_env=cli_env)
+      }
+    }
+
+    let json_dir = "\{work}/json"
+    run_in(json_dir, ts, ["parse", "sample.json"], extra_env=cli_env)
+    ignore(
+      @process.run(
+        ts,
+        ["query", "highlights.scm", "sample.json"],
+        cwd=json_dir,
+        extra_env=cli_env,
+        stdout=Discard,
+        accepted_exit_code=code => code == 0,
+      ),
+    )
+    let html_res = @process.run(
+      ts,
+      ["highlight", "--html", "sample.json"],
+      cwd=json_dir,
+      extra_env=cli_env,
+      stdout=Collect,
+      accepted_exit_code=code => code == 0,
+    )
+    let json_html = "\{work}/json.html"
+    @fs.write_binary(
+      json_html,
+      html_res.stdout_binary(),
+      create_mode=CreateOrTruncate,
+    )
+    require_nonempty_file(json_html)
+
+    let json_mbt = "\{work}/json_language.mbt"
+    run_in(json_dir, ts, ["build", "-o", json_mbt, "."], extra_env=cli_env)
+    require_nonempty_file(json_mbt)
+
+    run_in("\{work}/quoted", ts, ["parse", "sample.quoted"], extra_env=cli_env)
+  })
+
+  run_in(root, "moon", [
+    "run", "--target-dir", "_build/tools-run", "tools/parallel_check.mbtx", "--",
+    "native",
+  ])
+  run_in(root, "moon", [
+    "run", "--target-dir", "_build/tools-run", "tools/lint/check.mbtx", "--", "native",
+  ])
+  println("check passed (native)")
+}
+
+///|
+fn main {
+  let root = find_repo_root()
+  let args = @env.args()
+  if args.length() > 2 {
+    @stdio.stderr.text.write_string(
+      "usage: moon run tools/check.mbtx [-- wasm|js|native]\n",
+    )
+    @env.exit(2)
+  }
+  let mode = if args.length() <= 1 { "all" } else { args[1] }
+  try {
+    match mode {
+      "all" => {
+        check_wasm(root)
+        check_js(root)
+        check_native(root)
+      }
+      "wasm" => check_wasm(root)
+      "js" => check_js(root)
+      "native" => check_native(root)
+      "--help" | "-h" =>
+        println("usage: moon run tools/check.mbtx [-- wasm|js|native]")
+      _ => {
+        @stdio.stderr.text.write_string(
+          "usage: moon run tools/check.mbtx [-- wasm|js|native]\n",
+        )
+        @env.exit(2)
+      }
+    }
+  } catch {
+    CheckFailed(msg) => {
+      @stdio.stderr.text.write_string("\{msg}\n")
+      @env.exit(1)
+    }
+    @process.CommandFailed(code, ..) => @env.exit(code)
+    e => raise e
+  }
+}

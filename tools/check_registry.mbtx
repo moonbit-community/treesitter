@@ -1,0 +1,315 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Verify a published version from the registry, without the local checkout.
+//
+// Usage: moon run tools/check_registry.mbtx -- VERSION [GRAMMAR_MODULE@VERSION ...]
+//
+// Creates a consumer module outside this repository that depends on
+// moonbit-community/treesitter@VERSION (and the given grammar modules, e.g.
+// moonbit-community/tree-sitter-json@0.24.8), and runs a test that generates a
+// grammar, parses, queries and, for each grammar module, parses with every
+// language constructor it exports (`pub fn ...() -> @treesitter.Language` in
+// the installed module's pkg.generated.mbti).
+
+///|
+let usage : String =
+  #|Verify a published version from the registry, without the local checkout.
+  #|
+  #|Usage: moon run tools/check_registry.mbtx -- VERSION [GRAMMAR_MODULE@VERSION ...]
+  #|
+
+///|
+fn parse_semver(s : String) -> (Int32, Int32, Int32)? {
+  let parts : Array[String] = []
+  for part in s.split(".") {
+    parts.push(part.to_owned())
+  }
+  if parts.length() != 3 {
+    return None
+  }
+  let nums : Array[Int32] = []
+  for part in parts {
+    if part.is_empty() {
+      return None
+    }
+    let mut n = 0
+    for c in part {
+      if c < '0' || c > '9' {
+        return None
+      }
+      n = n * 10 + (c.to_int() - '0'.to_int())
+    }
+    nums.push(n)
+  }
+  Some((nums[0], nums[1], nums[2]))
+}
+
+///|
+fn parser_requires_language(
+  major : Int32,
+  minor : Int32,
+  _patch : Int32,
+) -> Bool {
+  major > 0 || minor >= 4
+}
+
+///|
+fn is_ident_char(c : Char) -> Bool {
+  (c >= 'a' && c <= 'z') ||
+  (c >= 'A' && c <= 'Z') ||
+  (c >= '0' && c <= '9') ||
+  c == '_'
+}
+
+///|
+fn find_language_constructors(mbti : String) -> Array[String] {
+  let result : Array[String] = []
+  let prefix = "pub fn "
+  let suffix = "() -> @treesitter.Language"
+  for raw_line in mbti.split("\n") {
+    let line = raw_line.trim_end(chars="\r").to_owned()
+    if line.has_prefix(prefix) && line.has_suffix(suffix) {
+      let name = line[prefix.length():line.length() - suffix.length()].to_owned()
+      if !name.is_empty() {
+        let mut valid = true
+        for c in name {
+          if !is_ident_char(c) {
+            valid = false
+            break
+          }
+        }
+        if valid {
+          result.push(name)
+        }
+      }
+    }
+  }
+  result
+}
+
+///|
+fn make_test_core(requires_language : Bool) -> String {
+  let init_parser = if requires_language {
+    "let parser = @treesitter.Parser(language)"
+  } else {
+    "let parser = @treesitter.Parser()\n  parser.set_language(language)"
+  }
+  let buf = StringBuilder()
+  buf.write_string("///|\n")
+  buf.write_string("test \"core\" {\n")
+  buf.write_string("  let raw = @language.Language::from_compact_base64(\n")
+  buf.write_string("    (\n")
+  buf.write_string(
+    "      #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB\n",
+  )
+  buf.write_string(
+    "      #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB\n",
+  )
+  buf.write_string(
+    "      #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=\n",
+  )
+  buf.write_string("    ),\n")
+  buf.write_string("  )\n")
+  buf.write_string("  let language = @treesitter.Language::Language(raw)\n")
+  buf.write_string("  \{init_parser}\n")
+  buf.write_string("  let source = @utf8.encode(\"hello moonbit\")\n")
+  buf.write_string(
+    "  guard parser.parse(source) is Some(tree) else { fail(\"parse failed\") }\n",
+  )
+  buf.write_string(
+    "  inspect(tree.root_node().to_sexp(), content=\"(document (word) (word))\")\n",
+  )
+  buf.write_string("}\n")
+  buf.to_string()
+}
+
+///|
+fn make_test_grammar(
+  alias_name : String,
+  function : String,
+  requires_language : Bool,
+) -> String {
+  let init_parser = if requires_language {
+    "let parser = @treesitter.Parser(@\{alias_name}.\{function}())"
+  } else {
+    "let parser = @treesitter.Parser()\n  parser.set_language(@\{alias_name}.\{function}())"
+  }
+  let buf = StringBuilder()
+  buf.write_string("///|\n")
+  buf.write_string("test \"\{alias_name}.\{function}\" {\n")
+  buf.write_string("  \{init_parser}\n")
+  buf.write_string(
+    "  guard parser.parse(@utf8.encode(\"\")) is Some(tree) else { fail(\"parse failed\") }\n",
+  )
+  buf.write_string("  ignore(tree.root_node().to_sexp())\n")
+  buf.write_string("}\n")
+  buf.to_string()
+}
+
+///|
+priv suberror CheckFailed {
+  CheckFailed(String)
+}
+
+///|
+async fn find_workspace_ancestor(start : String) -> String? {
+  let mut dir = start
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return Some(dir)
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return None
+    }
+  }
+  None
+}
+
+///|
+async fn find_repo_root() -> String? {
+  find_workspace_ancestor(@env.current_dir().unwrap_or("."))
+}
+
+///|
+async fn run_cmd(project : String, cmd : String, args : Array[String]) -> Unit {
+  let joined = [cmd, ..args].join(" ")
+  println("$ \{joined}")
+  ignore(
+    @process.run(cmd, args, cwd=project, accepted_exit_code=code => code == 0),
+  )
+}
+
+///|
+fn main {
+  let args = @env.args()
+  if args.length() == 2 && (args[1] == "--help" || args[1] == "-h") {
+    @stdio.stdout.text.write_string(usage)
+    return
+  }
+  if args.length() < 2 {
+    @stdio.stderr.text.write_string(usage)
+    @env.exit(1)
+  }
+  let version = args[1]
+  guard parse_semver(version) is Some((major, minor, patch)) else {
+    @stdio.stderr.text.write_string(usage)
+    @env.exit(1)
+  }
+  let grammars : Array[String] = []
+  for i = 2; i < args.length(); i = i + 1 {
+    grammars.push(args[i])
+  }
+  let requires_language = parser_requires_language(major, minor, patch)
+  let test_core = make_test_core(requires_language)
+  let root : String? = match find_repo_root() {
+    Some(dir) => Some(@fs.realpath(dir))
+    None => None
+  }
+
+  @async.with_task_group(group => {
+    let tmp = @fs.tmpdir(prefix="treesitter-registry-")
+    group.add_defer(() => {
+      @fs.remove(tmp, recursive=true, allow_missing=true) catch {
+        _ => ()
+      }
+    })
+    let project = "\{@fs.realpath(tmp)}/consumer"
+    let inside_checkout = match root {
+      Some(r) => project == r || project.has_prefix("\{r}/")
+      None => find_workspace_ancestor(project) is Some(_)
+    }
+    if inside_checkout {
+      raise CheckFailed("the temporary directory must be outside the checkout")
+    }
+    @fs.mkdir(project, recursive=true, allow_existing=true)
+
+    let deps : Array[String] = ["\"moonbit-community/treesitter@\{version}\""]
+    for g in grammars {
+      deps.push("\"\{g}\"")
+    }
+    let deps_joined = deps.join(",\n  ")
+    @fs.write_text(
+      "\{project}/moon.mod",
+      "name = \"check/consumer\"\nversion = \"0.0.1\"\nimport {\n  \{deps_joined},\n}\n",
+      create_mode=CreateOrTruncate,
+    )
+
+    let imports : Array[String] = [
+      "\"moonbit-community/treesitter\"", "\"moonbit-community/treesitter/language\"",
+      "\"moonbitlang/core/encoding/utf8\"",
+    ]
+    let aliases : Array[(String, String)] = []
+    for g in grammars {
+      let name = match g.find("@") {
+        Some(idx) => g[:idx].to_owned()
+        None => g
+      }
+      let short_name = match name.rev_find("/") {
+        Some(idx) => name[idx + 1:].to_owned()
+        None => name
+      }
+      let alias_name = short_name.replace_all(old="-", new="_")
+      imports.push("\"\{name}\" @\{alias_name}")
+      aliases.push((name, alias_name))
+    }
+    let imports_joined = imports.join(",\n  ")
+    @fs.write_text(
+      "\{project}/moon.pkg",
+      "import {\n  \{imports_joined},\n} for \"test\"\n",
+      create_mode=CreateOrTruncate,
+    )
+    @fs.write_text(
+      "\{project}/consumer_test.mbt",
+      test_core,
+      create_mode=CreateOrTruncate,
+    )
+
+    run_cmd(project, "moon", ["update"])
+    // Download the dependencies, then test every language constructor
+    // the installed grammar modules export.
+    run_cmd(project, "moon", ["check", "--target", "native"])
+
+    let tests = StringBuilder()
+    tests.write_string(test_core)
+    for pair in aliases {
+      let (name, alias_name) = pair
+      let mbti_path = "\{project}/.mooncakes/\{name}/pkg.generated.mbti"
+      let mbti_text = @fs.read_text(mbti_path)
+      let functions = find_language_constructors(mbti_text)
+      if functions.is_empty() {
+        raise CheckFailed(
+          "\{name} exports no language constructor (\{mbti_path})",
+        )
+      }
+      for function in functions {
+        println("checking \{name} \{function}()")
+        tests.write_string(
+          make_test_grammar(alias_name, function, requires_language),
+        )
+      }
+    }
+    @fs.write_text(
+      "\{project}/consumer_test.mbt",
+      tests.to_string(),
+      create_mode=CreateOrTruncate,
+    )
+    run_cmd(project, "moon", ["test", "--target", "native"])
+  }) catch {
+    CheckFailed(msg) => {
+      @stdio.stderr.text.write_string("\{msg}\n")
+      @env.exit(1)
+    }
+    @process.CommandFailed(code, ..) => @env.exit(code)
+    e => raise e
+  }
+  println("registry check passed")
+}

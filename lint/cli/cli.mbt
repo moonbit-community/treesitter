@@ -17,7 +17,7 @@ let exit_findings = 1
 let exit_error = 2
 
 ///|
-/// The version of the module, which `tools/lint/check.sh` compares.
+/// The version of the module, which `tools/lint/check.mbtx` compares.
 let version = "0.3.0"
 
 ///|

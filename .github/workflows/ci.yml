@@ -31,7 +31,7 @@ jobs:
             # Without renames, the old path of a moved file counts too.
             files=$(git diff --no-renames --name-only HEAD^1 HEAD)
             echo "$files"
-            if ! echo "$files" | grep -vE '^(lint_core/|lint/|parallel/|sgrep/|tools/lint/|tools/parallel_check\.sh$|[^/]*\.md$)' > /dev/null; then
+            if ! echo "$files" | grep -vE '^(lint_core/|lint/|parallel/|sgrep/|tools/lint/|tools/parallel_check\.mbtx$|[^/]*\.md$)' > /dev/null; then
               core=false
             fi
           fi
@@ -51,7 +51,7 @@ jobs:
       - run: moon version --all
       - run: moon update
       - name: Check on WebAssembly
-        run: sh tools/check.sh wasm
+        run: moon run tools/check.mbtx -- wasm
       - name: Check generated interfaces
         run: |
           moon info
@@ -75,7 +75,7 @@ jobs:
       - run: moon version --all
       - run: moon update
       - name: Test on JavaScript and Wasm GC
-        run: sh tools/check.sh js
+        run: moon run tools/check.mbtx -- js
   oracle:
     # Differential test against the pinned upstream Tree-sitter: generator
     # output, runtime trees (all modes), query results, CLI output and the

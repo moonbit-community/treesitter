@@ -15,7 +15,7 @@ the remaining porting work.
    `grammars/grammars.json` to it and run the script again: their tests use
    `cli/testing`, and versions up to 0.1.2 have another async library.
    Update installation examples and compatibility notes.
-2. Run `sh tools/check.sh`, `moon info`, `moon info --target native`, and the
+2. Run `moon run tools/check.mbtx`, `moon info`, `moon info --target native`, and the
    differential oracle (`CARGO="cargo +1.97.1" sh tools/oracle/oracle_setup.sh`,
    `sh tools/oracle/oracle.sh`, `sh tools/oracle/diff_cli.sh`). Review generated
    interface changes.
@@ -51,7 +51,7 @@ a successful publish for an already published version.
 
 From a fresh directory outside this checkout, with `TREESITTER_MBT_ROOT` unset:
 
-The publish workflow runs `python3 tools/check_registry.py VERSION` to automate
+The publish workflow runs `moon run tools/check_registry.mbtx -- VERSION` to automate
 the checks below. This can also be run locally after publication.
 
 1. Create a MoonBit project and add `moonbit-community/treesitter@VERSION`.

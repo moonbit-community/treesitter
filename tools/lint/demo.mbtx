@@ -1,0 +1,123 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/env",
+}
+----
+
+// Build the linter's web page into a directory.
+//
+// Usage: moon run tools/lint/demo.mbtx [-- OUTPUT]
+
+///|
+async fn find_repo_root() -> String {
+  let mut dir = @env.current_dir().unwrap_or(".")
+  while true {
+    if @fs.exists("\{dir}/moon.work") {
+      return dir
+    }
+    match dir.rev_find("/") {
+      Some(idx) if idx > 0 => dir = dir[:idx].to_owned()
+      _ => return @env.current_dir().unwrap_or(".")
+    }
+  }
+  @env.current_dir().unwrap_or(".")
+}
+
+///|
+async fn copy_file(src : String, dst : String) -> Unit {
+  let data = @fs.read_binary(src)
+  @fs.write_binary(dst, data, create_mode=CreateOrTruncate)
+}
+
+///|
+async fn copy_dir_contents(src_dir : String, dst_dir : String) -> Unit {
+  @fs.mkdir(dst_dir, recursive=true, allow_existing=true)
+  let entries = @fs.readdir(src_dir, include_hidden=false, sort=true)
+  for entry in entries {
+    let src = "\{src_dir}/\{entry}"
+    let dst = "\{dst_dir}/\{entry}"
+    match @fs.kind(src) {
+      Directory => copy_dir_contents(src, dst)
+      _ => copy_file(src, dst)
+    }
+  }
+}
+
+///|
+async fn run_checked(cwd : String, cmd : String, args : Array[String]) -> Unit {
+  ignore(
+    @process.run(cmd, args, cwd~, accepted_exit_code=code => code == 0) catch {
+      @process.CommandFailed(code, ..) => @env.exit(code)
+      e => raise e
+    },
+  )
+}
+
+///|
+fn main {
+  let from = @env.current_dir().unwrap_or(".")
+  let root = find_repo_root()
+  let args = @env.args()
+  if args.length() > 2 {
+    @stdio.stderr.text.write_string(
+      "usage: moon run tools/lint/demo.mbtx [-- OUTPUT]\n",
+    )
+    @env.exit(2)
+  }
+  let output = if args.length() <= 1 || args[1].is_empty() {
+    "\{root}/_build/lint-demo"
+  } else if args[1] == "--help" || args[1] == "-h" {
+    println("usage: moon run tools/lint/demo.mbtx [-- OUTPUT]")
+    return
+  } else if args[1].has_prefix("/") {
+    args[1]
+  } else {
+    "\{from}/\{args[1]}"
+  }
+
+  for pkg in ["lint/demo", "lint/demo/cst", "lint/demo/highlight"] {
+    run_checked(root, "moon", ["build", "--target", "js", "--release", pkg])
+  }
+
+  @fs.mkdir(output, recursive=true, allow_existing=true)
+  copy_dir_contents("\{root}/lint/demo/web", output)
+  copy_file(
+    "\{root}/_build/js/release/build/moonbit-community/treesitter-lint/demo/demo.js",
+    "\{output}/demo.js",
+  )
+  copy_file(
+    "\{root}/_build/js/release/build/moonbit-community/treesitter-lint/demo/cst/cst.js",
+    "\{output}/cst-engine.js",
+  )
+  run_checked(root, "moon", [
+    "run",
+    "--target",
+    "wasm",
+    "--target-dir",
+    "_build/export-grammars",
+    "tools/lint/export_grammars.mbtx",
+    "--",
+    "\{output}/grammars",
+  ])
+
+  // The tokenizers come with a license to keep.
+  let license = @fs.read_text(
+    "\{root}/.mooncakes/bobzhang/codemirror-lang/LICENSE",
+  )
+  let highlight_js = @fs.read_text(
+    "\{root}/_build/js/release/build/moonbit-community/treesitter-lint-highlight/treesitter-lint-highlight.js",
+  )
+  let sep = if license.has_suffix("\n") { "" } else { "\n" }
+  @fs.write_text(
+    "\{output}/highlight.js",
+    "/*\n\{license}\{sep}*/\n\{highlight_js}",
+    create_mode=CreateOrTruncate,
+  )
+
+  // GitHub Pages: serve the files as they are.
+  @fs.write_text("\{output}/.nojekyll", "", create_mode=CreateOrTruncate)
+  println(output)
+}
