@@ -24,7 +24,7 @@ Best for full languages, fast cold starts, and minimal runtime/Wasm bundle size
 - `gen_arith.mbtx` — standalone `.mbtx` generator script that compiles the
   `arith` grammar and writes `arith/arith_tables.mbt`.
 - `arith/` — minimal runnable MoonBit project that depends **only** on
-  `moonbit-community/treesitter@0.3.0` and loads the pre-generated compact
+  `moonbit-community/treesitter@0.4.0` and loads the pre-generated compact
   tables.
 
 ```sh
