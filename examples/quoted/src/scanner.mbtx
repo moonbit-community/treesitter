@@ -1,15 +1,16 @@
+----
+import {
+  "moonbit-community/treesitter/runtime",
+}
+----
+
 ///|
 /// External scanner of the `quoted` example grammar: `open` is a single
 /// quote, `content` everything up to the next quote and `close` that quote.
 /// The state records whether a quote is open, as a C scanner would keep in
 /// its payload.
-import {
-  "moonbit-community/treesitter/runtime",
-}
-
-///|
 pub fn scanner() -> @runtime.ExternalScanner {
-  let open = Ref::new(false)
+  let open = Ref(false)
   {
     scan: (lexer, valid_symbols) => {
       if !(valid_symbols[1] && open.val) {

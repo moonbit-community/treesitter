@@ -1,20 +1,21 @@
-///|
+----
 import {
   "moonbit-community/treesitter/grammar",
 }
+----
 
 ///|
-fn main raise {
+fn main {
   let grammar = @grammar.Grammar("arithmetic", [
     (
       "expression",
-      @grammar.Rule::Choice([
-        @grammar.Rule::Symbol("number"),
+      Choice([
+        Symbol("number"),
         @grammar.prec_left(
-          @grammar.Rule::Seq([
-            @grammar.Rule::Field("left", @grammar.Rule::Symbol("expression")),
-            @grammar.Rule::Literal("+"),
-            @grammar.Rule::Field("right", @grammar.Rule::Symbol("expression")),
+          Seq([
+            Field("left", Symbol("expression")),
+            Literal("+"),
+            Field("right", Symbol("expression")),
           ]),
           value=1,
         ),

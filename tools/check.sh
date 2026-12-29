@@ -31,6 +31,9 @@ case ${1:-all} in
     moon test --target js --deny-warn lint/demo/cst
     moon test --target js --deny-warn lint/demo/highlight
     moon check --target wasm --deny-warn --target-dir _build/export-grammars tools/lint/export_grammars.mbtx
+    for script in examples/*/grammar.mbtx examples/quoted/src/scanner.mbtx; do
+      moon check --target wasm --deny-warn --warn-list +unnecessary_annotation --target-dir _build/examples-check "$script"
+    done
     sh tools/parallel_check.sh wasm
     sh tools/lint/check.sh wasm
     echo "check passed (wasm)"

@@ -1,9 +1,10 @@
 // MoonBit-specific loading: grammars written as `.mbtx` MoonBit programs and
 // external scanners written in MoonBit.
 //
-// A `grammar.mbtx` is an ordinary MoonBit program (an import block followed
-// by a `main`) that prints the grammar JSON on standard output; it runs with
-// `moon run` in a temporary workspace that depends on this module.
+// A `grammar.mbtx` is an ordinary MoonBit `.mbtx` program (a `---- ... ----`
+// frontmatter import block followed by a `main`) that prints the grammar JSON
+// on standard output; it runs with `moon run` in a temporary workspace that
+// depends on this module.
 //
 // MoonBit has no dynamic loading, so MoonBit external scanners are compiled
 // into a "driver": a copy of the CLI whose scanner registry contains them.
