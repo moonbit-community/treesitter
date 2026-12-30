@@ -22,7 +22,7 @@ _build/native/release/build/moonbit-community/treesitter-cli/cmd/treesitter/tree
 ```mbt check
 ///|
 test "generate a grammar, parse and query" {
-  let grammar = @grammar.Grammar("words", [
+  let grammar = @grammar.Grammar(name="words", [
     ("document", Repeat(Symbol("word"))),
     ("word", @grammar.pattern("[a-z]+")),
   ])

@@ -15,8 +15,9 @@ pub(all) struct Grammar {
 }
 
 ///|
+#label_migration(name, allow_positional=true)
 pub fn Grammar::Grammar(
-  name : String,
+  name~ : String,
   rules : Array[(String, Rule)],
   extras~ : Array[Rule] = [Pattern("\\s", flags="")],
   externals~ : Array[Rule] = [],
