@@ -1,4 +1,4 @@
-name = "demo/arith"
+name = "examples/arith"
 
 version = "0.1.0"
 

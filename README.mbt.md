@@ -141,6 +141,13 @@ syntactic linter for OCaml and MoonBit that runs rules in the format of Semgrep.
 [lint/README.mbt.md](lint/README.mbt.md), or try it
 [in the browser](https://moonbit-community.github.io/treesitter/).
 
+## Examples
+
+See [examples/README.md](examples/README.md) for runnable pure-MoonBit examples:
+single-file inline grammar generation & parsing (`moonx examples/arith_inline.mbtx`),
+pre-generated compact tables (`examples/gen_arith.mbtx` → `examples/arith/`), and
+Tree-sitter CLI grammars including a MoonBit external scanner (`examples/quoted/`).
+
 ## Validation
 
 Every package is compared with the pinned upstream build:
