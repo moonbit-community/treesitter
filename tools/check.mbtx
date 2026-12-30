@@ -31,8 +31,8 @@ let tool_scripts : ReadOnlyArray[String] = [
 
 ///|
 let example_scripts : ReadOnlyArray[String] = [
-  "examples/arithmetic/grammar.mbtx", "examples/json/grammar.mbtx", "examples/quoted/grammar.mbtx",
-  "examples/quoted/src/scanner.mbtx",
+  "examples/arith_inline.mbtx", "examples/gen_arith.mbtx", "examples/arithmetic/grammar.mbtx",
+  "examples/json/grammar.mbtx", "examples/quoted/grammar.mbtx", "examples/quoted/src/scanner.mbtx",
 ]
 
 ///|

@@ -14,7 +14,7 @@ import {
 /// zero-copy `parse_string` / `string_text` — no `@utf8`, no generated files.
 ///
 /// Usage:
-///   moonx demo/arith_inline.mbtx
+///   moonx examples/arith_inline.mbtx
 let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
   let expr : @grammar.Rule = Symbol("expr")
   let grammar = @grammar.Grammar("arith", extras=[@grammar.pattern("\\s+")]) <| [
