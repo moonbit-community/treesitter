@@ -453,7 +453,7 @@ fn to_be(units : Array[UInt16]) -> Array[UInt16] {
 
 ///|
 fn utf16(s : String) -> Array[UInt16] {
-  Array::makei(s.length(), i => s[i])
+  s.code_unit_iter().collect()
 }
 
 ///|
