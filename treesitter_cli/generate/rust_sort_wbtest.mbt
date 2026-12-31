@@ -1,8 +1,8 @@
 ///|
 fn fnv1a(text : String) -> UInt64 {
   let mut h : UInt64 = 0xcbf29ce484222325
-  for i in 0..<text.length() {
-    h = (h ^ text[i].to_uint64()) * 0x100000001b3UL
+  for unit in text.code_unit_iter() {
+    h = (h ^ unit.to_uint64()) * 0x100000001b3UL
   }
   h
 }
