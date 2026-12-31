@@ -46,7 +46,7 @@ jobs:
       - name: Install MoonBit
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
-          bash "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh" pre-release
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon update
@@ -70,7 +70,7 @@ jobs:
       - name: Install MoonBit
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
-          bash "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh" pre-release
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon version --all
       - run: moon update
@@ -105,7 +105,7 @@ jobs:
         shell: bash
         run: |
           curl --fail --silent --show-error --location https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
-          bash "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh" pre-release
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon update
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4
