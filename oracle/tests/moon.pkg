@@ -2,7 +2,7 @@ import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/runtime",
   "moonbit-community/treesitter-cli/cli/testing",
-  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter-oracle/scanners",
   "moonbitlang/core/async",

@@ -1,5 +1,5 @@
 import {
-  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/generate",
   "moonbit-community/treesitter/language",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",

@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "moonbit-community/treesitter-cli/serde_json"
+package "moonbit-community/treesitter/serde_json"
 
 import {
   "moonbitlang/core/debug",

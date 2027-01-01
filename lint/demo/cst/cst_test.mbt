@@ -1,7 +1,7 @@
 ///|
 test "load scannerless grammar, walk CST and run query" {
   // Compact tables for a 4-rule `words` (`pair = key: word "=" value: number`)
-  // grammar, keeping `lint` independent of `treesitter-cli/generate`.
+  // grammar, keeping `lint` independent of `treesitter/generate`.
   let tables =
     #|AcgCDg8HAAQACAQCAgMcEQABAgEWAwMBBQEGAAIAAgAHAQUCAwADAAkBCwAHIREBDgIAAgEQAQEBEgEAARQBAwQACggIFgAA
     #|AAEIAQEGBAAIAwECBQAKAQEACgcGBgIAAAECAQYBBAAWMQUDAAEBAQIHAQEHAQECBAcDZW5kAT0Ed29yZAZudW1iZXIIZG9j
