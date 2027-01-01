@@ -27,6 +27,9 @@ struct Language {
 }
 
 ///|
+pub using @language {type CompactError}
+
+///|
 /// Create a language from its parse tables and, if the grammar has external
 /// tokens, its external scanner.
 pub fn Language::Language(
@@ -34,6 +37,31 @@ pub fn Language::Language(
   external_scanner? : @runtime.ExternalScannerFactory,
 ) -> Language {
   { raw, external_scanner, }
+}
+
+///|
+/// Decode a language from compact base64 tables produced by
+/// [`Language::to_compact_base64`]. ASCII whitespace (for example line breaks
+/// in a multi-line string literal) is ignored.
+///
+/// Compact tables contain only the parse tables; if the grammar uses external
+/// tokens, pass its `external_scanner` factory here.
+pub fn Language::from_compact_base64(
+  text : StringView,
+  external_scanner? : @runtime.ExternalScannerFactory,
+) -> Language raise CompactError {
+  Language(@language.Language::from_compact_base64(text), external_scanner?)
+}
+
+///|
+/// Encode this language's parse tables to compact base64 text.
+///
+/// Only the parse tables are serialized; any attached external scanner factory
+/// must be supplied again when decoding with [`Language::from_compact_base64`].
+pub fn Language::to_compact_base64(
+  self : Language,
+) -> String raise CompactError {
+  self.raw.to_compact_base64()
 }
 
 ///|

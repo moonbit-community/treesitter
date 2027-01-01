@@ -80,6 +80,7 @@ pub fn Language::external_scanner(Self) -> (() -> @runtime.ExternalScanner)?
 pub fn Language::field_count(Self) -> Int32
 pub fn Language::field_id_for_name(Self, StringView) -> Int32?
 pub fn Language::field_name_for_id(Self, Int32) -> String?
+pub fn Language::from_compact_base64(StringView, external_scanner? : () -> @runtime.ExternalScanner) -> Self raise @language.CompactError
 pub fn Language::id_for_node_kind(Self, StringView, Bool) -> Int32
 pub fn Language::is_parseable(Self) -> Bool
 pub fn Language::lookahead_iterator(Self, Int32) -> LookaheadIterator?
@@ -95,6 +96,7 @@ pub fn Language::parse_state_count(Self) -> Int32
 pub fn Language::raw(Self) -> @language.Language
 pub fn Language::subtypes_for_supertype(Self, Int32) -> ArrayView[Int32]
 pub fn Language::supertypes(Self) -> ArrayView[Int32]
+pub fn Language::to_compact_base64(Self) -> String raise @language.CompactError
 pub impl Eq for Language
 pub impl Hash for Language
 pub impl @debug.Debug for Language
@@ -371,6 +373,8 @@ pub fn TreeCursor::reset(Self, Node) -> Unit
 pub fn TreeCursor::reset_to(Self, Self) -> Unit
 
 // Type aliases
+pub using @language {type CompactError}
+
 pub type Logger = (LogType, String) -> Unit
 
 pub using @hir {type Utf8Error}
