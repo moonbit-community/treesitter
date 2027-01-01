@@ -1,10 +1,10 @@
 // Generated file, DON'T EDIT IT
-package "moonbit-community/treesitter-cli/generate"
+package "moonbit-community/treesitter/generate"
 
 import {
-  "moonbit-community/treesitter-cli/serde_json",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/regex_syntax/hir",
+  "moonbit-community/treesitter/serde_json",
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
   "moonbitlang/core/sorted_map",

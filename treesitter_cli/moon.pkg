@@ -1,5 +1,5 @@
 import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/grammar",
-  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/generate",
 } for "test"

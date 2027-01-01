@@ -40,7 +40,6 @@ test "generate a grammar, parse and query" {
 
 ## Packages
 
-- `moonbit-community/treesitter-cli/generate` — Tree-sitter parser generator (`crates/generate`)
 - `moonbit-community/treesitter-cli/cli` — CLI implementation (`crates/cli`)
 - `moonbit-community/treesitter-cli/cmd/treesitter` — native `treesitter` executable
 - `moonbit-community/treesitter-cli/loader` — grammar discovery and `.mbtx` grammar/scanner loader
