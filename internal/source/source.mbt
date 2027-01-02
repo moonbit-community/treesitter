@@ -81,17 +81,32 @@ pub fn Source::slice_string(
 }
 
 ///|
+/// Zero-copy slice of a [`Source`] for caching validated local names without
+/// re-slicing during lookup loops.
+#derive(Eq)
+pub(all) enum SourceSlice {
+  BytesSlice(BytesView)
+  StringSlice(StringView)
+}
+
+///|
+/// Extract a zero-copy [`SourceSlice`] for parser-byte `range`, validating
+/// exact bounds (and even non-splitting UTF-16 boundaries for `StringInput`).
+pub fn Source::slice(self : Source, range : (Int32, Int32)) -> SourceSlice {
+  match self {
+    BytesInput(bytes) => BytesSlice(exact_bytes_view(bytes, range.0, range.1))
+    StringInput(_) => StringSlice(self.slice_string(range.0, range.1))
+  }
+}
+
+///|
 /// Compare two parser-byte ranges for exact equality without copying.
 pub fn Source::equal_ranges(
   self : Source,
   a : (Int32, Int32),
   b : (Int32, Int32),
 ) -> Bool {
-  match self {
-    BytesInput(bytes) =>
-      exact_bytes_view(bytes, a.0, a.1) == exact_bytes_view(bytes, b.0, b.1)
-    StringInput(_) => self.slice_string(a.0, a.1) == self.slice_string(b.0, b.1)
-  }
+  self.slice(a) == self.slice(b)
 }
 
 ///|

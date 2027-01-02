@@ -70,9 +70,9 @@ pub fn HtmlRenderer::set_carriage_return_highlight(Self, Highlight?) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum StringHighlightEvent {
-  Source(start~ : Int32, text~ : StringView)
-  HighlightStart(Highlight)
-  HighlightEnd
+  Text(start~ : Int32, text~ : StringView)
+  Start(Highlight)
+  End
 }
 
 // Type aliases

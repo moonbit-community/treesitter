@@ -75,14 +75,14 @@ pub(all) enum HighlightEvent {
 ///|
 /// Represents a single step in rendering a syntax-highlighted [`StringView`].
 ///
-/// `Source.start` is a UTF-16 code-unit offset relative to the input
-/// `StringView`, and `Source.text` is a zero-copy slice of that input
-/// (retaining `Source` values retains the backing `String`).
+/// `Text.start` is a UTF-16 code-unit offset relative to the input
+/// `StringView`, and `Text.text` is a zero-copy slice of that input
+/// (retaining `Text` values retains the backing `String`).
 #derive(Eq, Debug)
 pub(all) enum StringHighlightEvent {
-  Source(start~ : Int32, text~ : StringView)
-  HighlightStart(Highlight)
-  HighlightEnd
+  Text(start~ : Int32, text~ : StringView)
+  Start(Highlight)
+  End
 }
 
 ///|
@@ -128,7 +128,7 @@ pub struct HtmlRenderer {
 
 ///|
 priv struct LocalDef {
-  name_range : (Int32, Int32)
+  name : @source.SourceSlice
   value_range : (Int32, Int32)
   mut highlight : Highlight?
 }
@@ -264,7 +264,7 @@ pub fn Highlighter::highlight(
 /// Iterate over the highlighted regions of a well-formed UTF-16 `StringView`
 /// without copying or transcoding the whole document.
 ///
-/// Returned [`StringHighlightEvent::Source`] events carry UTF-16 code-unit
+/// Returned [`StringHighlightEvent::Text`] events carry UTF-16 code-unit
 /// `start` offsets and zero-copy `StringView` slices of `source`.
 pub fn Highlighter::highlight_string(
   self : Highlighter,
@@ -307,11 +307,11 @@ pub fn Highlighter::highlight_string(
     match inner.next() {
       None => None
       Some(Err(e)) => Some(Err(e))
-      Some(Ok(HighlightStart(h))) => Some(Ok(HighlightStart(h)))
-      Some(Ok(HighlightEnd)) => Some(Ok(HighlightEnd))
+      Some(Ok(HighlightStart(h))) => Some(Ok(Start(h)))
+      Some(Ok(HighlightEnd)) => Some(Ok(End))
       Some(Ok(Source(start~, end~))) => {
         let text = input.slice_string(start, end)
-        Some(Ok(Source(start=start >> 1, text~)))
+        Some(Ok(Text(start=start >> 1, text~)))
       }
     }
   })
@@ -857,9 +857,7 @@ fn HighlightIter::emit_event(
   event : HighlightEvent?,
 ) -> Result[HighlightEvent, HighlightError]? {
   let result = if self.byte_offset < offset {
-    let result = Some(
-      Ok(HighlightEvent::Source(start=self.byte_offset, end=offset)),
-    )
+    let result = Some(Ok(Source(start=self.byte_offset, end=offset)))
     self.byte_offset = offset
     self.next_event = event
     result
@@ -956,9 +954,7 @@ pub fn HighlightIter::next(
     if self.layers.is_empty() {
       let source_len = self.source.byte_length()
       return if self.byte_offset < source_len {
-        let result = Some(
-          Ok(HighlightEvent::Source(start=self.byte_offset, end=source_len)),
-        )
+        let result = Some(Ok(Source(start=self.byte_offset, end=source_len)))
         self.byte_offset = source_len
         result
       } else {
@@ -1080,16 +1076,19 @@ pub fn HighlightIter::next(
             value_range = capture.node.byte_range()
           }
         }
-        let is_valid_name = match self.source {
-          BytesInput(bytes) => is_valid_utf8(bytes[range.0:range.1])
-          StringInput(_) => true
-        }
-        if is_valid_name {
-          let def : LocalDef = {
-            name_range: range,
-            value_range,
-            highlight: None,
+        let valid_name = match self.source {
+          BytesInput(bytes) => {
+            let view = bytes[range.0:range.1]
+            if is_valid_utf8(view) {
+              Some(@source.SourceSlice::BytesSlice(view))
+            } else {
+              None
+            }
           }
+          StringInput(_) => Some(self.source.slice(range))
+        }
+        if valid_name is Some(name) {
+          let def : LocalDef = { name, value_range, highlight: None, }
           scope.local_defs.push(def)
           definition_highlight = Some(def)
         }
@@ -1097,17 +1096,23 @@ pub fn HighlightIter::next(
         // definition in the scope stack.
       } else if Some(capture.index) == layer.config.local_ref_capture_index &&
         definition_highlight is None {
-        let is_valid_name = match self.source {
-          BytesInput(bytes) => is_valid_utf8(bytes[range.0:range.1])
-          StringInput(_) => true
+        let valid_name = match self.source {
+          BytesInput(bytes) => {
+            let view = bytes[range.0:range.1]
+            if is_valid_utf8(view) {
+              Some(@source.SourceSlice::BytesSlice(view))
+            } else {
+              None
+            }
+          }
+          StringInput(_) => Some(self.source.slice(range))
         }
-        if is_valid_name {
+        if valid_name is Some(name) {
           scopes~: for i = layer.scope_stack.length() - 1; i >= 0; i = i - 1 {
             let scope = layer.scope_stack[i]
             for j = scope.local_defs.length() - 1; j >= 0; j = j - 1 {
               let def = scope.local_defs[j]
-              if self.source.equal_ranges(def.name_range, range) &&
-                range.0 >= def.value_range.1 {
+              if def.name == name && range.0 >= def.value_range.1 {
                 reference_highlight = def.highlight
                 break scopes~
               }
@@ -1281,15 +1286,15 @@ pub fn HtmlRenderer::render_string(
   let highlights = []
   for event in highlighter {
     match event {
-      Ok(HighlightStart(s)) => {
+      Ok(Start(s)) => {
         highlights.push(s)
         self.start_highlight(s, attribute_callback)
       }
-      Ok(HighlightEnd) => {
+      Ok(End) => {
         ignore(highlights.pop())
         self.end_highlight()
       }
-      Ok(Source(text~, ..)) =>
+      Ok(Text(text~, ..)) =>
         self.add_string_text(text, highlights, attribute_callback)
       Err(a) => raise a
     }

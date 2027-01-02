@@ -167,9 +167,9 @@ fn assert_string_matches_utf8(
   let str_norm : Array[String] = []
   for ev in str_events {
     match ev {
-      Ok(HighlightStart(h)) => str_norm.push("S(\{h.0})")
-      Ok(HighlightEnd) => str_norm.push("E")
-      Ok(Source(start~, text~)) => {
+      Ok(Start(h)) => str_norm.push("S(\{h.0})")
+      Ok(End) => str_norm.push("E")
+      Ok(Text(start~, text~)) => {
         assert_eq(start, cursor)
         assert_eq(source[start:start + text.length()], text)
         rebuilt.write_stringview(text)
@@ -237,7 +237,7 @@ test "highlight_string handles empty and trailing unhighlighted text" {
   let spaces = highlighter
     .highlight_string(config, "  \n "[:], _ => None)
     .collect()
-  assert_eq(spaces, [Ok(Source(start=0, text="  \n "[:]))])
+  assert_eq(spaces, [Ok(Text(start=0, text="  \n "[:]))])
 
   assert_string_matches_utf8(highlighter, config, "let x = 1;   \n"[:], _ => {
     None
@@ -268,10 +268,10 @@ test "render_string handles CRLF split across events, lone CR, and reset after e
   let renderer = @highlight.HtmlRenderer()
   renderer.set_carriage_return_highlight(Some(cr_hl))
 
-  // 1. CRLF split across two Source events: must NOT emit CR highlight
+  // 1. CRLF split across two Text events: must NOT emit CR highlight
   let split_crlf : Array[
     Result[@highlight.StringHighlightEvent, @highlight.HighlightError],
-  ] = [Ok(Source(start=0, text="a\r"[:])), Ok(Source(start=2, text="\nb"[:]))]
+  ] = [Ok(Text(start=0, text="a\r"[:])), Ok(Text(start=2, text="\nb"[:]))]
   renderer.render_string(split_crlf.iter(), attr_cb)
   assert_eq(renderer.lines().collect(), ["a\n", "b\n"])
 
@@ -280,10 +280,10 @@ test "render_string handles CRLF split across events, lone CR, and reset after e
   let lone_crs : Array[
     Result[@highlight.StringHighlightEvent, @highlight.HighlightError],
   ] = [
-    Ok(HighlightStart(Highlight(0))),
-    Ok(Source(start=0, text="a😀\r"[:])),
-    Ok(Source(start=4, text="b\r"[:])),
-    Ok(HighlightEnd),
+    Ok(Start(Highlight(0))),
+    Ok(Text(start=0, text="a😀\r"[:])),
+    Ok(Text(start=4, text="b\r"[:])),
+    Ok(End),
   ]
   renderer.render_string(lone_crs.iter(), attr_cb)
   assert_eq(renderer.lines().collect(), [
@@ -294,7 +294,7 @@ test "render_string handles CRLF split across events, lone CR, and reset after e
   renderer.reset()
   let failing : Array[
     Result[@highlight.StringHighlightEvent, @highlight.HighlightError],
-  ] = [Ok(Source(start=0, text="longer text before cr\r"[:])), Err(Cancelled)]
+  ] = [Ok(Text(start=0, text="longer text before cr\r"[:])), Err(Cancelled)]
   let saw_cancel = try {
     renderer.render_string(failing.iter(), attr_cb)
     false
@@ -306,9 +306,15 @@ test "render_string handles CRLF split across events, lone CR, and reset after e
   renderer.reset()
   let fresh : Array[
     Result[@highlight.StringHighlightEvent, @highlight.HighlightError],
-  ] = [Ok(Source(start=0, text="ok"[:]))]
+  ] = [Ok(Text(start=0, text="ok"[:]))]
   renderer.render_string(fresh.iter(), attr_cb)
   assert_eq(renderer.lines().collect(), ["ok\n"])
+
+  // 4. Verify HighlightEvent constructors still resolve unambiguously without type annotation
+  let byte_ev = @highlight.Source(start=0, end=1)
+  let byte_start = @highlight.HighlightStart(Highlight(0))
+  let byte_end = @highlight.HighlightEnd
+  assert_eq([byte_start, byte_ev, byte_end].length(), 3)
 }
 
 ///|

@@ -18,8 +18,15 @@ pub(all) enum Source {
 pub fn Source::byte_length(Self) -> Int32
 pub fn Source::equal_ranges(Self, (Int32, Int32), (Int32, Int32)) -> Bool
 pub fn Source::node_text(Self, @treesitter.Node) -> String?
+pub fn Source::slice(Self, (Int32, Int32)) -> SourceSlice
 pub fn Source::slice_string(Self, Int32, Int32) -> StringView
 pub impl @treesitter.TextProvider for Source
+
+#derive(Eq)
+pub(all) enum SourceSlice {
+  BytesSlice(BytesView)
+  StringSlice(StringView)
+}
 
 // Type aliases
 
