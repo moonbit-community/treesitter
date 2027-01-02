@@ -514,4 +514,5 @@ test "compiled lex program rejects invalid programs and invalid start_state" {
   fallback_lexer.set_input(bytes_input(b"za"))
   fallback_lexer.start()
   assert_false(run_lex_program(empty_large_set, fallback_lexer, 0))
+  assert_eq(fallback_lexer.current_position.bytes, 0U)
 }
