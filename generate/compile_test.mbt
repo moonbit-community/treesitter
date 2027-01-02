@@ -1,0 +1,267 @@
+///|
+fn dummy_scanner() -> @runtime.ExternalScanner {
+  {
+    scan: (_, _) => false,
+    serialize: _ => 0,
+    deserialize: _ => (),
+    destroy: () => (),
+  }
+}
+
+///|
+fn arith_grammar() -> @grammar.Grammar {
+  let expr : @grammar.Rule = Symbol("expr")
+  Grammar(name="arith", extras=[@grammar.pattern("\\s+")]) <| [
+    (
+      "expr",
+      Choice <| [
+        Symbol("number"),
+        Literal("(") + expr + Literal(")"),
+        @grammar.prec_left(
+          value=1,
+          Field("left", expr) +
+          Field("op", Literal("+") | Literal("-")) +
+          Field("right", expr),
+        ),
+        @grammar.prec_left(
+          value=2,
+          Field("left", expr) +
+          Field("op", Literal("*") | Literal("/")) +
+          Field("right", expr),
+        ),
+      ],
+    ),
+    ("number", @grammar.pattern("[0-9]+")),
+  ]
+}
+
+///|
+test "compile matches compile_json and generate_from_grammar_json identically" {
+  let grammar = arith_grammar()
+  let json = Json(grammar).stringify()
+  let direct = @generate.compile(grammar)
+  let via_json = @generate.compile_json(json)
+  let full = @generate.generate_from_grammar_json(json)
+
+  assert_eq(direct.raw(), via_json.raw())
+  assert_eq(direct.raw(), full.language)
+  assert_eq(direct.to_compact_base64(), via_json.to_compact_base64())
+  assert_eq(direct.to_compact_base64(), full.language.to_compact_base64())
+
+  let parser = @treesitter.Parser(direct)
+  guard parser.parse_string("1 + 2 * (3 + 4)") is Some(tree) else {
+    fail("parse failed")
+  }
+  inspect(
+    tree.root_node().to_sexp(),
+    content="(expr left: (expr (number)) right: (expr left: (expr (number)) right: (expr (expr left: (expr (number)) right: (expr (number))))))",
+  )
+}
+
+///|
+test "compile preserves exact tables and diagnostics across rich grammar features" {
+  let grammar = @grammar.Grammar(
+    name="rich",
+    extras=[@grammar.pattern("\\s+", flags="u")],
+    externals=[Symbol("indent")],
+    conflicts=[["stmt", "expr"]],
+    precedences=[[Literal("high"), Literal("low")]],
+    inline_rules=["_helper"],
+    supertypes=["atom"],
+    word="ident",
+    reserved={ "kw": [Literal("let")], "empty_ctx": [] },
+    [
+      ("program", Repeat(Symbol("stmt"))),
+      (
+        "stmt",
+        Choice([
+          Seq([
+            Literal("let"),
+            Field("name", Symbol("ident")),
+            Literal("="),
+            Field("value", Symbol("expr")),
+            Literal(";"),
+          ]),
+          Seq([Symbol("expr"), Literal(";")]),
+          Seq([Symbol("_helper"), Eof]),
+        ]),
+      ),
+      ("_helper", Alias(Symbol("ident"), "aliased_ident", named=true)),
+      (
+        "atom",
+        Choice([
+          Symbol("ident"),
+          Symbol("num"),
+          Symbol("ci_word"),
+          Symbol("tok_pair"),
+          Symbol("imm_tok"),
+          Symbol("nums"),
+        ]),
+      ),
+      (
+        "expr",
+        Choice([
+          Symbol("atom"),
+          Prec(Name("high"), Seq([Symbol("ident"), Literal("!")])),
+          PrecRight(Name("low"), Seq([Symbol("ident"), Literal("?")])),
+          PrecDynamic(2, Seq([Symbol("ident"), Literal("~")])),
+          Seq([Literal("$"), Reserved("kw", Symbol("ident"))]),
+          Choice([Literal("true")]),
+        ]),
+      ),
+      ("nums", Seq([Literal("["), Repeat1(Symbol("num")), Literal("]")])),
+      ("ident", @grammar.pattern("[a-z_][a-z0-9_]*")),
+      ("num", @grammar.pattern("[0-9]+", flags="v")),
+      ("ci_word", @grammar.pattern("foo", flags="ig")),
+      ("tok_pair", Token(Seq([Literal("@"), @grammar.pattern("[a-z]+")]))),
+      (
+        "imm_tok",
+        ImmediateToken(Seq([Literal("#"), @grammar.pattern("[0-9]+")])),
+      ),
+    ],
+  )
+  let json = Json(grammar).stringify()
+  let d_direct = []
+  let d_json = []
+  let d_full = []
+  let direct = @generate.compile(
+    grammar,
+    external_scanner=dummy_scanner,
+    diagnostics=d_direct,
+  )
+  let via_json = @generate.compile_json(
+    json,
+    external_scanner=dummy_scanner,
+    diagnostics=d_json,
+  )
+  let full = @generate.generate_from_grammar_json(json, diagnostics=d_full)
+
+  assert_eq(direct.raw(), via_json.raw())
+  assert_eq(direct.raw(), full.language)
+  assert_eq(d_direct, d_json)
+  assert_eq(d_direct, d_full)
+  assert_true(
+    d_direct.any(d => d is UnsupportedRegexFlag(flag='g', pattern="foo")),
+  )
+}
+
+///|
+test "compile twice does not mutate caller Grammar" {
+  let grammar = arith_grammar()
+  let snapshot = Json(grammar).stringify()
+  let first = @generate.compile(grammar)
+  let second = @generate.compile(grammar)
+  assert_eq(Json(grammar).stringify(), snapshot)
+  assert_eq(first.raw(), second.raw())
+}
+
+///|
+test "compile supports ABI 14, ABI 15, semantic version, and external scanners" {
+  let grammar = @grammar.Grammar(name="quoted", externals=[Symbol("tok")], [
+    ("document", Symbol("tok")),
+  ])
+  let lang14 = @generate.compile(
+    grammar,
+    abi_version=14,
+    semantic_version=(1, 2, 3),
+  )
+  assert_eq(lang14.abi_version(), 14)
+  assert_false(lang14.is_parseable())
+
+  let lang15 = @generate.compile(
+    grammar,
+    abi_version=15,
+    semantic_version=(1, 2, 3),
+    external_scanner=dummy_scanner,
+  )
+  assert_eq(lang15.abi_version(), 15)
+  assert_eq(
+    lang15.metadata(),
+    Some({ major_version: 1, minor_version: 2, patch_version: 3, }),
+  )
+  assert_true(lang15.is_parseable())
+}
+
+///|
+test "compile returns typed Validation error for invalid DSL" {
+  let invalid = @grammar.Grammar(name="broken", [("start", Symbol("missing"))])
+  try ignore(@generate.compile(invalid)) catch {
+    Validation(InvalidGrammar(msg)) as err => {
+      assert_eq(msg, "rules.start: unknown rule 'missing'")
+      assert_eq(Show::to_string(err), msg)
+    }
+    other => fail("expected Validation error, got \{other}")
+  } noraise {
+    _ => fail("expected Validation error")
+  }
+
+  let bad_prec = @grammar.Grammar(name="bad_prec", precedences=[[Blank]], [
+    ("root", Literal("a")),
+  ])
+  try ignore(@generate.compile(bad_prec)) catch {
+    Validation(InvalidGrammar(msg)) =>
+      assert_eq(msg, "precedence entries must be strings or symbols")
+    other => fail("expected Validation error for bad precedence, got \{other}")
+  } noraise {
+    _ => fail("expected Validation error")
+  }
+}
+
+///|
+test "compile rejects token symbol references, supertype cycles, bad ABI, and invalid JSON" {
+  // 1. Symbol inside Token(...)
+  let bad_token = @grammar.Grammar(name="bad_tok", [
+    ("root", Token(Symbol("item"))),
+    ("item", Literal("a")),
+  ])
+  let tok_err = try {
+    ignore(@generate.compile(bad_token))
+    None
+  } catch {
+    Generation(message~, detail~) => Some((message, detail))
+    other => fail("unexpected error: \{other}")
+  }
+  guard tok_err is Some((msg, Some(_))) else {
+    fail("expected Generation error with detail for token(symbol)")
+  }
+  assert_true(msg.contains("item"))
+
+  // 2. Supertype cycle must still be rejected when skipping node-types.json
+  // Direct self-recursion passes `validate_indirect_recursion` and single-step
+  // supertype validation, so `validate_supertype_cycles` must catch it.
+  let cycle = @grammar.Grammar(name="cycle", supertypes=["a"], [
+    ("root", Symbol("a")),
+    ("a", Choice([Symbol("a"), Symbol("x")])),
+    ("x", Literal("x")),
+  ])
+  try ignore(@generate.compile(cycle)) catch {
+    Generation(message~, detail=Some(_)) =>
+      assert_true(
+        message.contains("Dependency cycle detected in node types"),
+        msg=message,
+      )
+    other => fail("unexpected error: \{other}")
+  } noraise {
+    _ => fail("expected SuperTypeCycleError, but compile succeeded")
+  }
+
+  // 3. Unsupported ABI version
+  let abi_err = try {
+    ignore(@generate.compile(arith_grammar(), abi_version=13))
+    false
+  } catch {
+    Generation(message~, detail=Some(_)) => message.contains("ABI version")
+    _ => false
+  }
+  assert_true(abi_err)
+
+  // 4. Invalid JSON in compile_json
+  let json_err = try {
+    ignore(@generate.compile_json("{not json"))
+    false
+  } catch {
+    Generation(..) => true
+    _ => false
+  }
+  assert_true(json_err)
+}

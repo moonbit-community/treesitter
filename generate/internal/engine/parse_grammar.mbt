@@ -569,6 +569,209 @@ pub fn parse_grammar(
 }
 
 ///|
+fn filter_regex_flags(
+  value : String,
+  flags : String?,
+  diagnostics : Array[Diagnostic],
+) -> String {
+  match flags {
+    None => ""
+    Some(f) => {
+      let sb = StringBuilder()
+      for c in f {
+        if c == 'i' {
+          sb.write_char(c)
+        } else if c != 'u' && c != 'v' {
+          // silently ignore unicode flags
+          diagnostics.push(UnsupportedRegexFlag(flag=c, pattern=value))
+        }
+      }
+      sb.to_string()
+    }
+  }
+}
+
+///|
+/// Lower a typed `@grammar.Grammar` directly into `InputGrammar` without
+/// serializing to JSON, preserving the exact `StrPool` interning order and
+/// normalization semantics of `parse_grammar`. Never mutates `grammar`.
+pub fn lower_grammar(
+  grammar : @grammar.Grammar,
+  diagnostics : Array[Diagnostic],
+) -> InputGrammar raise ParseGrammarError {
+  let pool = RulePool()
+  let extra_roots = []
+  for item in grammar.extras {
+    let root = pool.lower_rule(item, false, diagnostics)
+    if pool.node(root) is String(s) && pool.resolve(s).is_empty() {
+      raise InvalidExtra
+    }
+    extra_roots.push(root)
+  }
+  let external_roots = grammar.externals.map(e => {
+    pool.lower_rule(e, false, diagnostics)
+  })
+  let precedence_orderings = []
+  for list in grammar.precedences {
+    let ordering = []
+    for entry in list {
+      ordering.push(
+        match entry {
+          Literal(value) => PrecedenceEntry::Name(pool.intern(value))
+          Symbol(name) => Symbol(pool.intern(name))
+          _ => raise Unexpected
+        },
+      )
+    }
+    precedence_orderings.push(ordering)
+  }
+  let variables = []
+  for entry in grammar.rules {
+    let (name, rule) = entry
+    let name = pool.intern(name)
+    variables.push({ name, root: pool.lower_rule(rule, false, diagnostics), })
+  }
+  let reserved_sets = []
+  for name, rules in grammar.reserved {
+    let name = pool.intern(name)
+    let roots = []
+    for rule in rules {
+      roots.push(pool.lower_rule(rule, false, diagnostics))
+    }
+    reserved_sets.push({ name, roots, })
+  }
+  let supertype_names = grammar.supertypes.map(s => pool.intern(s))
+  let conflict_names = grammar.conflicts.map(c => c.map(n => pool.intern(n)))
+  let inline_names = grammar.inline_rules.map(n => pool.intern(n))
+  let word_name = match grammar.word {
+    Some(w) => Some(pool.intern(w))
+    None => None
+  }
+  let name = pool.intern(grammar.name)
+  let input : InputGrammar = {
+    pool,
+    name,
+    variables,
+    external_roots,
+    extra_roots,
+    reserved_sets,
+    supertype_names,
+    conflict_names,
+    inline_names,
+    word_name,
+    precedence_orderings,
+  }
+  input.normalize()
+}
+
+///|
+fn RulePool::lower_rule(
+  self : RulePool,
+  rule : @grammar.Rule,
+  is_token : Bool,
+  diagnostics : Array[Diagnostic],
+) -> RuleId raise ParseGrammarError {
+  match rule {
+    Alias(content, value, named~) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let value = self.intern(value)
+      self.alias(content, value, named)
+    }
+    Blank => self.blank()
+    Pattern(value, flags~) => {
+      let processed_flags = filter_regex_flags(
+        value,
+        if flags.is_empty() {
+          None
+        } else {
+          Some(flags)
+        },
+        diagnostics,
+      )
+      let value = self.intern(value)
+      let flags = self.intern(processed_flags)
+      self.pattern(value, flags)
+    }
+    Symbol(name) =>
+      if is_token {
+        raise UnexpectedRule(name)
+      } else {
+        let sid = self.intern(name)
+        self.named_symbol(sid)
+      }
+    Choice(members) => {
+      let members = members.map(m => self.lower_rule(m, is_token, diagnostics))
+      self.choice(members)
+    }
+    Seq(members) =>
+      self.try_seq(members, (pool, m) => {
+        pool.lower_rule(m, is_token, diagnostics)
+      })
+    Field(name, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let name = self.intern(name)
+      self.field(name, content)
+    }
+    Repeat(content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let repeat = self.repeat(content)
+      let blank = self.blank()
+      let range = self.push_children([repeat, blank])
+      self.push_node(Choice(range))
+    }
+    Repeat1(content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      self.repeat(content)
+    }
+    Prec(value, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let value = lower_precedence(self, value)
+      self.prec(value, content)
+    }
+    PrecLeft(value, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let value = lower_precedence(self, value)
+      self.prec_left(value, content)
+    }
+    PrecRight(value, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let value = lower_precedence(self, value)
+      self.prec_right(value, content)
+    }
+    PrecDynamic(value, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      self.prec_dynamic(value, content)
+    }
+    Reserved(context_name, content) => {
+      let content = self.lower_rule(content, is_token, diagnostics)
+      let ctx = self.intern(context_name)
+      self.reserved(content, ctx)
+    }
+    Token(content) => {
+      let content = self.lower_rule(content, true, diagnostics)
+      self.token(content)
+    }
+    ImmediateToken(content) => {
+      let content = self.lower_rule(content, true, diagnostics)
+      self.immediate_token(content)
+    }
+    Literal(value) => {
+      let sid = self.intern(value)
+      self.string(sid)
+    }
+    Eof => self.eof()
+  }
+}
+
+///|
+fn lower_precedence(pool : RulePool, value : @grammar.Precedence) -> Precedence {
+  match value {
+    Integer(i) => Integer(i)
+    Name(n) => Name(pool.intern(n))
+  }
+}
+
+///|
 fn RulePool::parse_rule(
   self : RulePool,
   json : RuleJSON,
@@ -583,21 +786,7 @@ fn RulePool::parse_rule(
     }
     BLANK => self.blank()
     PATTERN(value~, flags~) => {
-      let processed_flags = match flags {
-        None => ""
-        Some(f) => {
-          let sb = StringBuilder()
-          for c in f {
-            if c == 'i' {
-              sb.write_char(c)
-            } else if c != 'u' && c != 'v' {
-              // silently ignore unicode flags
-              diagnostics.push(UnsupportedRegexFlag(flag=c, pattern=value))
-            }
-          }
-          sb.to_string()
-        }
-      }
+      let processed_flags = filter_regex_flags(value, flags, diagnostics)
       let value = self.intern(value)
       let flags = self.intern(processed_flags)
       self.pattern(value, flags)

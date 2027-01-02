@@ -26,10 +26,7 @@ test "generate a grammar, parse and query" {
     ("document", Repeat(Symbol("word"))),
     ("word", @grammar.pattern("[a-z]+")),
   ])
-  let generated = @generate.generate_from_grammar_json(
-    Json(grammar).stringify(),
-  )
-  let language = @treesitter.Language::Language(generated.language)
+  let language = @generate.compile(grammar)
   let parser = @treesitter.Parser(language)
   guard parser.parse_string("hello moonbit") is Some(tree) else {
     fail("parse failed")

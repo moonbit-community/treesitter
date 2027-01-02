@@ -240,3 +240,29 @@ test "parse_grammar normalize drops unused rules" {
   inspect(grammar.precedence_orderings.length(), content="1")
   inspect(grammar.extra_roots.length(), content="1")
 }
+
+///|
+test "lower_grammar matches parse_grammar interning order and diagnostics" {
+  let dsl = @grammar.Grammar(
+    name="flags",
+    extras=[],
+    word="id",
+    precedences=[[Literal("p")]],
+    [
+      (
+        "source",
+        Seq([Symbol("id"), Field("f", @grammar.pattern("a+", flags="giu"))]),
+      ),
+      ("id", Prec(Name("p"), @grammar.pattern("[a-z]+"))),
+    ],
+  )
+  let d_lower = []
+  let d_json = []
+  let lowered = lower_grammar(dsl, d_lower)
+  let parsed = parse_grammar(Json(dsl).stringify(), d_json)
+  assert_eq(d_lower, d_json)
+  assert_eq(lowered.pool.str_pool.strings, parsed.pool.str_pool.strings)
+  assert_eq(lowered.pool.str_pool.strings, [
+    "", "end", "p", "source", "id", "a+", "i", "f", "[a-z]+", "flags",
+  ])
+}
