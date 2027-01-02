@@ -558,9 +558,9 @@ fn Parser::lex(self : Parser, version : Int32, parse_state : Int32) -> Subtree {
   for ;; {
     let mut found_token = false
     let current_position = self.lexer.current_position
-    let column_data_value = self.lexer.column_data.value
-    let column_data_valid = self.lexer.column_data.valid
     if lex_mode.external_lex_state != 0 {
+      let column_data_value = self.lexer.column_data_value
+      let column_data_valid = self.lexer.column_data_valid
       if self.logging() {
         self.log(
           "lex_external state:\{lex_mode.external_lex_state}, row:\{current_position.extent.row}, column:\{current_position.extent.column}",
@@ -616,8 +616,8 @@ fn Parser::lex(self : Parser, version : Int32, parse_state : Int32) -> Subtree {
         break
       }
       self.lexer.reset(current_position)
-      self.lexer.column_data.value = column_data_value
-      self.lexer.column_data.valid = column_data_valid
+      self.lexer.column_data_value = column_data_value
+      self.lexer.column_data_valid = column_data_valid
     }
     if self.logging() {
       self.log(
