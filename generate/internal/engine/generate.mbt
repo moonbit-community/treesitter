@@ -54,6 +54,18 @@ fn analyze_grammar(
   diagnostics : Array[Diagnostic],
 ) -> AnalyzedGrammar raise {
   let prepared = prepare_grammar(input_grammar, diagnostics)
+  for symbol in prepared.syntax_grammar.supertype_symbols {
+    if symbol.non_terminal_index() is None {
+      let name = match symbol.external_index() {
+        Some(i) =>
+          prepared.str_pool.resolve(
+            prepared.syntax_grammar.external_tokens[i].name,
+          )
+        None => "unknown"
+      }
+      raise UndefinedSupertype(name)
+    }
+  }
   let variable_info = get_variable_info(
     prepared.syntax_grammar,
     prepared.lexical_grammar,

@@ -94,7 +94,7 @@ fn intern_symbols(
   }
   let lookup = (sid : StrId) => name_of_symbol.get(sid)
   let supertypes = grammar.supertype_names.map(s => {
-    guard lookup(s) is Some(symbol) && symbol.non_terminal_index() is Some(_) else {
+    guard lookup(s) is Some(symbol) else {
       raise UndefinedSupertype(pool.resolve(s))
     }
     symbol

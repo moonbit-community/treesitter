@@ -665,15 +665,23 @@ pub fn lower_grammar(
 }
 
 ///|
+let max_lower_rule_depth : Int32 = 256
+
+///|
 fn RulePool::lower_rule(
   self : RulePool,
   rule : @grammar.Rule,
   is_token : Bool,
   diagnostics : Array[Diagnostic],
+  depth~ : Int32 = 0,
 ) -> RuleId raise ParseGrammarError {
+  if depth > max_lower_rule_depth {
+    raise Serialization("rule nesting limit exceeded")
+  }
+  let next = depth + 1
   match rule {
     Alias(content, value, named~) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let value = self.intern(value)
       self.alias(content, value, named)
     }
@@ -700,59 +708,61 @@ fn RulePool::lower_rule(
         self.named_symbol(sid)
       }
     Choice(members) => {
-      let members = members.map(m => self.lower_rule(m, is_token, diagnostics))
+      let members = members.map(m => {
+        self.lower_rule(m, is_token, diagnostics, depth=next)
+      })
       self.choice(members)
     }
     Seq(members) =>
       self.try_seq(members, (pool, m) => {
-        pool.lower_rule(m, is_token, diagnostics)
+        pool.lower_rule(m, is_token, diagnostics, depth=next)
       })
     Field(name, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let name = self.intern(name)
       self.field(name, content)
     }
     Repeat(content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let repeat = self.repeat(content)
       let blank = self.blank()
       let range = self.push_children([repeat, blank])
       self.push_node(Choice(range))
     }
     Repeat1(content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       self.repeat(content)
     }
     Prec(value, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let value = lower_precedence(self, value)
       self.prec(value, content)
     }
     PrecLeft(value, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let value = lower_precedence(self, value)
       self.prec_left(value, content)
     }
     PrecRight(value, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let value = lower_precedence(self, value)
       self.prec_right(value, content)
     }
     PrecDynamic(value, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       self.prec_dynamic(value, content)
     }
     Reserved(context_name, content) => {
-      let content = self.lower_rule(content, is_token, diagnostics)
+      let content = self.lower_rule(content, is_token, diagnostics, depth=next)
       let ctx = self.intern(context_name)
       self.reserved(content, ctx)
     }
     Token(content) => {
-      let content = self.lower_rule(content, true, diagnostics)
+      let content = self.lower_rule(content, true, diagnostics, depth=next)
       self.token(content)
     }
     ImmediateToken(content) => {
-      let content = self.lower_rule(content, true, diagnostics)
+      let content = self.lower_rule(content, true, diagnostics, depth=next)
       self.immediate_token(content)
     }
     Literal(value) => {

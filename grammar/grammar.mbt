@@ -54,12 +54,20 @@ fn invalid(message : String) -> Unit raise GrammarError {
 }
 
 ///|
+let max_rule_depth : Int32 = 256
+
+///|
 fn check_rule(
   rule : Rule,
   names : Map[String, Bool],
   contexts : Map[String, Array[Rule]],
   path : String,
+  depth~ : Int32 = 0,
 ) -> Unit raise GrammarError {
+  if depth > max_rule_depth {
+    invalid("\{path}: rule nesting limit exceeded")
+  }
+  let next = depth + 1
   match rule {
     Symbol(name) =>
       if !names.contains(name) {
@@ -72,7 +80,7 @@ fn check_rule(
         invalid("\{path}: empty choice/sequence; use Blank instead")
       }
       for i, child in items {
-        check_rule(child, names, contexts, "\{path}[\{i}]")
+        check_rule(child, names, contexts, "\{path}[\{i}]", depth=next)
       }
     }
     Repeat(child)
@@ -82,18 +90,19 @@ fn check_rule(
     | Prec(_, child)
     | PrecLeft(_, child)
     | PrecRight(_, child)
-    | PrecDynamic(_, child) => check_rule(child, names, contexts, path)
+    | PrecDynamic(_, child) =>
+      check_rule(child, names, contexts, path, depth=next)
     Field(name, child) | Alias(child, name, named=_) => {
       if name.is_empty() {
         invalid("\{path}: empty field or alias name")
       }
-      check_rule(child, names, contexts, path)
+      check_rule(child, names, contexts, path, depth=next)
     }
     Reserved(context, child) => {
       if !contexts.contains(context) {
         invalid("\{path}: unknown reserved word context '\{context}'")
       }
-      check_rule(child, names, contexts, path)
+      check_rule(child, names, contexts, path, depth=next)
     }
     _ => ()
   }

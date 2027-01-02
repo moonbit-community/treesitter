@@ -313,6 +313,26 @@ test "compile rejects token symbol references, supertype cycles, bad ABI, and in
     _ => fail("expected CompileError for external-only supertype")
   }
 
+  // 7b. External-only symbol in BOTH supertypes and inline must preserve
+  // upstream diagnostic + error ordering (SupertypeInlined, then inline error).
+  let ext_inlined_supertype_json =
+    #|{"name":"ext_sup_inline","rules":{"root":{"type":"SYMBOL","name":"ext"}},"externals":[{"type":"SYMBOL","name":"ext"}],"supertypes":["ext"],"inline":["ext"]}
+  let ext_diags = []
+  try
+    ignore(
+      @generate.compile_json(ext_inlined_supertype_json, diagnostics=ext_diags),
+    )
+  catch {
+    Generation(message~, detail=Some(_)) => {
+      assert_true(message.contains("cannot be inlined"), msg=message)
+      assert_true(ext_diags.any(d => d is SupertypeInlined(name="ext")))
+    }
+    other =>
+      fail("unexpected error for external-only inlined supertype: \{other}")
+  } noraise {
+    _ => fail("expected inline error for external-only inlined supertype")
+  }
+
   // 8. Error precedence: empty-matching reserved nonterminal still reports
   // FlattenGrammarError::EmptyString rather than preempting with NonTokenReservedWord
   let empty_reserved = @grammar.Grammar(
@@ -329,5 +349,19 @@ test "compile rejects token symbol references, supertype cycles, bad ABI, and in
     other => fail("unexpected error for empty reserved nonterminal: \{other}")
   } noraise {
     _ => fail("expected empty-string error")
+  }
+
+  // 9. Deeply nested typed rules fail with CompileError instead of overflowing the stack
+  let mut deep : @grammar.Rule = Literal("x")
+  for _ in 0..<5000 {
+    deep = Prec(Integer(1), deep)
+  }
+  let deep_grammar = @grammar.Grammar(name="deep", [("root", deep)])
+  try ignore(@generate.compile(deep_grammar)) catch {
+    Validation(InvalidGrammar(msg)) =>
+      assert_true(msg.contains("nesting limit"), msg~)
+    other => fail("unexpected error for deeply nested rule: \{other}")
+  } noraise {
+    _ => fail("expected nesting limit error for deeply nested rule")
   }
 }
