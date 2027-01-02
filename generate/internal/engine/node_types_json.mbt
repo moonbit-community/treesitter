@@ -60,6 +60,55 @@ pub impl Show for SuperTypeCycleError with fn output(self, logger) {
 }
 
 ///|
+/// Build the supertype-to-subtypes adjacency list without constructing full
+/// `node-types.json` entries. Used both by `validate_supertype_cycles` and by
+/// `build_supertype_entries`.
+fn collect_supertype_subtypes(
+  syntax_grammar : SyntaxGrammar,
+  lexical_grammar : LexicalGrammar,
+  default_aliases : AliasMap,
+  variable_info : Array[VariableInfo],
+  str_pool : StrPool,
+) -> Array[(NodeTypeRef, Array[NodeTypeRef])] {
+  let subtype_map = []
+  for i, info in variable_info {
+    let symbol = Symbol::non_terminal(i)
+    if !syntax_grammar.supertype_symbols.contains(symbol) {
+      continue
+    }
+    let variable = syntax_grammar.variables[i]
+    let node_type : NodeTypeRef = { kind: variable.name, named: true, }
+    let subtypes = info.children.types.map(t => {
+      child_type_to_node_type(
+        t, syntax_grammar, lexical_grammar, default_aliases,
+      )
+    })
+    sort_node_type_refs(subtypes, str_pool)
+    dedup(subtypes)
+    if !subtypes.is_empty() {
+      subtype_map.push((node_type, subtypes))
+    }
+  }
+  subtype_map
+}
+
+///|
+/// Validate that supertype subtype relationships are acyclic, raising the same
+/// `SuperTypeCycleError` as `generate_node_types_json` without serializing JSON.
+fn validate_supertype_cycles(
+  syntax_grammar : SyntaxGrammar,
+  lexical_grammar : LexicalGrammar,
+  default_aliases : AliasMap,
+  variable_info : Array[VariableInfo],
+  str_pool : StrPool,
+) -> Unit raise SuperTypeCycleError {
+  let subtype_map = collect_supertype_subtypes(
+    syntax_grammar, lexical_grammar, default_aliases, variable_info, str_pool,
+  )
+  sort_subtype_map_topologically(subtype_map, str_pool)
+}
+
+///|
 /// `node_types::generate_node_types_json`: the exact `node-types.json` text
 /// (`serde_json::to_string_pretty`).
 pub fn generate_node_types_json(

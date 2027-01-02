@@ -419,8 +419,13 @@ fn assemble_syntax_grammar(
   g : InputGrammar,
   meta : ExtractedGrammarMeta,
   out : ProductionStore,
-) -> (SyntaxGrammar, StrPool) {
+) -> (SyntaxGrammar, StrPool) raise ExtractTokensError {
   let reserved_word_sets = meta.reserved_sets.map(set => {
+    for sym in set.1 {
+      if sym.non_terminal_index() is Some(index) {
+        raise NonTokenReservedWord(g.pool.resolve(g.variables[index].name))
+      }
+    }
     TokenSet::from_array(set.1)
   })
   if reserved_word_sets.is_empty() {

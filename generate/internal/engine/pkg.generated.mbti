@@ -4,6 +4,7 @@ package "moonbit-community/treesitter/generate/internal/engine"
 import {
   "moonbit-community/treesitter/generate/internal/serde_json",
   "moonbit-community/treesitter/generate/types",
+  "moonbit-community/treesitter/grammar",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/regex_syntax/hir",
   "moonbitlang/core/debug",
@@ -21,6 +22,10 @@ pub let abi_version_min : Int32
 pub fn build_tables(SyntaxGrammar, LexicalGrammar, @sorted_map.SortedMap[Symbol, Alias], Array[VariableInfo], InlinedProductionMap, StrPool, String?, @types.OptLevel, Array[@types.Diagnostic]) -> Tables raise
 
 pub let char_set_end : Int32
+
+pub fn compile_grammar(@grammar.Grammar, semantic_version? : (Int32, Int32, Int32), abi_version? : Int32, optimizations? : @types.OptLevel, diagnostics? : Array[@types.Diagnostic]) -> @language.Language raise
+
+pub fn compile_grammar_json(String, semantic_version? : (Int32, Int32, Int32), abi_version? : Int32, optimizations? : @types.OptLevel, diagnostics? : Array[@types.Diagnostic]) -> @language.Language raise
 
 pub fn[T : Eq] dedup(Array[T]) -> Unit
 
@@ -57,6 +62,8 @@ pub fn get_supertype_symbol_map(SyntaxGrammar, @sorted_map.SortedMap[Symbol, Ali
 pub fn get_variable_info(SyntaxGrammar, LexicalGrammar, @sorted_map.SortedMap[Symbol, Alias], InlinedProductionMap, StrPool) -> Array[VariableInfo] raise
 
 pub let language_version : Int32
+
+pub fn lower_grammar(@grammar.Grammar, Array[@types.Diagnostic]) -> InputGrammar raise ParseGrammarError
 
 pub let no_reserved_words : Int32
 

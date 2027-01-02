@@ -1,4 +1,9 @@
 import {
+  "moonbit-community/treesitter",
+  "moonbit-community/treesitter/generate/internal/engine",
   "moonbit-community/treesitter/generate/types",
   "moonbit-community/treesitter/generate/upstream",
+  "moonbit-community/treesitter/grammar",
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter/runtime",
 }
