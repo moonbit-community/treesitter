@@ -1,0 +1,16 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/probes/build_tables"
+
+// Values
+pub fn load_inputs(String) -> BuildTablesInputs raise
+
+pub fn run_one(BuildTablesInputs, String?) -> String
+
+// Errors
+
+// Types and methods
+type BuildTablesInputs
+
+// Type aliases
+
+// Traits

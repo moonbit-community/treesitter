@@ -46,23 +46,13 @@ fn main {
       total += 1
       let label = "\{name}\{variant}"
       let expected = @fs.read_text(parser_path)
-      let input = load_render_input(@fs.read_text(input_path)) catch {
+      let input = @probe.load_render_input(@fs.read_text(input_path)) catch {
         e => {
           println("\{label}: LOAD ERROR \{e}")
           continue
         }
       }
-      let actual = @generate.render_c_code(
-        input.name,
-        input.tables,
-        input.syntax_grammar,
-        input.lexical_grammar,
-        input.default_aliases,
-        input.str_pool,
-        input.abi_version,
-        input.semantic_version,
-        input.supertype_symbol_map,
-      ) catch {
+      let actual = @probe.render_c_code(input) catch {
         e => {
           println("\{label}: RENDER ERROR \{e}")
           continue
@@ -74,17 +64,7 @@ fn main {
       } else {
         println("\{label}: C MISMATCH at \{first_difference(expected, actual)}")
       }
-      let language = @generate.render_language(
-        input.name,
-        input.tables,
-        input.syntax_grammar,
-        input.lexical_grammar,
-        input.default_aliases,
-        input.str_pool,
-        input.abi_version,
-        input.semantic_version,
-        input.supertype_symbol_map,
-      ) catch {
+      let language = @probe.render_language(input) catch {
         e => {
           println("\{label}: LANGUAGE ERROR \{e}")
           continue

@@ -10,7 +10,7 @@ import {
   "moonbit-community/treesitter-cli/cli/support",
   "moonbit-community/treesitter-cli/cli/testing",
   "moonbit-community/treesitter-cli/config",
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/upstream" @generate,
   "moonbit-community/treesitter/highlight",
   "moonbit-community/treesitter-cli/loader",
   "moonbit-community/treesitter-cli/query_testing",

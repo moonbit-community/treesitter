@@ -1,0 +1,19 @@
+import {
+  "moonbitlang/core/cmp",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/hashset",
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/sorted_set",
+  "moonbit-community/treesitter/language",
+  "moonbit-community/treesitter/regex_syntax",
+  "moonbit-community/treesitter/regex_syntax/ast",
+  "moonbit-community/treesitter/regex_syntax/hir",
+  "moonbit-community/treesitter/generate/internal/serde_json",
+  "moonbit-community/treesitter/generate/types",
+}
+
+warnings = "-reserved_keyword"
+
+import {
+  "moonbitlang/core/json",
+} for "wbtest"

@@ -1,6 +1,6 @@
 import {
   "moonbit-community/treesitter/language",
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/upstream" @generate,
   "moonbit-community/treesitter-oracle/scanners",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/encoding/utf8",

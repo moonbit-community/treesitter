@@ -1,0 +1,48 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/types"
+
+import {
+  "moonbit-community/treesitter/language",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub let abi_version_max : Int32
+
+pub let abi_version_min : Int32
+
+pub let default_opt_level : OptLevel
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror RenderError {
+  ParseTable(Int32)
+  ABI(Int32)
+}
+pub impl Show for RenderError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Diagnostic {
+  UnnecessaryConflicts(Array[Array[String]])
+  UnaryChoice(name~ : String?)
+  UnarySeq(name~ : String?)
+  UnsupportedRegexFlag(flag~ : Char, pattern~ : String)
+  SupertypeInlined(name~ : String)
+}
+pub impl Show for Diagnostic
+
+pub(all) struct GeneratedParser {
+  c_code : String
+  node_types_json : String
+  language : @language.Language
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct OptLevel {
+  merge_states : Bool
+}
+
+// Type aliases
+
+// Traits

@@ -190,13 +190,11 @@ pub async fn generate_parser_in_directory(
   }
   // If our job is only to generate `grammar.json` and not `parser.c`, stop
   // here.
-  let input_grammar = @generate.parse_grammar(grammar_json, diagnostics) catch {
+  let parsed_grammar = @generate.parse_grammar(grammar_json, diagnostics) catch {
     e => raise generation_error(e)
   }
   if !generate_parser {
-    let node_types_json = @generate.generate_node_types_for_input_grammar(
-      input_grammar, diagnostics,
-    ) catch {
+    let node_types_json = parsed_grammar.node_types(diagnostics) catch {
       e => raise generation_error(e)
     }
     write_file(@support.path_join(src_path, "node-types.json"), node_types_json)
@@ -217,9 +215,8 @@ pub async fn generate_parser_in_directory(
   } else {
     abi_version.to_int()
   }
-  let generated = @generate.generate_parser_for_grammar_with_opts(
-    input_grammar, generator_abi_version, semantic_version, report_symbol_name, optimizations,
-    diagnostics,
+  let generated = parsed_grammar.generate(
+    generator_abi_version, semantic_version, report_symbol_name, optimizations, diagnostics,
   ) catch {
     @generate.RenderError::ABI(_) if abi_version > 0x7FFFFFFFUL =>
       raise GenerateError(

@@ -5,13 +5,13 @@
 // same canonical shape, so both sides can be compared textually.
 
 ///|
-suberror OracleError {
+priv suberror OracleError {
   OracleError(String)
 }
 
 ///|
 /// The inputs of `get_variable_info` / `generate_node_types_json`.
-pub(all) struct PreparedInputs {
+struct PreparedInputs {
   syntax_grammar : @generate.SyntaxGrammar
   lexical_grammar : @generate.LexicalGrammar
   default_aliases : @generate.AliasMap
@@ -241,7 +241,7 @@ fn field_info_to_json(f : @generate.FieldInfo) -> Json {
 ///|
 /// The same canonical dump as the upstream harness's `dump_variable_info`
 /// (fields sorted by id, so the hash map order is irrelevant).
-pub fn dump_variable_info(info : Array[@generate.VariableInfo]) -> Json {
+fn dump_variable_info(info : Array[@generate.VariableInfo]) -> Json {
   let dumped : Array[Json] = info.map(v => {
     let fields = v.fields.to_array()
     fields.sort_by_key(entry => entry.0.raw())

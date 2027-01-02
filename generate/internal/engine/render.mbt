@@ -17,40 +17,12 @@
 let small_state_threshold : Int32 = 64
 
 ///|
-pub let abi_version_min : Int32 = 14
-
-///|
-pub let abi_version_max : Int32 = @language.language_version
-
-///|
 let abi_version_with_reserved_words : Int32 = 15
 
 ///|
 /// `build_tables::LARGE_CHARACTER_RANGE_COUNT` (defined in
 /// build_lex_table.rs upstream, which another file of this port owns).
 let render_large_character_range_count : Int32 = 8
-
-///|
-/// Upstream `RenderError`.
-#derive(Eq, Debug)
-pub suberror RenderError {
-  ParseTable(Int32)
-  ABI(Int32)
-}
-
-///|
-pub impl Show for RenderError with fn output(self, logger) {
-  match self {
-    ParseTable(count) =>
-      logger.write_string(
-        "Parse table action count \{count} exceeds maximum value of 65535",
-      )
-    ABI(version) =>
-      logger.write_string(
-        "This version of Tree-sitter can only generate parsers with ABI version \{abi_version_min} - \{abi_version_max}, not \{version}",
-      )
-  }
-}
 
 ///|
 priv struct LargeCharacterSetInfo {

@@ -2,7 +2,7 @@
 // harness (tools/oracle/render_harness/render_dump.rs). Tool-only.
 
 ///|
-suberror LoadError {
+priv suberror LoadError {
   LoadError(String)
 }
 
@@ -252,7 +252,7 @@ fn parse_table(json : Json) -> @generate.ParseTable raise LoadError {
 }
 
 ///|
-fn load_render_input(text : String) -> RenderInput raise {
+pub fn load_render_input(text : String) -> RenderInput raise {
   let json = @json.parse(text)
   let str_pool = @generate.StrPool()
   for i, s in arr(field(json, "strings")) {

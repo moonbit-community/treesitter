@@ -1,0 +1,13 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/probes/dump_prepared"
+
+// Values
+pub fn dump_grammar_json(String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

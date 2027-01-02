@@ -92,7 +92,7 @@ fn kind_name(kind : @generate.VariableType) -> String {
 }
 
 ///|
-fn nfa_run(text : String) -> String raise {
+pub fn nfa_run(text : String) -> String raise {
   let g = @json.parse(text)
   guard g is Object(grammar) else { abort("grammar is not an object") }
   let candidates = []

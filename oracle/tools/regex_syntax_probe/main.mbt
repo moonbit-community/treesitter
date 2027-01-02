@@ -145,7 +145,7 @@ fn ts(p : String, f : String) -> String {
     .replace_all(old="\\W", new="[^0-9A-Za-z_]")
     .replace_all(old="\\S", new="[^\\t-\\r ]")
     .replace_all(old="\\D", new="[^0-9]")
-  let h = @generate.pattern_parse(s, f.contains("i")) catch {
+  let h = @probe.pattern_parse(s, f.contains("i")) catch {
     e => return "TSERR(\{esc(Show::to_string(e))})"
   }
   let out = StringBuilder()
@@ -159,7 +159,7 @@ fn main {
   if args[1] == "nfa" {
     for path in args[2:] {
       println("GRAMMAR \{path}")
-      let dump = nfa_run(@fs.read_text(path))
+      let dump = @probe.nfa_run(@fs.read_text(path))
       if dump.length() > 0 {
         println(dump[:dump.length() - 1])
       }

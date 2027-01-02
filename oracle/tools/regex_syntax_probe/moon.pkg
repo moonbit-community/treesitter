@@ -1,5 +1,5 @@
 import {
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/probes/regex" @probe,
   "moonbit-community/treesitter/regex_syntax/ast",
   "moonbit-community/treesitter/regex_syntax/hir",
   "moonbitlang/core/async/fs",

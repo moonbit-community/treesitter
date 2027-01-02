@@ -1,0 +1,6 @@
+import {
+  "moonbit-community/treesitter/generate/internal/engine" @generate,
+  "moonbit-community/treesitter/language",
+  "moonbitlang/core/json",
+  "moonbitlang/core/sorted_map",
+}

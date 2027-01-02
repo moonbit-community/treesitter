@@ -1,10 +1,9 @@
 import {
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/probes/render" @probe,
   "moonbit-community/treesitter/language",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "moonbitlang/core/sorted_map",
   "moonbitlang/core/string",
 }
 

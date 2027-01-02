@@ -1,0 +1,7 @@
+import {
+  "moonbit-community/treesitter/generate/internal/engine" @generate,
+  "moonbit-community/treesitter/regex_syntax/hir",
+  "moonbitlang/core/json",
+}
+
+warnings = "-reserved_keyword"
