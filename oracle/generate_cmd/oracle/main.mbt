@@ -25,7 +25,9 @@ fn main {
     }
     total += 1
     let expected = @json.parse(@fs.read_text("\{dir}/\{name}"))
-    let actual = dump_results(load_prepared_inputs(@fs.read_text(input_path)))
+    let actual = @probe.dump_results(
+      @probe.load_prepared_inputs(@fs.read_text(input_path)),
+    )
     let expected_str = expected.stringify()
     let actual_str = actual.stringify()
     if expected_str == actual_str {

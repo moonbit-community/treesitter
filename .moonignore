@@ -5,6 +5,7 @@ target/
 .DS_Store
 __pycache__/
 examples/arith/
+generate/probes/
 grammars/
 lint_core/
 lint/

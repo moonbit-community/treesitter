@@ -1,0 +1,5 @@
+import {
+  "moonbit-community/treesitter/generate/internal/engine",
+  "moonbit-community/treesitter/generate/types",
+  "moonbit-community/treesitter/language",
+}

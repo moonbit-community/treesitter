@@ -1,7 +1,7 @@
 import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter-cli/cli/support",
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/upstream" @generate,
   "moonbit-community/treesitter/highlight",
   "moonbit-community/treesitter/language",
   "moonbit-community/treesitter/regex",

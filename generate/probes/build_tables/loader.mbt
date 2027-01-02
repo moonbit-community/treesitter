@@ -2,7 +2,7 @@
 // (`_build/tsgen/src/harness.rs`, see tools/oracle/build_tables_ref.sh).
 
 ///|
-pub(all) struct BuildTablesInputs {
+struct BuildTablesInputs {
   syntax_grammar : @generate.SyntaxGrammar
   lexical_grammar : @generate.LexicalGrammar
   inlines : @generate.InlinedProductionMap
@@ -12,7 +12,7 @@ pub(all) struct BuildTablesInputs {
 }
 
 ///|
-suberror LoadError {
+priv suberror LoadError {
   LoadError(String)
 }
 

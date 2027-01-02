@@ -66,10 +66,7 @@ fn lex_table_str(out : StringBuilder, t : @generate.LexTable) -> Unit {
 }
 
 ///|
-pub fn dump_tables(
-  tables : @generate.Tables,
-  pool : @generate.StrPool,
-) -> String {
+fn dump_tables(tables : @generate.Tables, pool : @generate.StrPool) -> String {
   let out = StringBuilder()
   let pt = tables.parse_table
   out.write_string("symbols: \{pt.symbols.map(sym_str).join(" ")}\n")

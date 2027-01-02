@@ -6,7 +6,7 @@ import {
   "moonbit-community/treesitter-cli/cli/support",
   "moonbit-community/treesitter-cli/cli/testing",
   "moonbit-community/treesitter-cli/loader",
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/types",
   "moonbit-community/treesitter/highlight",
   "moonbit-community/treesitter/regex",
   "moonbit-community/treesitter/runtime",
@@ -39,7 +39,7 @@ pub fn format_fixed(Double, Int32) -> String
 
 pub fn format_fixed2(Double) -> String
 
-pub async fn generate_parser_in_directory(String, String?, String?, UInt64, String?, String?, Bool, @generate.OptLevel, Array[@generate.Diagnostic]) -> Unit
+pub async fn generate_parser_in_directory(String, String?, String?, UInt64, String?, String?, Bool, @types.OptLevel, Array[@types.Diagnostic]) -> Unit
 
 pub async fn generate_tags(String, String, @tags.TagsConfiguration, Bool, TagsOptions) -> Unit
 

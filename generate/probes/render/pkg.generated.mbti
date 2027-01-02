@@ -1,0 +1,22 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/probes/render"
+
+import {
+  "moonbit-community/treesitter/language",
+}
+
+// Values
+pub fn load_render_input(String) -> RenderInput raise
+
+pub fn render_c_code(RenderInput) -> String raise
+
+pub fn render_language(RenderInput) -> @language.Language raise
+
+// Errors
+
+// Types and methods
+type RenderInput
+
+// Type aliases
+
+// Traits

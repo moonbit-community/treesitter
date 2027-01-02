@@ -1,0 +1,46 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/upstream"
+
+import {
+  "moonbit-community/treesitter/generate/types",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub let abi_version_max : Int32
+
+pub let abi_version_min : Int32
+
+pub let default_opt_level : @types.OptLevel
+
+pub fn generate_error_json(Error) -> @json.Json?
+
+pub fn generate_from_grammar_json(String, semantic_version? : (Int32, Int32, Int32), abi_version? : Int32, report_symbol_name? : String, optimizations? : @types.OptLevel, diagnostics? : Array[@types.Diagnostic]) -> @types.GeneratedParser raise
+
+pub fn parse_grammar(String, Array[@types.Diagnostic]) -> ParsedGrammar raise
+
+pub fn tree_sitter_json_version(String) -> String raise TreeSitterJsonError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror TreeSitterJsonError {
+  TreeSitterJsonError(String)
+}
+pub impl Show for TreeSitterJsonError
+
+// Types and methods
+type ParsedGrammar
+pub fn ParsedGrammar::generate(Self, Int32, (Int32, Int32, Int32)?, String?, @types.OptLevel, Array[@types.Diagnostic]) -> @types.GeneratedParser raise
+pub fn ParsedGrammar::node_types(Self, Array[@types.Diagnostic]) -> String raise
+
+// Type aliases
+pub using @types {type Diagnostic}
+
+pub using @types {type GeneratedParser}
+
+pub using @types {type OptLevel}
+
+pub using @types {type RenderError}
+
+// Traits

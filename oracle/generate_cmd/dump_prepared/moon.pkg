@@ -1,5 +1,5 @@
 import {
-  "moonbit-community/treesitter/generate",
+  "moonbit-community/treesitter/generate/probes/dump_prepared" @generate,
   "moonbitlang/core/env",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/stdio",

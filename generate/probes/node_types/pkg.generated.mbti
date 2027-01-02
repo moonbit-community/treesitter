@@ -1,0 +1,20 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/generate/probes/node_types"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn dump_results(PreparedInputs) -> @json.Json
+
+pub fn load_prepared_inputs(String) -> PreparedInputs raise
+
+// Errors
+
+// Types and methods
+type PreparedInputs
+
+// Type aliases
+
+// Traits
