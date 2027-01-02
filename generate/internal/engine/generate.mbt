@@ -35,8 +35,20 @@ pub fn generate_parser_for_grammar(
 }
 
 ///|
-/// Prepare grammar, compute variable info, and validate supertype dependencies
-/// (without serializing `node-types.json`).
+/// Raised by `compile_input_grammar` when a parsed grammar defines no rules.
+priv suberror EmptyGrammarError {
+  EmptyGrammar
+}
+
+///|
+impl Show for EmptyGrammarError with fn output(self, logger) {
+  let EmptyGrammar = self
+  logger.write_string("Grammar must have a start rule")
+}
+
+///|
+/// Prepare grammar and compute variable info before artifact rendering or
+/// compilation.
 fn analyze_grammar(
   input_grammar : InputGrammar,
   diagnostics : Array[Diagnostic],
@@ -47,13 +59,6 @@ fn analyze_grammar(
     prepared.lexical_grammar,
     prepared.default_aliases,
     prepared.inlines,
-    prepared.str_pool,
-  )
-  validate_supertype_cycles(
-    prepared.syntax_grammar,
-    prepared.lexical_grammar,
-    prepared.default_aliases,
-    variable_info,
     prepared.str_pool,
   )
   { prepared, variable_info, }
@@ -177,8 +182,19 @@ fn compile_input_grammar(
   optimizations : OptLevel,
   diagnostics : Array[Diagnostic],
 ) -> @language.Language raise {
+  if input_grammar.variables.is_empty() {
+    raise EmptyGrammar
+  }
   let grammar_name = input_grammar.name
   let analyzed = analyze_grammar(input_grammar, diagnostics)
+  let prepared = analyzed.prepared
+  validate_supertype_cycles(
+    prepared.syntax_grammar,
+    prepared.lexical_grammar,
+    prepared.default_aliases,
+    analyzed.variable_info,
+    prepared.str_pool,
+  )
   let rendered = render_parser(
     grammar_name,
     analyzed,

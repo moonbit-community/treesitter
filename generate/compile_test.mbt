@@ -264,4 +264,15 @@ test "compile rejects token symbol references, supertype cycles, bad ABI, and in
     _ => false
   }
   assert_true(json_err)
+
+  // 5. Empty rules object in compile_json must raise CompileError, not abort
+  try
+    ignore(@generate.compile_json("{\"name\":\"empty\",\"rules\":{}}"))
+  catch {
+    Generation(message~, detail=None) =>
+      assert_eq(message, "Grammar must have a start rule")
+    other => fail("unexpected error for empty JSON grammar: \{other}")
+  } noraise {
+    _ => fail("expected CompileError for empty JSON grammar")
+  }
 }
