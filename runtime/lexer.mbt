@@ -1,12 +1,6 @@
 // Port of tree-sitter lib/src/lexer.h and lib/src/lexer.c.
 
 ///|
-priv struct ColumnData {
-  mut value : UInt32
-  mut valid : Bool
-}
-
-///|
 let byte_order_mark : Int32 = 0xFEFF
 
 ///|
@@ -42,7 +36,8 @@ pub(all) struct Lexer {
   priv mut chunk_size : UInt32
   priv mut lookahead_size : UInt32
   priv mut did_get_column : Bool
-  priv column_data : ColumnData
+  priv mut column_data_value : UInt32
+  priv mut column_data_valid : Bool
   /// `debug_buffer`: every log message is formatted into it, and the parser
   /// also passes it to the external scanner's `serialize`.
   priv debug_buffer : FixedArray[Byte]
@@ -102,23 +97,23 @@ fn Lexer::log_char(self : Lexer, message : String, character : Int32) -> Unit {
 ///|
 /// Sets the column data to the given value and marks it valid.
 fn Lexer::set_column_data(self : Lexer, val : UInt32) -> Unit {
-  self.column_data.valid = true
-  self.column_data.value = val
+  self.column_data_valid = true
+  self.column_data_value = val
 }
 
 ///|
 /// Increments the value of the column data; no-op if invalid.
 fn Lexer::increment_column_data(self : Lexer) -> Unit {
-  if self.column_data.valid {
-    self.column_data.value += 1
+  if self.column_data_valid {
+    self.column_data_value += 1
   }
 }
 
 ///|
 /// Marks the column data as invalid.
 fn Lexer::invalidate_column_data(self : Lexer) -> Unit {
-  self.column_data.valid = false
-  self.column_data.value = 0
+  self.column_data_valid = false
+  self.column_data_value = 0
 }
 
 ///|
@@ -235,12 +230,16 @@ fn Lexer::get_lookahead(self : Lexer) -> Unit {
     return
   }
   let data = self.chunk
-  let chunk = data[position_in_chunk.reinterpret_as_int():self.chunk_size.reinterpret_as_int()]
-  if self.input.encoding is UTF8 && chunk[0] < 0x80 {
-    self.lookahead = chunk[0].to_int()
-    self.lookahead_size = 1
-    return
+  let offset = position_in_chunk.reinterpret_as_int()
+  if self.input.encoding is UTF8 {
+    let b = data[offset]
+    if b < 0x80 {
+      self.lookahead = b.to_int()
+      self.lookahead_size = 1
+      return
+    }
   }
+  let chunk = data[offset:self.chunk_size.reinterpret_as_int()]
   let (lookahead_size, lookahead) = self.decode(chunk)
   self.lookahead_size = lookahead_size
   self.lookahead = lookahead
@@ -388,7 +387,6 @@ fn Lexer::do_advance(self : Lexer, skip : Bool) -> Unit {
 /// retrieving a new chunk of source code if needed.
 pub fn Lexer::advance(self : Lexer, skip : Bool) -> Unit {
   guard self.has_chunk else { return }
-  let chunk = self.chunk
   if self.logger is Some(_) {
     self.log_char(if skip { "skip" } else { "consume" }, self.lookahead)
   }
@@ -399,11 +397,11 @@ pub fn Lexer::advance(self : Lexer, skip : Bool) -> Unit {
     self.lookahead != '\n' &&
     next_position < current_range_end &&
     next_position < self.chunk_start + self.chunk_size {
-    let next_byte = chunk[(next_position - self.chunk_start).reinterpret_as_int()]
+    let next_byte = self.chunk[(next_position - self.chunk_start).reinterpret_as_int()]
     if next_byte < 0x80 {
       self.increment_column_data()
       self.current_position = {
-        bytes: self.current_position.bytes + 1,
+        bytes: next_position,
         extent: {
           ..self.current_position.extent,
           column: self.current_position.extent.column + 1,
@@ -476,7 +474,7 @@ pub fn Lexer::mark_end(self : Lexer) -> Unit {
 /// `TSLexer.get_column`.
 pub fn Lexer::get_column(self : Lexer) -> UInt32 {
   self.did_get_column = true
-  if !self.column_data.valid {
+  if !self.column_data_valid {
     // Record current position
     let goal_byte = self.current_position.bytes
     // Back up to the beginning of the line
@@ -500,7 +498,7 @@ pub fn Lexer::get_column(self : Lexer) -> UInt32 {
       }
     }
   }
-  self.column_data.value
+  self.column_data_value
 }
 
 ///|
@@ -546,7 +544,8 @@ pub fn Lexer::Lexer() -> Lexer {
     chunk_size: 0,
     lookahead_size: 0,
     did_get_column: false,
-    column_data: { value: 0, valid: false, },
+    column_data_value: 0,
+    column_data_valid: false,
     debug_buffer: FixedArray::make(
       @language.tree_sitter_serialization_buffer_size, 0,
     ),

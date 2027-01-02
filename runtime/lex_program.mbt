@@ -12,6 +12,9 @@ fn set_contains(
   lookahead : Int32,
 ) -> Bool {
   let len = ranges.length()
+  if len == 0 {
+    return false
+  }
   let mut index = 0
   let mut size = len - index
   while size > 1 {
@@ -178,11 +181,11 @@ pub fn run_lex_program(
 /// together are equivalent to `run_lex_program`; the parser compiles each lex
 /// function once per language.
 priv struct CompiledLexProgram {
-  /// Indexed by state: whether `ACCEPT_TOKEN` is emitted, and its symbol.
-  has_accept : FixedArray[Bool]
+  /// Indexed by state: accepted symbol, or `-1` when `ACCEPT_TOKEN` is not
+  /// emitted.
   accept : FixedArray[Int32]
-  /// Indexed by state: whether `if (eof) ADVANCE(s)` is emitted, and `s`.
-  has_eof_advance : FixedArray[Bool]
+  /// Indexed by state: target state for `if (eof) ADVANCE(s)`, or `-1` when
+  /// absent.
   eof_advance : FixedArray[Int32]
   /// `advance_map` pairs of state `s` are
   /// `map[2 * map_start[s]:2 * map_start[s + 1]]`, as `(char, state)`.
@@ -224,13 +227,21 @@ let transition_width : Int32 = 6
 ///|
 
 ///|
-/// Whether `compile` can represent `program`: every target state is
-/// non-negative and below 2^29 (so that `ascii` can encode it), and every
-/// large character set index is valid. Tables produced by the generator
-/// always qualify; others are run by `run_lex_program`.
+/// Whether `compile` can represent `program`: state count fits `n * 128` in
+/// non-negative `Int32`, every accepted symbol is non-negative, every target
+/// state is in `0..<n`, and every referenced large character set is valid and
+/// non-empty. Tables produced by the generator always qualify; others are run
+/// by `run_lex_program`.
 fn compilable(program : @language.LexProgram) -> Bool {
-  let valid_state = (state : Int32) => state >= 0 && state < 0x20000000
+  let n = program.states.length()
+  if n > 0x00ff_ffff {
+    return false
+  }
+  let valid_state = (state : Int32) => state >= 0 && state < n
   for code in program.states {
+    if code.accept_token is Some(symbol) && symbol < 0 {
+      return false
+    }
     if code.eof_advance is Some(next) && !valid_state(next) {
       return false
     }
@@ -244,7 +255,11 @@ fn compilable(program : @language.LexProgram) -> Bool {
         return false
       }
       if transition.condition.large_set is Some((index, _)) &&
-        (index < 0 || index >= program.large_character_sets.length()) {
+        (
+          index < 0 ||
+          index >= program.large_character_sets.length() ||
+          program.large_character_sets[index].is_empty()
+        ) {
         return false
       }
     }
@@ -261,10 +276,8 @@ fn CompiledLexProgram::compile(
   }
   let states = program.states
   let n = states.length()
-  let has_accept = FixedArray::make(n, false)
-  let accept = FixedArray::make(n, 0)
-  let has_eof_advance = FixedArray::make(n, false)
-  let eof_advance = FixedArray::make(n, 0)
+  let accept = FixedArray::make(n, -1)
+  let eof_advance = FixedArray::make(n, -1)
   let map_start = FixedArray::make(n + 1, 0)
   let map : Array[Int32] = []
   let trans_start = FixedArray::make(n + 1, 0)
@@ -288,11 +301,9 @@ fn CompiledLexProgram::compile(
   }
   for s, code in states {
     if code.accept_token is Some(symbol) {
-      has_accept[s] = true
       accept[s] = symbol
     }
     if code.eof_advance is Some(next) {
-      has_eof_advance[s] = true
       eof_advance[s] = next
     }
     map_start[s] = map.length() / 2
@@ -331,9 +342,7 @@ fn CompiledLexProgram::compile(
     set_start.push(set_ranges.length() / 2)
   }
   Some({
-    has_accept,
     accept,
-    has_eof_advance,
     eof_advance,
     map_start,
     map: FixedArray::from_array(map),
@@ -394,6 +403,9 @@ fn CompiledLexProgram::set_contains(
   let ranges = self.set_ranges
   let base = self.set_start[set]
   let len = self.set_start[set + 1] - base
+  if len == 0 {
+    return false
+  }
   let mut index = 0
   let mut size = len - index
   while size > 1 {
@@ -487,6 +499,17 @@ fn CompiledLexProgram::lex_condition(
 }
 
 ///|
+/// Reconstruct a `Length` after consuming `count` non-newline ASCII characters
+/// of byte width `width` starting from `origin`.
+fn ascii_position(origin : Length, count : Int32, width : UInt32) -> Length {
+  let delta = count.reinterpret_as_uint() * width
+  {
+    bytes: origin.bytes + delta,
+    extent: { row: origin.extent.row, column: origin.extent.column + delta, },
+  }
+}
+
+///|
 /// `run_lex_program` for a compiled program.
 fn CompiledLexProgram::run(
   self : CompiledLexProgram,
@@ -494,53 +517,197 @@ fn CompiledLexProgram::run(
   start_state : Int32,
 ) -> Bool {
   // START_LEXER()
-  let mut result = false
-  let mut skip = false
-  let mut state = start_state
-  let mut first = true
-  let state_count = self.has_accept.length()
+  let accept = self.accept
+  if start_state < 0 || start_state >= accept.length() {
+    // default: return false;
+    return false
+  }
   let ascii = self.ascii
+  let eof_advance = self.eof_advance
+  let mut result = false
+  let mut state = start_state
   for ;; {
-    if !first {
-      // next_state:
-      lexer.advance(skip)
-    }
-    first = false
-    // start:
-    skip = false
-    let lookahead = lexer.lookahead
-    let eof = lexer.eof()
-    if state < 0 || state >= state_count {
-      // default: return false;
-      return false
-    }
-    if self.has_accept[state] {
-      // ACCEPT_TOKEN(symbol)
-      result = true
-      lexer.result_symbol = self.accept[state]
-      lexer.mark_end()
-    }
-    if eof && self.has_eof_advance[state] {
-      state = self.eof_advance[state]
-      continue
-    }
-    // ADVANCE_MAP and the transitions, in order.
-    let outcome = if !eof && lookahead >= 0 && lookahead < 128 {
-      let index = state * 128 + lookahead
-      if ascii[index] == ascii_unknown {
-        self.fill_ascii(state)
+    let mut out = ascii_unknown
+    let mut used_fast = false
+    if lexer.logger is None && lexer.has_chunk {
+      let c0 = lexer.lookahead
+      let idx = lexer.current_included_range_index
+      if c0 >= 0 &&
+        c0 < 128 &&
+        c0 != '\n' &&
+        idx < lexer.included_ranges.length() {
+        let origin = lexer.current_position
+        let p = origin.bytes
+        let base = lexer.chunk_start
+        let size = lexer.chunk_size
+        let range_end = lexer.included_ranges[idx].end_byte
+        if p >= base && p < range_end && size <= 0xffff_ffffU - base {
+          let rel = p - base
+          if rel < size {
+            if lexer.input.encoding is UTF8 && lexer.lookahead_size == 1U {
+              let i0 = rel.reinterpret_as_int()
+              let chunk_rem = size - rel - 1U
+              let range_rem = range_end - p - 1U
+              let last = (if chunk_rem < range_rem {
+                chunk_rem
+              } else {
+                range_rem
+              }).reinterpret_as_int()
+              let mut c = c0
+              let mut k = 0
+              let mut last_skip = -1
+              let mut last_accept = -1
+              let mut symbol = -1
+              for ;; {
+                let a = accept[state]
+                if a >= 0 {
+                  symbol = a
+                  last_accept = k
+                }
+                out = ascii[(state << 7) + c]
+                if out < 0 || c == '\n' || k == last {
+                  break
+                }
+                let next = lexer.chunk[i0 + k + 1].to_int()
+                if next >= 128 {
+                  break
+                }
+                k += 1
+                if (out & 1) != 0 {
+                  last_skip = k
+                }
+                state = out >> 1
+                c = next
+              }
+              // Commit while `lexer.current_position` still equals `origin`.
+              if last_accept >= 0 {
+                result = true
+                lexer.result_symbol = symbol
+                if last_accept == 0 {
+                  lexer.mark_end()
+                } else {
+                  lexer.token_end_position = ascii_position(
+                    origin, last_accept, 1U,
+                  )
+                }
+              }
+              if last_skip >= 0 {
+                lexer.token_start_position = ascii_position(
+                  origin, last_skip, 1U,
+                )
+              }
+              if k != 0 {
+                lexer.current_position = ascii_position(origin, k, 1U)
+                lexer.lookahead = c
+                if lexer.column_data_valid {
+                  lexer.column_data_value += k.reinterpret_as_uint()
+                }
+              }
+              used_fast = true
+            } else if lexer.string_source is Some(src) &&
+              lexer.lookahead_size == 2U &&
+              (rel & 1U) == 0U &&
+              size - rel >= 2U {
+              let i0 = (base >> 1).reinterpret_as_int() +
+                (rel >> 1).reinterpret_as_int()
+              let chunk_rem = ((size - rel) >> 1) - 1U
+              let range_rem = (range_end - p - 1U) >> 1
+              let last = (if chunk_rem < range_rem {
+                chunk_rem
+              } else {
+                range_rem
+              }).reinterpret_as_int()
+              let mut c = c0
+              let mut k = 0
+              let mut last_skip = -1
+              let mut last_accept = -1
+              let mut symbol = -1
+              for ;; {
+                let a = accept[state]
+                if a >= 0 {
+                  symbol = a
+                  last_accept = k
+                }
+                out = ascii[(state << 7) + c]
+                if out < 0 || c == '\n' || k == last {
+                  break
+                }
+                let next = src[i0 + k + 1].to_int()
+                if next >= 128 {
+                  break
+                }
+                k += 1
+                if (out & 1) != 0 {
+                  last_skip = k
+                }
+                state = out >> 1
+                c = next
+              }
+              // Commit while `lexer.current_position` still equals `origin`.
+              if last_accept >= 0 {
+                result = true
+                lexer.result_symbol = symbol
+                if last_accept == 0 {
+                  lexer.mark_end()
+                } else {
+                  lexer.token_end_position = ascii_position(
+                    origin, last_accept, 2U,
+                  )
+                }
+              }
+              if last_skip >= 0 {
+                lexer.token_start_position = ascii_position(
+                  origin, last_skip, 2U,
+                )
+              }
+              if k != 0 {
+                lexer.current_position = ascii_position(origin, k, 2U)
+                lexer.lookahead = c
+                if lexer.column_data_valid {
+                  lexer.column_data_value += k.reinterpret_as_uint()
+                }
+              }
+              used_fast = true
+            }
+          }
+        }
       }
-      ascii[index]
-    } else {
-      self.advance_outcome(state, lookahead, eof)
     }
-    if outcome == ascii_end {
+    if !used_fast {
+      let c = lexer.lookahead
+      let eof = lexer.eof()
+      let a = accept[state]
+      if a >= 0 {
+        // ACCEPT_TOKEN(symbol)
+        result = true
+        lexer.result_symbol = a
+        lexer.mark_end()
+      }
+      if eof {
+        let next = eof_advance[state]
+        if next >= 0 {
+          state = next
+          lexer.advance(false)
+          continue
+        }
+      }
+      // ADVANCE_MAP and the transitions, in order.
+      out = if !eof && c >= 0 && c < 128 {
+        ascii[(state << 7) + c]
+      } else {
+        self.advance_outcome(state, c, eof)
+      }
+    }
+    // Acceptance for `state` has already been processed.
+    if out == ascii_unknown {
+      self.fill_ascii(state)
+      out = ascii[(state << 7) + lexer.lookahead]
+    }
+    if out == ascii_end {
       // END_STATE()
       return result
     }
-    if (outcome & 1) != 0 {
-      skip = true
-    }
-    state = outcome >> 1
+    state = out >> 1
+    lexer.advance((out & 1) != 0)
   }
 }
