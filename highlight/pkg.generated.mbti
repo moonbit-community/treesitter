@@ -53,6 +53,7 @@ pub fn HighlightIter::next(Self) -> Result[HighlightEvent, HighlightError]?
 type Highlighter
 pub fn Highlighter::Highlighter(parser? : @treesitter.Parser) -> Self
 pub fn Highlighter::highlight(Self, HighlightConfiguration, Bytes, encoding? : UInt32, cancellation_flag? : @ref.Ref[Int32], (String) -> HighlightConfiguration?) -> HighlightIter raise HighlightError
+pub fn Highlighter::highlight_string(Self, HighlightConfiguration, StringView, cancellation_flag? : @ref.Ref[Int32], (String) -> HighlightConfiguration?) -> Iter[Result[StringHighlightEvent, HighlightError]] raise HighlightError
 pub fn Highlighter::parser(Self) -> @treesitter.Parser?
 
 pub struct HtmlRenderer {
@@ -63,8 +64,16 @@ pub struct HtmlRenderer {
 pub fn HtmlRenderer::HtmlRenderer() -> Self
 pub fn HtmlRenderer::lines(Self) -> Iter[String]
 pub fn HtmlRenderer::render(Self, Iter[Result[HighlightEvent, HighlightError]], BytesView, (Highlight, Array[Byte]) -> Unit) -> Unit raise HighlightError
+pub fn HtmlRenderer::render_string(Self, Iter[Result[StringHighlightEvent, HighlightError]], (Highlight, Array[Byte]) -> Unit) -> Unit raise HighlightError
 pub fn HtmlRenderer::reset(Self) -> Unit
 pub fn HtmlRenderer::set_carriage_return_highlight(Self, Highlight?) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum StringHighlightEvent {
+  Source(start~ : Int32, text~ : StringView)
+  HighlightStart(Highlight)
+  HighlightEnd
+}
 
 // Type aliases
 

@@ -1,0 +1,26 @@
+// Generated file, DON'T EDIT IT
+package "moonbit-community/treesitter/internal/source"
+
+import {
+  "moonbit-community/treesitter",
+}
+
+// Values
+pub let max_string_units : Int32
+
+// Errors
+
+// Types and methods
+pub(all) enum Source {
+  BytesInput(Bytes)
+  StringInput(StringView)
+}
+pub fn Source::byte_length(Self) -> Int32
+pub fn Source::equal_ranges(Self, (Int32, Int32), (Int32, Int32)) -> Bool
+pub fn Source::node_text(Self, @treesitter.Node) -> String?
+pub fn Source::slice_string(Self, Int32, Int32) -> StringView
+pub impl @treesitter.TextProvider for Source
+
+// Type aliases
+
+// Traits

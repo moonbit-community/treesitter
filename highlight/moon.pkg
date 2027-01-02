@@ -1,9 +1,15 @@
 import {
   "moonbit-community/treesitter",
+  "moonbit-community/treesitter/internal/source",
   "moonbit-community/treesitter/runtime",
   "moonbit-community/treesitter/regex_syntax/hir",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/hashset",
 }
+
+import {
+  "moonbit-community/treesitter/grammar",
+  "moonbit-community/treesitter/generate",
+} for "test"
 
 warnings = "-reserved_keyword"
