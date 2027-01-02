@@ -498,11 +498,7 @@ fn extract_tokens(
     let symbols = []
     for root in set.roots {
       if extractor.symbol_after_rewrites(g.pool, root) is Some(s) {
-        let resolved = replace_symbol(s)
-        if resolved.non_terminal_index() is Some(index) {
-          raise NonTokenReservedWord(g.pool.resolve(g.variables[index].name))
-        }
-        symbols.push(resolved)
+        symbols.push(replace_symbol(s))
       } else if extractor.find(g.pool, root) is Some(i) {
         symbols.push(Symbol::terminal(i))
       } else {

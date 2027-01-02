@@ -49,7 +49,7 @@ struct ProdView {
 fn flatten_run(
   g : InputGrammar,
   meta : ExtractedGrammarMeta,
-) -> (SyntaxGrammar, StrPool) raise FlattenGrammarError {
+) -> (SyntaxGrammar, StrPool) raise {
   let st = FlattenState()
   let out = ProductionStore()
   flatten_grammar(g, meta, st, out)
@@ -59,7 +59,7 @@ fn flatten_run(
 ///|
 fn flatten_named(
   build : (RulePool) -> RuleId,
-) -> (SyntaxGrammar, StrPool) raise FlattenGrammarError {
+) -> (SyntaxGrammar, StrPool) raise {
   let pool = RulePool()
   let root = build(pool)
   let name = pool.intern("test")
@@ -270,7 +270,8 @@ test "flatten_grammar_with_recursive_inline_variable" {
     inline: [Symbol::non_terminal(0)],
   }
   try flatten_run(pg, meta) catch {
-    err => assert_eq(err, RecursiveInline("test"))
+    FlattenGrammarError::RecursiveInline(name) => assert_eq(name, "test")
+    err => fail("unexpected error: \{err}")
   } noraise {
     _ => fail("expected an error")
   }
@@ -280,7 +281,8 @@ test "flatten_grammar_with_recursive_inline_variable" {
 test "flatten_grammar_with_unknown_reserved" {
   // Unknown reserved context
   try flatten_named(p => p.reserved(term(p, 1), p.intern("nope"))) catch {
-    err => assert_eq(err, NoReservedWordSet("nope"))
+    FlattenGrammarError::NoReservedWordSet(name) => assert_eq(name, "nope")
+    err => fail("unexpected error: \{err}")
   } noraise {
     _ => fail("expected an error")
   }
@@ -299,7 +301,8 @@ test "flatten_grammar_with_empty_production" {
   ])
   let meta = { ..ExtractedGrammarMeta::default(), kinds: [Named, Named], }
   try flatten_run(pg, meta) catch {
-    err => assert_eq(err, EmptyString("b"))
+    FlattenGrammarError::EmptyString(name) => assert_eq(name, "b")
+    err => fail("unexpected error: \{err}")
   } noraise {
     _ => fail("expected an error")
   }

@@ -312,4 +312,22 @@ test "compile rejects token symbol references, supertype cycles, bad ABI, and in
   } noraise {
     _ => fail("expected CompileError for external-only supertype")
   }
+
+  // 8. Error precedence: empty-matching reserved nonterminal still reports
+  // FlattenGrammarError::EmptyString rather than preempting with NonTokenReservedWord
+  let empty_reserved = @grammar.Grammar(
+    name="empty_reserved",
+    reserved={ "kw": [Symbol("keyword")] },
+    [
+      ("root", Reserved("kw", Symbol("keyword"))),
+      ("keyword", Choice([Literal("if"), Blank])),
+    ],
+  )
+  try ignore(@generate.compile(empty_reserved)) catch {
+    Generation(message~, detail=Some(_)) =>
+      assert_true(message.contains("matches the empty string"), msg=message)
+    other => fail("unexpected error for empty reserved nonterminal: \{other}")
+  } noraise {
+    _ => fail("expected empty-string error")
+  }
 }

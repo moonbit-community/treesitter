@@ -185,11 +185,6 @@ fn compile_input_grammar(
   if input_grammar.variables.is_empty() {
     raise EmptyGrammar
   }
-  for name in input_grammar.supertype_names {
-    if !input_grammar.variables.any(v => v.name == name) {
-      raise UndefinedSupertype(input_grammar.pool.resolve(name))
-    }
-  }
   let grammar_name = input_grammar.name
   let analyzed = analyze_grammar(input_grammar, diagnostics)
   let prepared = analyzed.prepared
