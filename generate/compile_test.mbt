@@ -275,4 +275,41 @@ test "compile rejects token symbol references, supertype cycles, bad ABI, and in
   } noraise {
     _ => fail("expected CompileError for empty JSON grammar")
   }
+
+  // 6. Non-terminal rule in reserved word set must raise CompileError, not abort
+  let bad_reserved = @grammar.Grammar(
+    name="bad_reserved",
+    reserved={ "kw": [Symbol("keyword")] },
+    [
+      ("root", Reserved("kw", Symbol("ident"))),
+      ("keyword", Choice([Literal("if"), Literal("else")])),
+      ("ident", @grammar.pattern("[a-z]+")),
+    ],
+  )
+  try ignore(@generate.compile(bad_reserved)) catch {
+    Generation(message~, detail=Some(_)) =>
+      assert_true(message.contains("keyword"), msg=message)
+    other => fail("unexpected error for nonterminal reserved word: \{other}")
+  } noraise {
+    _ => fail("expected CompileError for nonterminal reserved word")
+  }
+  try ignore(@generate.compile_json(Json(bad_reserved).stringify())) catch {
+    Generation(message~, detail=Some(_)) =>
+      assert_true(message.contains("keyword"), msg=message)
+    other =>
+      fail("unexpected JSON error for nonterminal reserved word: \{other}")
+  } noraise {
+    _ => fail("expected CompileError for JSON nonterminal reserved word")
+  }
+
+  // 7. External-only supertype in compile_json must raise CompileError, not abort
+  let ext_supertype_json =
+    #|{"name":"ext_sup","rules":{"root":{"type":"SYMBOL","name":"ext"}},"externals":[{"type":"SYMBOL","name":"ext"}],"supertypes":["ext"]}
+  try ignore(@generate.compile_json(ext_supertype_json)) catch {
+    Generation(message~, detail=Some(_)) =>
+      assert_true(message.contains("ext"), msg=message)
+    other => fail("unexpected error for external-only supertype: \{other}")
+  } noraise {
+    _ => fail("expected CompileError for external-only supertype")
+  }
 }
