@@ -41,7 +41,7 @@ pub(all) struct NamedCapture {
 ///|
 struct TagsContext {
   mut parser : @treesitter.Parser?
-  cursors : Array[@treesitter.QueryCursor?]
+  mut idle_cursor : @treesitter.QueryCursor?
 }
 
 ///|
@@ -145,9 +145,14 @@ priv struct LocalScope {
 /// The iterator of tags returned by [`TagsContext::generate_tags`].
 struct TagsIter {
   context : TagsContext
-  mut cursor : @treesitter.QueryCursor?
-  matches : @treesitter.QueryMatches[@source.Source]
-  tree : @treesitter.Tree
+  /// Active `(cursor, matches, tree)` triple, cleared on exhaustion so an
+  /// exhausted iterator is fused and drops all references to the tree and
+  /// pooled cursor.
+  mut active : (
+    @treesitter.QueryCursor,
+    @treesitter.QueryMatches[@source.Source],
+    @treesitter.Tree,
+  )?
   source : @source.Source
   mut prev_line_info : LineInfo?
   mut prev_string_line : (Int32, (Int32, Int32))?
@@ -300,28 +305,27 @@ pub fn TagsConfiguration::syntax_type_name(
 
 ///|
 pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
-  { parser, cursors: [], }
+  { parser, idle_cursor: None, }
 }
 
 ///|
 fn TagsContext::take_cursor(self : TagsContext) -> @treesitter.QueryCursor {
-  while !self.cursors.is_empty() {
-    let idx = self.cursors.length() - 1
-    let entry = self.cursors[idx]
-    self.cursors[idx] = None
-    ignore(self.cursors.pop())
-    if entry is Some(cursor) {
-      return cursor
+  match self.idle_cursor {
+    Some(cursor) => {
+      self.idle_cursor = None
+      cursor
     }
+    None => QueryCursor()
   }
-  QueryCursor()
 }
 
 ///|
 fn TagsIter::release_cursor(self : TagsIter) -> Unit {
-  if self.cursor is Some(cursor) {
-    self.cursor = None
-    self.context.cursors.push(Some(cursor))
+  if self.active is Some((cursor, _, _)) {
+    self.active = None
+    if self.context.idle_cursor is None {
+      self.context.idle_cursor = Some(cursor)
+    }
   }
 }
 
@@ -398,9 +402,7 @@ pub fn TagsContext::generate_tags(
   (
     {
       context: self,
-      cursor: Some(cursor),
-      tree,
-      matches,
+      active: Some((cursor, matches, tree)),
       source: input,
       config,
       cancellation_flag,
@@ -447,9 +449,7 @@ pub fn TagsContext::generate_tags_string(
   let matches = cursor.matches(config.query, tree.root_node(), input)
   let inner : TagsIter = {
     context: self,
-    cursor: Some(cursor),
-    tree,
-    matches,
+    active: Some((cursor, matches, tree)),
     source: input,
     config,
     cancellation_flag,
@@ -538,10 +538,8 @@ fn strip_matches(regex : @regex.Regex, content : BytesView) -> String {
 /// The next tag, `Some(Err(Cancelled))` when tagging was cancelled, and
 /// `None` once every tag has been returned.
 pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
-  if self.cursor is None {
-    return None
-  }
-  ignore(self.tree)
+  guard self.active is Some((_, matches, tree)) else { return None }
+  ignore(tree)
   for ;; {
     // Periodically check for cancellation, returning `Cancelled` error if the
     // cancellation flag was flipped.
@@ -569,7 +567,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
 
     // If there is another match, then compute its tag and add it to the
     // tag queue.
-    if self.matches.next() is Some(mat) {
+    if matches.next() is Some(mat) {
       let pattern_info = self.config.pattern_info[mat.pattern_index]
       if mat.pattern_index < self.config.tags_pattern_index {
         for capture in mat.captures() {
