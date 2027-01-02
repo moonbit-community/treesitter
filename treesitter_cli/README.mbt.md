@@ -8,7 +8,7 @@ upstream test harness for
 ## Install
 
 ```sh
-moon install moonbit-community/treesitter-cli/cmd/treesitter@0.4.0
+moon install moonbit-community/treesitter-cli/cmd/treesitter@0.4.1
 ```
 
 Or build from this repository:

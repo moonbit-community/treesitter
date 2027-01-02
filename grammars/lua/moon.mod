@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "lua" ]
 description = "lua grammar for tree-sitter (tree-sitter-grammars/tree-sitter-lua v0.5.0), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.5.0",
+  "moonbit-community/treesitter@0.5.1",
 }

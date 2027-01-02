@@ -21,7 +21,7 @@ description = "Semgrep-compatible syntactic linter on the MoonBit port of Tree-s
 
 import {
   "moonbit-community/parallel@0.1.0",
-  "moonbit-community/treesitter@0.5.0",
+  "moonbit-community/treesitter@0.5.1",
   "moonbit-community/treesitter-lint-core@0.1.0",
   "moonbit-community/tree-sitter-bash@0.25.1",
   "moonbit-community/tree-sitter-c@0.24.3",

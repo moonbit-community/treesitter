@@ -3,5 +3,5 @@ name = "examples/arith"
 version = "0.1.0"
 
 import {
-  "moonbit-community/treesitter@0.5.0",
+  "moonbit-community/treesitter@0.5.1",
 }
