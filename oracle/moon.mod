@@ -9,8 +9,8 @@ license = "MIT"
 description = "Workspace-only differential oracle, probe binaries, and upstream test suites for moonbit-community/treesitter."
 
 import {
-  "moonbit-community/treesitter@0.4.0",
-  "moonbit-community/treesitter-cli@0.3.0",
+  "moonbit-community/treesitter@0.5.0",
+  "moonbit-community/treesitter-cli@0.4.0",
   "moonbit-community/tree-sitter-bash@0.25.1",
   "moonbit-community/tree-sitter-c-sharp@0.23.6",
   "moonbit-community/tree-sitter-cpp@0.23.5",

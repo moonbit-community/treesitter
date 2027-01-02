@@ -1,11 +1,11 @@
 name = "moonbit-community/treesitter-cli"
 
-version = "0.3.0"
+version = "0.4.0"
 
 import {
   "bobzhang/open_in_browser@0.2.0",
   "moonbit-community/clap@0.1.0",
-  "moonbit-community/treesitter@0.4.0",
+  "moonbit-community/treesitter@0.5.0",
 }
 
 readme = "README.mbt.md"

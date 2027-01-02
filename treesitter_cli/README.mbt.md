@@ -1,13 +1,14 @@
 # treesitter-cli
 
-The `tree-sitter` CLI, parser generator (`generate`), grammar loader (`loader`),
-configuration (`config`), and upstream test harness for
-[moonbit-community/treesitter](https://github.com/moonbit-community/treesitter).
+The `tree-sitter` CLI, grammar loader (`loader`), configuration (`config`), and
+upstream test harness for
+[moonbit-community/treesitter](https://github.com/moonbit-community/treesitter)
+(the parser generator itself lives in `moonbit-community/treesitter/generate`).
 
 ## Install
 
 ```sh
-moon install moonbit-community/treesitter-cli/cmd/treesitter@0.3.0
+moon install moonbit-community/treesitter-cli/cmd/treesitter@0.4.0
 ```
 
 Or build from this repository:

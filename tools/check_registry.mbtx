@@ -62,6 +62,11 @@ fn parser_requires_language(
 }
 
 ///|
+fn has_core_generate(major : Int32, minor : Int32, _patch : Int32) -> Bool {
+  major > 0 || minor >= 5
+}
+
+///|
 fn is_ident_char(c : Char) -> Bool {
   (c >= 'a' && c <= 'z') ||
   (c >= 'A' && c <= 'Z') ||
@@ -96,7 +101,7 @@ fn find_language_constructors(mbti : String) -> Array[String] {
 }
 
 ///|
-fn make_test_core(requires_language : Bool) -> String {
+fn make_test_core(requires_language : Bool, core_generate : Bool) -> String {
   let init_parser = if requires_language {
     "let parser = @treesitter.Parser(language)"
   } else {
@@ -105,28 +110,60 @@ fn make_test_core(requires_language : Bool) -> String {
   let buf = StringBuilder()
   buf.write_string("///|\n")
   buf.write_string("test \"core\" {\n")
-  buf.write_string("  let raw = @language.Language::from_compact_base64(\n")
-  buf.write_string("    (\n")
-  buf.write_string(
-    "      #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB\n",
-  )
-  buf.write_string(
-    "      #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB\n",
-  )
-  buf.write_string(
-    "      #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=\n",
-  )
-  buf.write_string("    ),\n")
-  buf.write_string("  )\n")
-  buf.write_string("  let language = @treesitter.Language::Language(raw)\n")
-  buf.write_string("  \{init_parser}\n")
-  buf.write_string("  let source = @utf8.encode(\"hello moonbit\")\n")
-  buf.write_string(
-    "  guard parser.parse(source) is Some(tree) else { fail(\"parse failed\") }\n",
-  )
-  buf.write_string(
-    "  inspect(tree.root_node().to_sexp(), content=\"(document (word) (word))\")\n",
-  )
+  if core_generate {
+    buf.write_string(
+      "  let language = @treesitter.Language::from_compact_base64(\n",
+    )
+    buf.write_string("    (\n")
+    buf.write_string(
+      "      #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB\n",
+    )
+    buf.write_string(
+      "      #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB\n",
+    )
+    buf.write_string(
+      "      #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=\n",
+    )
+    buf.write_string("    ),\n")
+    buf.write_string("  )\n")
+    buf.write_string("  \{init_parser}\n")
+    buf.write_string(
+      "  guard parser.parse_string(\"hello moonbit\") is Some(tree) else { fail(\"parse failed\") }\n",
+    )
+    buf.write_string(
+      "  inspect(tree.root_node().to_sexp(), content=\"(document (word) (word))\")\n",
+    )
+    buf.write_string(
+      "  let g = @grammar.Grammar(name=\"words\", [(\"document\", Repeat(Symbol(\"word\"))), (\"word\", @grammar.pattern(\"[a-z]+\"))])\n",
+    )
+    buf.write_string("  let compiled = @generate.compile(g)\n")
+    buf.write_string(
+      "  assert_eq(compiled.to_compact_base64(), language.to_compact_base64())\n",
+    )
+  } else {
+    buf.write_string("  let raw = @language.Language::from_compact_base64(\n")
+    buf.write_string("    (\n")
+    buf.write_string(
+      "      #|AdkBFQ8EAAIABQQBAAIQDAABAAECAwAFAAATHAcACQEDAAsADQEDBAEQAQABABIAAAABCAEBBgIACAMBAgIACgEBAQoKAwEB\n",
+    )
+    buf.write_string(
+      "      #|BgMCAAABAgEGGQQDAQEHBANlbmQEd29yZAhkb2N1bWVudBAECBJfcmVwZWF0MQAAAAQCAwMABAAAUgAAiQEAAAgABwATAwIB\n",
+    )
+    buf.write_string(
+      "      #|AAIJAAUSBCYACAIDwgEZAQF8AgABAg0AASQAAjQBBQBqAXMFOQA=\n",
+    )
+    buf.write_string("    ),\n")
+    buf.write_string("  )\n")
+    buf.write_string("  let language = @treesitter.Language::Language(raw)\n")
+    buf.write_string("  \{init_parser}\n")
+    buf.write_string("  let source = @utf8.encode(\"hello moonbit\")\n")
+    buf.write_string(
+      "  guard parser.parse(source) is Some(tree) else { fail(\"parse failed\") }\n",
+    )
+    buf.write_string(
+      "  inspect(tree.root_node().to_sexp(), content=\"(document (word) (word))\")\n",
+    )
+  }
   buf.write_string("}\n")
   buf.to_string()
 }
@@ -209,7 +246,8 @@ fn main {
     grammars.push(args[i])
   }
   let requires_language = parser_requires_language(major, minor, patch)
-  let test_core = make_test_core(requires_language)
+  let core_generate = has_core_generate(major, minor, patch)
+  let test_core = make_test_core(requires_language, core_generate)
   let root : String? = match find_repo_root() {
     Some(dir) => Some(@fs.realpath(dir))
     None => None
@@ -243,10 +281,20 @@ fn main {
       create_mode=CreateOrTruncate,
     )
 
-    let imports : Array[String] = [
-      "\"moonbit-community/treesitter\"", "\"moonbit-community/treesitter/language\"",
-      "\"moonbitlang/core/encoding/utf8\"",
-    ]
+    let imports : Array[String] = if core_generate {
+      [
+        "\"moonbit-community/treesitter\"", "\"moonbit-community/treesitter/grammar\"",
+        "\"moonbit-community/treesitter/generate\"",
+      ]
+    } else {
+      [
+        "\"moonbit-community/treesitter\"", "\"moonbit-community/treesitter/language\"",
+        "\"moonbitlang/core/encoding/utf8\"",
+      ]
+    }
+    if core_generate && !grammars.is_empty() {
+      imports.push("\"moonbitlang/core/encoding/utf8\"")
+    }
     let aliases : Array[(String, String)] = []
     for g in grammars {
       let name = match g.find("@") {
