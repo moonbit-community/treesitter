@@ -13,5 +13,5 @@ keywords = [ "tree-sitter", "parser", "grammar", "make" ]
 description = "Makefile grammar for tree-sitter (tree-sitter-grammars/tree-sitter-make v1.1.1), for the MoonBit port of Tree-sitter (moonbit-community/treesitter)."
 
 import {
-  "moonbit-community/treesitter@0.4.0",
+  "moonbit-community/treesitter@0.5.0",
 }

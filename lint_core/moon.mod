@@ -13,6 +13,6 @@ keywords = [ "linter", "semgrep", "static-analysis", "tree-sitter" ]
 description = "Language-agnostic Semgrep-compatible linter engine on the MoonBit port of Tree-sitter."
 
 import {
-  "moonbit-community/treesitter@0.4.0",
+  "moonbit-community/treesitter@0.5.0",
   "moonbit-community/yaml@0.0.10",
 }

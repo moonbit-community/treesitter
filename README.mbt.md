@@ -17,9 +17,9 @@ source.
 ## Install
 
 ```sh
-moon add moonbit-community/treesitter@0.4.0
+moon add moonbit-community/treesitter@0.5.0
 moon add moonbit-community/tree-sitter-json@0.24.9   # or any module in grammars/
-moon install moonbit-community/treesitter-cli/cmd/treesitter@0.3.0   # the CLI (native)
+moon install moonbit-community/treesitter-cli/cmd/treesitter@0.4.0   # the CLI (native)
 ```
 
 ## Library

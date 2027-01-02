@@ -133,7 +133,7 @@ pub async fn run_grammar_script(path : String, current_dir : String) -> String {
   prepare_workspace(temp, module_checkout(current_dir))
   write_file(
     @support.path_join(temp, "script/moon.mod"),
-    "name = \"treesitter/local_grammar\"\nimport { \"moonbit-community/treesitter@0.4.0\" }\n",
+    "name = \"treesitter/local_grammar\"\nimport { \"moonbit-community/treesitter@0.5.0\" }\n",
   )
   write_file(
     @support.path_join(temp, "script/moon.pkg"),
@@ -181,7 +181,7 @@ pub async fn build_scanner_driver(
   prepare_workspace(dir, checkout, include_cli=true)
   write_file(
     @support.path_join(script, "moon.mod"),
-    "name = \"treesitter/local_scanners\"\nimport { \"moonbit-community/treesitter@0.4.0\", \"moonbit-community/treesitter-cli@0.3.0\" }\n",
+    "name = \"treesitter/local_scanners\"\nimport { \"moonbit-community/treesitter@0.5.0\", \"moonbit-community/treesitter-cli@0.4.0\" }\n",
   )
   let driver_imports = StringBuilder()
   let cases = StringBuilder()
