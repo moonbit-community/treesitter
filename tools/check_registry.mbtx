@@ -101,10 +101,7 @@ fn find_language_constructors(mbti : String) -> Array[String] {
 }
 
 ///|
-fn make_test_core(
-  requires_language : Bool,
-  core_generate : Bool,
-) -> String {
+fn make_test_core(requires_language : Bool, core_generate : Bool) -> String {
   let init_parser = if requires_language {
     "let parser = @treesitter.Parser(language)"
   } else {
