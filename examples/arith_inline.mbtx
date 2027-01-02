@@ -2,7 +2,7 @@
 import {
   "moonbit-community/treesitter",
   "moonbit-community/treesitter/grammar",
-  "moonbit-community/treesitter-cli/generate",
+  "moonbit-community/treesitter/generate",
   "moonbitlang/core/lazy",
   "moonbitlang/core/string",
 }
@@ -17,7 +17,10 @@ import {
 ///   moonx examples/arith_inline.mbtx
 let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
   let expr : @grammar.Rule = Symbol("expr")
-  let grammar = @grammar.Grammar("arith", extras=[@grammar.pattern("\\s+")]) <| [
+  let grammar = @grammar.Grammar(
+    name="arith",
+    extras=[@grammar.pattern("\\s+")],
+  ) <| [
     (
       "expr",
       Choice <| [
@@ -39,11 +42,7 @@ let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
     ),
     ("number", @grammar.pattern("[0-9]+")),
   ]
-  try! grammar.validate()
-  let generated = try! @generate.generate_from_grammar_json(
-    Json(grammar).stringify(),
-  )
-  Language(generated.language)
+  try! @generate.compile(grammar)
 })
 
 ///|

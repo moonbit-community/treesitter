@@ -9,7 +9,7 @@ fn main {
   println(
     Json(
       @grammar.Grammar(
-        "quoted",
+        name="quoted",
         [
           (
             "document",

@@ -1,6 +1,5 @@
 import {
   "moonbit-community/treesitter",
-  "moonbit-community/treesitter/language",
   "moonbitlang/core/lazy",
   "moonbitlang/core/string",
 }
