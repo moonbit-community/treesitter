@@ -17,7 +17,7 @@ fn main {
     ]),
   ])
   let grammar = @grammar.Grammar(
-    "json",
+    name="json",
     [
       ("document", Symbol("_value")),
       (

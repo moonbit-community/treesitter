@@ -5,7 +5,7 @@ let arith_tables : String = "AaIDDg8JAAgACwgCAwNILQABCgELAgMFBQAGAAcBBwADAQUCCQE
 
 ///|
 let arith_language : @lazy.Lazy[@treesitter.Language] = Lazy(() => {
-  Language(try! @language.Language::from_compact_base64(arith_tables))
+  try! @treesitter.Language::from_compact_base64(arith_tables)
 })
 
 ///|

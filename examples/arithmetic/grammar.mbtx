@@ -6,7 +6,7 @@ import {
 
 ///|
 fn main {
-  let grammar = @grammar.Grammar("arithmetic", [
+  let grammar = @grammar.Grammar(name="arithmetic", [
     (
       "expression",
       Choice([
