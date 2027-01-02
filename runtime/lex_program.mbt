@@ -12,6 +12,9 @@ fn set_contains(
   lookahead : Int32,
 ) -> Bool {
   let len = ranges.length()
+  if len == 0 {
+    return false
+  }
   let mut index = 0
   let mut size = len - index
   while size > 1 {
@@ -400,6 +403,9 @@ fn CompiledLexProgram::set_contains(
   let ranges = self.set_ranges
   let base = self.set_start[set]
   let len = self.set_start[set + 1] - base
+  if len == 0 {
+    return false
+  }
   let mut index = 0
   let mut size = len - index
   while size > 1 {

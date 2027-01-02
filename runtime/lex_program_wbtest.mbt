@@ -496,7 +496,8 @@ test "compiled lex program rejects invalid programs and invalid start_state" {
     large_character_sets: [],
   }
   assert_true(CompiledLexProgram::compile(oob_trans) is None)
-  // Referenced empty large character set -> uncompilable.
+  // Referenced empty large character set -> uncompilable, and interpreter
+  // fallback must return false without aborting or reading the next set.
   let empty_large_set : @language.LexProgram = {
     states: [
       lex_state(transitions=[
@@ -506,7 +507,11 @@ test "compiled lex program rejects invalid programs and invalid start_state" {
         ),
       ]),
     ],
-    large_character_sets: [[]],
+    large_character_sets: [[], [{ start: 122, end: 122, }]],
   }
   assert_true(CompiledLexProgram::compile(empty_large_set) is None)
+  let fallback_lexer = Lexer()
+  fallback_lexer.set_input(bytes_input(b"za"))
+  fallback_lexer.start()
+  assert_false(run_lex_program(empty_large_set, fallback_lexer, 0))
 }
