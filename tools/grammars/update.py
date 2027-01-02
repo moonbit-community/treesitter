@@ -40,7 +40,7 @@ import grammars as G  # noqa: E402
 
 TOOL = ROOT / '_build/native/release/build/moonbit-community/treesitter-oracle/tools/grammar_modules/grammar_modules.exe'
 CORE = 'moonbit-community/treesitter'
-CORE_VERSION = '0.5.0'
+CORE_VERSION = '0.5.1'
 REPOSITORY = 'https://github.com/moonbit-community/treesitter'
 
 # Grammars without a usable corpus entry: a small sample for the smoke test.

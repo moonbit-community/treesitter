@@ -24,7 +24,7 @@ moonx examples/arith_inline.mbtx
 [gen_arith.mbtx](gen_arith.mbtx) compiles the same grammar and writes compact
 base64 tables to [arith/arith_tables.mbt](arith/arith_tables.mbt). The
 standalone [arith/](arith) module depends only on
-`moonbit-community/treesitter@0.5.0` (no generator dependency at runtime):
+`moonbit-community/treesitter@0.5.1` (no generator dependency at runtime):
 
 ```sh
 moonx examples/gen_arith.mbtx
