@@ -362,7 +362,17 @@ test "overlapping tag iterators from the same TagsContext stay isolated" {
   assert_eq(names_d, ["reused"])
 
   // Legacy byte path with stale included ranges extending past EOF must not abort
-  let stale_parser = @treesitter.Parser(tags_test_lang())
+  // when a `#is-not? local` capture's range ends past `source.length()`.
+  let stale_lang = try! @generate.compile(
+    Grammar(name="stale_oob", extras=[]) <| [
+      ("root", Symbol("ident")),
+      ("ident", @grammar.pattern("[a-z]+")),
+    ],
+  )
+  let stale_cfg = try! @tags.TagsConfiguration(
+    stale_lang, "((ident) @name @reference.call (#is-not? local))", "",
+  )
+  let stale_parser = @treesitter.Parser(stale_lang)
   stale_parser.set_included_ranges([
     {
       start_byte: 0,
@@ -378,6 +388,8 @@ test "overlapping tag iterators from the same TagsContext stay isolated" {
     },
   ])
   let stale_ctx = @tags.TagsContext(parser=stale_parser)
-  let (stale_iter, _) = stale_ctx.generate_tags(config, b"foo();")
-  ignore(stale_iter.iter().collect())
+  let (stale_iter, _) = stale_ctx.generate_tags(stale_cfg, b"foo")
+  let stale_tags = stale_iter.iter().collect().map(r => r.unwrap())
+  assert_eq(stale_tags.length(), 1)
+  assert_true(stale_tags[0].name_range.1 > 3)
 }

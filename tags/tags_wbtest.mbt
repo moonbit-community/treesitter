@@ -64,3 +64,10 @@ test "validate_string_len rejects oversized inputs with SourceTooLarge" {
     _ => fail("expected SourceTooLarge error")
   }
 }
+
+///|
+test "slice_local_name clamps out-of-bounds BytesInput endpoints" {
+  assert_true(
+    slice_local_name(BytesInput(b"abc"), (0, 6)) == BytesSlice(b"abc"[:]),
+  )
+}
