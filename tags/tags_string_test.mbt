@@ -360,4 +360,24 @@ test "overlapping tag iterators from the same TagsContext stay isolated" {
       @utf8.decode(b"reused();"[t.name_range.0:t.name_range.1])
     })
   assert_eq(names_d, ["reused"])
+
+  // Legacy byte path with stale included ranges extending past EOF must not abort
+  let stale_parser = @treesitter.Parser(tags_test_lang())
+  stale_parser.set_included_ranges([
+    {
+      start_byte: 0,
+      end_byte: 3,
+      start_point: Point(0, 0),
+      end_point: Point(0, 3),
+    },
+    {
+      start_byte: 6,
+      end_byte: 8,
+      start_point: Point(0, 6),
+      end_point: Point(0, 8),
+    },
+  ])
+  let stale_ctx = @tags.TagsContext(parser=stale_parser)
+  let (stale_iter, _) = stale_ctx.generate_tags(config, b"foo();")
+  ignore(stale_iter.iter().collect())
 }

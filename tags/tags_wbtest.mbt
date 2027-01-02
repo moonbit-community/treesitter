@@ -52,8 +52,8 @@ test "string_line_range matches UTF-8 line_range across BMP, emoji, and slices" 
 
 ///|
 test "validate_string_len rejects oversized inputs with SourceTooLarge" {
-  validate_string_len(@source.max_string_units)
-  try validate_string_len(@source.max_string_units + 1) catch {
+  validate_string_len(max_tags_string_units)
+  try validate_string_len(max_tags_string_units + 1) catch {
     SourceTooLarge as err =>
       assert_eq(
         Show::to_string(err),

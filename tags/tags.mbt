@@ -330,9 +330,29 @@ fn TagsIter::release_cursor(self : TagsIter) -> Unit {
 }
 
 ///|
+/// Maximum UTF-16 code units for `generate_tags_string`: bounded by
+/// `Int32::max / 3` (`715_827_882`) so both UTF-16LE byte coordinates (`* 2`)
+/// and worst-case UTF-8 encoding of any capture (`* 3`, e.g. for `#strip!` or
+/// text predicates) fit strictly within signed `Int32`.
+let max_tags_string_units : Int32 = 0x7FFFFFFF / 3
+
+///|
 fn validate_string_len(len : Int32) -> Unit raise TagsError {
-  if len > @source.max_string_units {
+  if len > max_tags_string_units {
     raise SourceTooLarge
+  }
+}
+
+///|
+fn slice_local_name(
+  source : @source.Source,
+  range : (Int32, Int32),
+) -> @source.SourceSlice {
+  match source {
+    // Preserve existing clamped byte slicing on the legacy byte path (e.g.
+    // when a reused parser still has stale included ranges past EOF).
+    BytesInput(bytes) => BytesSlice(bytes[range.0:range.1])
+    StringInput(_) => source.slice(range)
   }
 }
 
@@ -583,7 +603,9 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
             for i = self.scopes.length() - 1; i >= 0; i = i - 1 {
               let scope = self.scopes[i]
               if scope.range.0 <= range.0 && scope.range.1 >= range.1 {
-                scope.local_defs.push({ name: self.source.slice(range), })
+                scope.local_defs.push({
+                  name: slice_local_name(self.source, range),
+                })
                 break
               }
             }
@@ -627,7 +649,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           }
           if pattern_info.name_must_be_non_local {
             let mut is_local = false
-            let name = self.source.slice(name_range)
+            let name = slice_local_name(self.source, name_range)
             for i = self.scopes.length() - 1; i >= 0; i = i - 1 {
               let scope = self.scopes[i]
               if scope.range.0 <= name_range.0 && scope.range.1 >= name_range.1 {
