@@ -518,14 +518,12 @@ fn CompiledLexProgram::run(
   }
   let ascii = self.ascii
   let eof_advance = self.eof_advance
-  let no_logger = lexer.logger is None
-  let is_utf8 = lexer.input.encoding is UTF8
   let mut result = false
   let mut state = start_state
   for ;; {
     let mut out = ascii_unknown
     let mut used_fast = false
-    if no_logger && lexer.has_chunk {
+    if lexer.logger is None && lexer.has_chunk {
       let c0 = lexer.lookahead
       let idx = lexer.current_included_range_index
       if c0 >= 0 &&
@@ -540,7 +538,7 @@ fn CompiledLexProgram::run(
         if p >= base && p < range_end && size <= 0xffff_ffffU - base {
           let rel = p - base
           if rel < size {
-            if is_utf8 && lexer.lookahead_size == 1U {
+            if lexer.input.encoding is UTF8 && lexer.lookahead_size == 1U {
               let i0 = rel.reinterpret_as_int()
               let chunk_rem = size - rel - 1U
               let range_rem = range_end - p - 1U

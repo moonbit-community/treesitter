@@ -387,6 +387,38 @@ test "compiled lex program parity for column_data validity, logger, and large of
   assert_eq(compiled.run(fast_lexer, 0), run_lex_program(prog, ref_lexer, 0))
   assert_lexer_eq(fast_lexer, ref_lexer)
   assert_eq(fast_logs, ref_logs)
+  // Enabling the logger from an input callback mid-token must not skip logging
+  // on subsequent chunks.
+  let mid_ref_logs : Array[String] = []
+  let mid_fast_logs : Array[String] = []
+  let make_mid_logged = (logs : Array[String]) => {
+    let lexer = Lexer()
+    lexer.set_input({
+      read: (offset, _) => {
+        if offset == 0U {
+          b"ab"[:]
+        } else if offset == 2U {
+          lexer.set_logger(Some((_, msg) => logs.push(msg)))
+          b"cd!"[:]
+        } else {
+          b""[:]
+        }
+      },
+      encoding: UTF8,
+      decode: None,
+    })
+    lexer.start()
+    lexer
+  }
+  let mid_ref_lexer = make_mid_logged(mid_ref_logs)
+  let mid_fast_lexer = make_mid_logged(mid_fast_logs)
+  assert_eq(
+    compiled.run(mid_fast_lexer, 0),
+    run_lex_program(prog, mid_ref_lexer, 0),
+  )
+  assert_lexer_eq(mid_fast_lexer, mid_ref_lexer)
+  assert_eq(mid_fast_logs, mid_ref_logs)
+  assert_true(mid_fast_logs.length() >= 2)
   // Callback-backed chunk near 0x80000000U and near 0xFFFFFFFFU.
   for base in [0x8000_0000U, 0xFFFF_FFF8U] {
     let payload = b"  abc123"
