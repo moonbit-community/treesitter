@@ -73,6 +73,19 @@ pub(all) enum HighlightEvent {
 }
 
 ///|
+/// Represents a single step in rendering a syntax-highlighted [`StringView`].
+///
+/// `Text.start` is a UTF-16 code-unit offset relative to the input
+/// `StringView`, and `Text.text` is a zero-copy slice of that input
+/// (retaining `Text` values retains the backing `String`).
+#derive(Eq, Debug)
+pub(all) enum StringHighlightEvent {
+  Text(start~ : Int32, text~ : StringView)
+  Start(Highlight)
+  End
+}
+
+///|
 /// Contains the data needed to highlight code written in a particular
 /// language.
 pub struct HighlightConfiguration {
@@ -115,7 +128,7 @@ pub struct HtmlRenderer {
 
 ///|
 priv struct LocalDef {
-  name : BytesView
+  name : @source.SourceSlice
   value_range : (Int32, Int32)
   mut highlight : Highlight?
 }
@@ -130,7 +143,7 @@ priv struct LocalScope {
 ///|
 /// The iterator of highlight events returned by [`Highlighter::highlight`].
 struct HighlightIter {
-  source : Bytes
+  source : @source.Source
   encoding : UInt32?
   language_name : String
   mut byte_offset : Int32
@@ -147,7 +160,7 @@ struct HighlightIter {
 priv struct HighlightIterLayer {
   _tree : @treesitter.Tree
   cursor : @treesitter.QueryCursor
-  captures : @treesitter.QueryCaptures[Bytes]
+  captures : @treesitter.QueryCaptures[@source.Source]
   /// The state of upstream's `Peekable`: `Some(next)` once peeked.
   mut peeked : (@treesitter.QueryMatch, Int32)??
   config : HighlightConfiguration
@@ -217,8 +230,9 @@ pub fn Highlighter::highlight(
   cancellation_flag? : Ref[Int32],
   injection_callback : (String) -> HighlightConfiguration?,
 ) -> HighlightIter raise HighlightError {
+  let input = @source.Source::BytesInput(source)
   let layers = HighlightIterLayer::new(
-    source,
+    input,
     encoding,
     None,
     self,
@@ -230,7 +244,7 @@ pub fn Highlighter::highlight(
   )
   guard! layers.length() != 0
   let result : HighlightIter = {
-    source,
+    source: input,
     encoding,
     language_name: config.language_name,
     byte_offset: 0,
@@ -244,6 +258,63 @@ pub fn Highlighter::highlight(
   }
   result.sort_layers()
   result
+}
+
+///|
+/// Iterate over the highlighted regions of a well-formed UTF-16 `StringView`
+/// without copying or transcoding the whole document.
+///
+/// Returned [`StringHighlightEvent::Text`] events carry UTF-16 code-unit
+/// `start` offsets and zero-copy `StringView` slices of `source`.
+pub fn Highlighter::highlight_string(
+  self : Highlighter,
+  config : HighlightConfiguration,
+  source : StringView,
+  cancellation_flag? : Ref[Int32],
+  injection_callback : (String) -> HighlightConfiguration?,
+) -> Iter[Result[StringHighlightEvent, HighlightError]] raise HighlightError {
+  if source.length() > @source.max_string_units {
+    raise Unknown
+  }
+  let input = @source.Source::StringInput(source)
+  let layers = HighlightIterLayer::new(
+    input,
+    None,
+    None,
+    self,
+    cancellation_flag,
+    injection_callback,
+    config,
+    0,
+    [unbounded_range()],
+  )
+  guard! layers.length() != 0
+  let inner : HighlightIter = {
+    source: input,
+    encoding: None,
+    language_name: config.language_name,
+    byte_offset: 0,
+    injection_callback,
+    cancellation_flag,
+    highlighter: self,
+    iter_count: 0,
+    layers,
+    next_event: None,
+    last_highlight_range: None,
+  }
+  inner.sort_layers()
+  Iter(() => {
+    match inner.next() {
+      None => None
+      Some(Err(e)) => Some(Err(e))
+      Some(Ok(HighlightStart(h))) => Some(Ok(Start(h)))
+      Some(Ok(HighlightEnd)) => Some(Ok(End))
+      Some(Ok(Source(start~, end~))) => {
+        let text = input.slice_string(start, end)
+        Some(Ok(Text(start=start >> 1, text~)))
+      }
+    }
+  })
 }
 
 ///|
@@ -456,7 +527,7 @@ pub fn HighlightConfiguration::nonconformant_capture_names(
 /// where multiple disjoint ranges are parsed as one syntax tree), these will
 /// be eagerly processed and added to the returned vector.
 fn HighlightIterLayer::new(
-  source : Bytes,
+  source : @source.Source,
   encoding : UInt32?,
   parent_name : String?,
   highlighter : Highlighter,
@@ -518,42 +589,46 @@ fn HighlightIterLayer::new(
         }
       }
       let parse_opts = @treesitter.ParseOptions(progress_callback~)
-      let tree = match encoding {
-        Some(encoding) if encoding == input_encoding_utf16le => {
-          let utf16_bytes = source[:source.length() & -2]
-          parser.parse_custom_encoding(
-            decode_utf16_le,
-            (i, _) => {
-              let start = i & -2
-              if start < utf16_bytes.length() {
-                utf16_bytes[start:]
-              } else {
-                b""[:]
-              }
-            },
-            options=parse_opts,
-          )
-        }
-        Some(encoding) if encoding == input_encoding_utf16be => {
-          let utf16_bytes = swap_byte_pairs(source)
-          parser.parse_custom_encoding(
-            decode_utf16_be,
-            (i, _) => {
-              let start = i & -2
-              if start < utf16_bytes.length() {
-                utf16_bytes[start:]
-              } else {
-                b""[:]
-              }
-            },
-            options=parse_opts,
-          )
-        }
-        _ =>
-          parser.parse_with_options(
-            (i, _) => if i < source.length() { source[i:] } else { b""[:] },
-            options=parse_opts,
-          )
+      let tree = match source {
+        StringInput(text) => parser.parse_string(text, options=parse_opts)
+        BytesInput(source) =>
+          match encoding {
+            Some(encoding) if encoding == input_encoding_utf16le => {
+              let utf16_bytes = source[:source.length() & -2]
+              parser.parse_custom_encoding(
+                decode_utf16_le,
+                (i, _) => {
+                  let start = i & -2
+                  if start < utf16_bytes.length() {
+                    utf16_bytes[start:]
+                  } else {
+                    b""[:]
+                  }
+                },
+                options=parse_opts,
+              )
+            }
+            Some(encoding) if encoding == input_encoding_utf16be => {
+              let utf16_bytes = swap_byte_pairs(source)
+              parser.parse_custom_encoding(
+                decode_utf16_be,
+                (i, _) => {
+                  let start = i & -2
+                  if start < utf16_bytes.length() {
+                    utf16_bytes[start:]
+                  } else {
+                    b""[:]
+                  }
+                },
+                options=parse_opts,
+              )
+            }
+            _ =>
+              parser.parse_with_options(
+                (i, _) => if i < source.length() { source[i:] } else { b""[:] },
+                options=parse_opts,
+              )
+          }
       }
       guard tree is Some(tree) else { raise Cancelled }
       let cursor = match highlighter.cursors.pop() {
@@ -877,11 +952,10 @@ pub fn HighlightIter::next(
 
     // If none of the layers have any more highlight boundaries, terminate.
     if self.layers.is_empty() {
-      return if self.byte_offset < self.source.length() {
-        let result = Some(
-          Ok(Source(start=self.byte_offset, end=self.source.length())),
-        )
-        self.byte_offset = self.source.length()
+      let source_len = self.source.byte_length()
+      return if self.byte_offset < source_len {
+        let result = Some(Ok(Source(start=self.byte_offset, end=source_len)))
+        self.byte_offset = source_len
         result
       } else {
         None
@@ -912,7 +986,7 @@ pub fn HighlightIter::next(
           ignore(layer.highlight_end_stack.pop())
           return self.emit_event(end_byte, Some(HighlightEnd))
         }
-        return self.emit_event(self.source.length(), None)
+        return self.emit_event(self.source.byte_length(), None)
       }
     }
     guard! layer.next_capture() is Some((match_, capture_index))
@@ -1002,8 +1076,18 @@ pub fn HighlightIter::next(
             value_range = capture.node.byte_range()
           }
         }
-        let name = self.source[range.0:range.1]
-        if is_valid_utf8(name) {
+        let valid_name = match self.source {
+          BytesInput(bytes) => {
+            let view = bytes[range.0:range.1]
+            if is_valid_utf8(view) {
+              Some(@source.SourceSlice::BytesSlice(view))
+            } else {
+              None
+            }
+          }
+          StringInput(_) => Some(self.source.slice(range))
+        }
+        if valid_name is Some(name) {
           let def : LocalDef = { name, value_range, highlight: None, }
           scope.local_defs.push(def)
           definition_highlight = Some(def)
@@ -1012,8 +1096,18 @@ pub fn HighlightIter::next(
         // definition in the scope stack.
       } else if Some(capture.index) == layer.config.local_ref_capture_index &&
         definition_highlight is None {
-        let name = self.source[range.0:range.1]
-        if is_valid_utf8(name) {
+        let valid_name = match self.source {
+          BytesInput(bytes) => {
+            let view = bytes[range.0:range.1]
+            if is_valid_utf8(view) {
+              Some(@source.SourceSlice::BytesSlice(view))
+            } else {
+              None
+            }
+          }
+          StringInput(_) => Some(self.source.slice(range))
+        }
+        if valid_name is Some(name) {
           scopes~: for i = layer.scope_stack.length() - 1; i >= 0; i = i - 1 {
             let scope = layer.scope_stack[i]
             for j = scope.local_defs.length() - 1; j >= 0; j = j - 1 {
@@ -1133,6 +1227,24 @@ pub fn HtmlRenderer::reset(self : HtmlRenderer) -> Unit {
   shrink_and_clear(self.html, buffer_html_reserve_capacity)
   shrink_and_clear(self.line_offsets, buffer_lines_reserve_capacity)
   self.line_offsets.push(0)
+  self.last_carriage_return = None
+}
+
+///|
+fn HtmlRenderer::finish_render(
+  self : HtmlRenderer,
+  attribute_callback : (Highlight, Array[Byte]) -> Unit,
+) -> Unit {
+  if self.last_carriage_return is Some(offset) {
+    self.last_carriage_return = None
+    self.add_carriage_return(offset, attribute_callback)
+  }
+  if self.html.last() != Some(b'\n') {
+    self.html.push(b'\n')
+  }
+  if self.line_offsets.last() == Some(self.html.length().reinterpret_as_uint()) {
+    ignore(self.line_offsets.pop())
+  }
 }
 
 ///|
@@ -1160,16 +1272,34 @@ pub fn HtmlRenderer::render(
       Err(a) => raise a
     }
   }
-  if self.last_carriage_return is Some(offset) {
-    self.last_carriage_return = None
-    self.add_carriage_return(offset, attribute_callback)
+  self.finish_render(attribute_callback)
+}
+
+///|
+/// Render string highlight events (produced by [`Highlighter::highlight_string`])
+/// as UTF-8 HTML without requiring a separate source buffer.
+pub fn HtmlRenderer::render_string(
+  self : HtmlRenderer,
+  highlighter : Iter[Result[StringHighlightEvent, HighlightError]],
+  attribute_callback : (Highlight, Array[Byte]) -> Unit,
+) -> Unit raise HighlightError {
+  let highlights = []
+  for event in highlighter {
+    match event {
+      Ok(Start(s)) => {
+        highlights.push(s)
+        self.start_highlight(s, attribute_callback)
+      }
+      Ok(End) => {
+        ignore(highlights.pop())
+        self.end_highlight()
+      }
+      Ok(Text(text~, ..)) =>
+        self.add_string_text(text, highlights, attribute_callback)
+      Err(a) => raise a
+    }
   }
-  if self.html.last() != Some(b'\n') {
-    self.html.push(b'\n')
-  }
-  if self.line_offsets.last() == Some(self.html.length().reinterpret_as_uint()) {
-    ignore(self.line_offsets.pop())
-  }
+  self.finish_render(attribute_callback)
 }
 
 ///|
@@ -1264,14 +1394,73 @@ fn HtmlRenderer::end_highlight(self : HtmlRenderer) -> Unit {
 }
 
 ///|
-fn html_escape(c : Byte) -> Bytes? {
+fn html_escape_char(c : Char) -> Bytes? {
   match c {
-    b'>' => Some(b"&gt;")
-    b'<' => Some(b"&lt;")
-    b'&' => Some(b"&amp;")
-    b'\'' => Some(b"&#39;")
-    b'"' => Some(b"&quot;")
+    '>' => Some(b"&gt;")
+    '<' => Some(b"&lt;")
+    '&' => Some(b"&amp;")
+    '\'' => Some(b"&#39;")
+    '"' => Some(b"&quot;")
     _ => None
+  }
+}
+
+///|
+fn push_utf8_char(html : Array[Byte], c : Char) -> Unit {
+  let cp = c.to_int()
+  if cp < 0x80 {
+    html.push(cp.to_byte())
+  } else if cp < 0x800 {
+    html.push((0xC0 | (cp >> 6)).to_byte())
+    html.push((0x80 | (cp & 0x3F)).to_byte())
+  } else if cp < 0x10000 {
+    html.push((0xE0 | (cp >> 12)).to_byte())
+    html.push((0x80 | ((cp >> 6) & 0x3F)).to_byte())
+    html.push((0x80 | (cp & 0x3F)).to_byte())
+  } else {
+    html.push((0xF0 | (cp >> 18)).to_byte())
+    html.push((0x80 | ((cp >> 12) & 0x3F)).to_byte())
+    html.push((0x80 | ((cp >> 6) & 0x3F)).to_byte())
+    html.push((0x80 | (cp & 0x3F)).to_byte())
+  }
+}
+
+///|
+fn HtmlRenderer::add_string_text(
+  self : HtmlRenderer,
+  src : StringView,
+  highlights : Array[Highlight],
+  attribute_callback : (Highlight, Array[Byte]) -> Unit,
+) -> Unit {
+  for c in src {
+    // Don't render carriage return characters, but allow lone carriage returns (not
+    // followed by line feeds) to be styled via the attribute callback.
+    if c == '\r' {
+      self.last_carriage_return = Some(self.html.length())
+      continue
+    }
+    if self.last_carriage_return is Some(offset) {
+      self.last_carriage_return = None
+      if c != '\n' {
+        self.add_carriage_return(offset, attribute_callback)
+      }
+    }
+
+    // At line boundaries, close and re-open all of the open tags.
+    if c == '\n' {
+      for _ in highlights {
+        self.end_highlight()
+      }
+      self.html.push(b'\n')
+      self.line_offsets.push(self.html.length().reinterpret_as_uint())
+      for scope in highlights {
+        self.start_highlight(scope, attribute_callback)
+      }
+    } else if html_escape_char(c) is Some(escape) {
+      push_bytes(self.html, escape)
+    } else {
+      push_utf8_char(self.html, c)
+    }
   }
 }
 
@@ -1284,36 +1473,7 @@ fn HtmlRenderer::add_text(
 ) -> Unit {
   let chunks = @treesitter.LossyUtf8(src)
   while chunks.next() is Some(chunk) {
-    for c in @utf8.encode(chunk) {
-      // Don't render carriage return characters, but allow lone carriage returns (not
-      // followed by line feeds) to be styled via the attribute callback.
-      if c == b'\r' {
-        self.last_carriage_return = Some(self.html.length())
-        continue
-      }
-      if self.last_carriage_return is Some(offset) {
-        self.last_carriage_return = None
-        if c != b'\n' {
-          self.add_carriage_return(offset, attribute_callback)
-        }
-      }
-
-      // At line boundaries, close and re-open all of the open tags.
-      if c == b'\n' {
-        for _ in highlights {
-          self.end_highlight()
-        }
-        self.html.push(c)
-        self.line_offsets.push(self.html.length().reinterpret_as_uint())
-        for scope in highlights {
-          self.start_highlight(scope, attribute_callback)
-        }
-      } else if html_escape(c) is Some(escape) {
-        push_bytes(self.html, escape)
-      } else {
-        self.html.push(c)
-      }
-    }
+    self.add_string_text(chunk[:], highlights, attribute_callback)
   }
 }
 
@@ -1323,7 +1483,7 @@ fn injection_for_match(
   parent_name : String?,
   query : @treesitter.Query,
   query_match : @treesitter.QueryMatch,
-  source : Bytes,
+  source : @source.Source,
 ) -> (String?, @treesitter.Node?, Bool) {
   let content_capture_index = config.injection_content_capture_index
   let language_capture_index = config.injection_language_capture_index
@@ -1332,11 +1492,7 @@ fn injection_for_match(
   for capture in query_match.captures() {
     let index = Some(capture.index)
     if index == language_capture_index {
-      language_name = try capture.node.utf8_text(source) catch {
-        _ => None
-      } noraise {
-        text => Some(text)
-      }
+      language_name = source.node_text(capture.node)
     } else if index == content_capture_index {
       content_node = Some(capture.node)
     }
