@@ -345,4 +345,19 @@ test "overlapping tag iterators from the same TagsContext stay isolated" {
   assert_eq(names_a, ["alpha", "gamma"])
   assert_eq(names_b, ["bar", "baz"])
   assert_eq(names_c, ["delta"])
+
+  // Exhausted iterators must remain fused (returning None) even after their
+  // cursor has been returned to the pool and reused by a subsequent call.
+  let (iter_d, _) = ctx.generate_tags(config, b"reused();")
+  assert_eq(iter_a.next(), None)
+  assert_eq(iter_b.next(), None)
+  assert_eq(iter_c.next(), None)
+  let names_d = iter_d
+    .iter()
+    .collect()
+    .map(r => {
+      let t = r.unwrap()
+      @utf8.decode(b"reused();"[t.name_range.0:t.name_range.1])
+    })
+  assert_eq(names_d, ["reused"])
 }

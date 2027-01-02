@@ -41,7 +41,7 @@ pub(all) struct NamedCapture {
 ///|
 struct TagsContext {
   mut parser : @treesitter.Parser?
-  cursors : Array[@treesitter.QueryCursor]
+  cursors : Array[@treesitter.QueryCursor?]
 }
 
 ///|
@@ -305,17 +305,23 @@ pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
 
 ///|
 fn TagsContext::take_cursor(self : TagsContext) -> @treesitter.QueryCursor {
-  match self.cursors.pop() {
-    Some(cursor) => cursor
-    None => QueryCursor()
+  while !self.cursors.is_empty() {
+    let idx = self.cursors.length() - 1
+    let entry = self.cursors[idx]
+    self.cursors[idx] = None
+    ignore(self.cursors.pop())
+    if entry is Some(cursor) {
+      return cursor
+    }
   }
+  QueryCursor()
 }
 
 ///|
 fn TagsIter::release_cursor(self : TagsIter) -> Unit {
   if self.cursor is Some(cursor) {
     self.cursor = None
-    self.context.cursors.push(cursor)
+    self.context.cursors.push(Some(cursor))
   }
 }
 
@@ -532,6 +538,9 @@ fn strip_matches(regex : @regex.Regex, content : BytesView) -> String {
 /// The next tag, `Some(Err(Cancelled))` when tagging was cancelled, and
 /// `None` once every tag has been returned.
 pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
+  if self.cursor is None {
+    return None
+  }
   ignore(self.tree)
   for ;; {
     // Periodically check for cancellation, returning `Cancelled` error if the
