@@ -8,12 +8,16 @@ import {
 // Values
 pub let default_opt_level : @types.OptLevel
 
+pub fn generate_from_grammar_json(String, semantic_version? : (Int32, Int32, Int32), abi_version? : Int32, report_symbol_name? : String, optimizations? : @types.OptLevel, diagnostics? : Array[@types.Diagnostic]) -> @types.GeneratedParser raise
+
 // Errors
 
 // Types and methods
 
 // Type aliases
 pub using @types {type Diagnostic}
+
+pub using @types {type GeneratedParser}
 
 pub using @types {type OptLevel}
 
