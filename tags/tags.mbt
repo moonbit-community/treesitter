@@ -59,6 +59,40 @@ pub(all) struct Tag {
 }
 
 ///|
+/// A row and UTF-16 code-unit column position in a `StringView`.
+#derive(Eq, Debug)
+pub(all) struct StringPoint {
+  row : Int32
+  column : Int32
+}
+
+///|
+/// A tag extracted from a well-formed UTF-16 `StringView`.
+///
+/// `range`, `name_range`, `line_range`, and `span.*.column` are all in
+/// UTF-16 code units relative to the input `StringView` so callers can slice
+/// `source` directly.
+#derive(Eq, Debug)
+pub(all) struct StringTag {
+  range : (Int32, Int32)
+  name_range : (Int32, Int32)
+  line_range : (Int32, Int32)
+  span : (StringPoint, StringPoint)
+  docs : String?
+  is_definition : Bool
+  syntax_type_id : Int32
+}
+
+///|
+/// The UTF-16 code-unit column range of the tag's name, matching upstream
+/// `Tag::utf16_column_range` (computed from the start column plus the name's
+/// full UTF-16 length, which differs from `span.1.column` for multiline names).
+pub fn StringTag::utf16_column_range(self : StringTag) -> (Int32, Int32) {
+  let start = self.span.0.column
+  (start, start + (self.name_range.1 - self.name_range.0))
+}
+
+///|
 #derive(Eq, Debug)
 pub(all) suberror TagsError {
   Query(@treesitter.QueryError)
@@ -92,7 +126,7 @@ priv struct PatternInfo {
 
 ///|
 priv struct LocalDef {
-  name : BytesView
+  name : @source.SourceSlice
 }
 
 ///|
@@ -105,10 +139,11 @@ priv struct LocalScope {
 ///|
 /// The iterator of tags returned by [`TagsContext::generate_tags`].
 struct TagsIter {
-  matches : @treesitter.QueryMatches[Bytes]
+  matches : @treesitter.QueryMatches[@source.Source]
   tree : @treesitter.Tree
-  source : Bytes
+  source : @source.Source
   mut prev_line_info : LineInfo?
+  mut prev_string_line : (Int32, (Int32, Int32))?
   config : TagsConfiguration
   cancellation_flag : Ref[Int32]?
   mut iter_count : Int32
@@ -267,6 +302,45 @@ pub fn TagsContext::parser(self : TagsContext) -> @treesitter.Parser? {
 }
 
 ///|
+fn TagsContext::prepare_parser(
+  self : TagsContext,
+  language : @treesitter.Language,
+) -> @treesitter.Parser raise TagsError {
+  match self.parser {
+    Some(parser) => {
+      parser.set_language(language) catch {
+        e => raise InvalidLanguage(e)
+      }
+      parser
+    }
+    None => {
+      let parser = @treesitter.Parser(language) catch {
+        e => raise InvalidLanguage(e)
+      }
+      self.parser = Some(parser)
+      parser
+    }
+  }
+}
+
+///|
+fn make_parse_options(
+  cancellation_flag : Ref[Int32]?,
+) -> @treesitter.ParseOptions {
+  ParseOptions(progress_callback=_ => {
+    if cancellation_flag is Some(cancellation_flag) {
+      if cancellation_flag.val != 0 {
+        Break
+      } else {
+        Continue
+      }
+    } else {
+      Continue
+    }
+  })
+}
+
+///|
 /// Parse `source` and return an iterator over its tags, and whether the
 /// syntax tree contains errors.
 pub fn TagsContext::generate_tags(
@@ -275,46 +349,24 @@ pub fn TagsContext::generate_tags(
   source : Bytes,
   cancellation_flag? : Ref[Int32],
 ) -> (TagsIter, Bool) raise TagsError {
-  let parser = match self.parser {
-    Some(parser) => {
-      parser.set_language(config.language) catch {
-        e => raise InvalidLanguage(e)
-      }
-      parser
-    }
-    None => {
-      let parser = @treesitter.Parser(config.language) catch {
-        e => raise InvalidLanguage(e)
-      }
-      self.parser = Some(parser)
-      parser
-    }
-  }
+  let parser = self.prepare_parser(config.language)
   parser.reset()
   let tree = parser.parse_with_options(
     (i, _) => if i < source.length() { source[i:] } else { b""[:] },
-    options=ParseOptions(progress_callback=_ => {
-      if cancellation_flag is Some(cancellation_flag) {
-        if cancellation_flag.val != 0 {
-          Break
-        } else {
-          Continue
-        }
-      } else {
-        Continue
-      }
-    }),
+    options=make_parse_options(cancellation_flag),
   )
   guard tree is Some(tree) else { raise Cancelled }
-  let matches = self.cursor.matches(config.query, tree.root_node(), source)
+  let input = @source.Source::BytesInput(source)
+  let matches = self.cursor.matches(config.query, tree.root_node(), input)
   (
     {
       tree,
       matches,
-      source,
+      source: input,
       config,
       cancellation_flag,
       prev_line_info: None,
+      prev_string_line: None,
       tag_queue: [],
       iter_count: 0,
       scopes: [
@@ -323,6 +375,106 @@ pub fn TagsContext::generate_tags(
     },
     tree.root_node().has_error(),
   )
+}
+
+///|
+/// Parse a well-formed UTF-16 `StringView` without copying or transcoding the
+/// whole document, returning an iterator over its [`StringTag`]s and whether
+/// the syntax tree contains errors.
+///
+/// Clears any stale included ranges on the underlying parser before parsing.
+pub fn TagsContext::generate_tags_string(
+  self : TagsContext,
+  config : TagsConfiguration,
+  source : StringView,
+  cancellation_flag? : Ref[Int32],
+) -> (Iter[Result[StringTag, TagsError]], Bool) raise TagsError {
+  let input = @source.Source::StringInput(source)
+  let byte_len = input.byte_length()
+  let parser = self.prepare_parser(config.language)
+  // `Parser::reset()` does not clear included ranges; ensure a reused parser
+  // tags the entire `StringView`.
+  parser.set_included_ranges([]) catch {
+    _ => ()
+  }
+  parser.reset()
+  let tree = parser.parse_string(
+    source,
+    options=make_parse_options(cancellation_flag),
+  )
+  guard tree is Some(tree) else { raise Cancelled }
+  let matches = self.cursor.matches(config.query, tree.root_node(), input)
+  let inner : TagsIter = {
+    tree,
+    matches,
+    source: input,
+    config,
+    cancellation_flag,
+    prev_line_info: None,
+    prev_string_line: None,
+    tag_queue: [],
+    iter_count: 0,
+    scopes: [{ range: (0, byte_len), inherits: false, local_defs: [], }],
+  }
+  let max_units = source.length()
+  let iter = Iter(() => {
+    for ;; {
+      match inner.next() {
+        None => return None
+        Some(Err(e)) => return Some(Err(e))
+        Some(Ok(tag)) =>
+          if tag.is_ignored() {
+            continue
+          } else {
+            return Some(Ok(tag_to_string_tag(tag, max_units)))
+          }
+      }
+    }
+  })
+  (iter, tree.root_node().has_error())
+}
+
+///|
+fn byte_to_utf16_unit(byte_offset : Int32, max_units : Int32) -> Int32 {
+  if byte_offset < 0 || (byte_offset & 1) != 0 {
+    abort("Expected even non-negative UTF-16 byte offset, got \{byte_offset}")
+  }
+  let unit = byte_offset >> 1
+  if unit > max_units {
+    abort("UTF-16 unit offset \{unit} out of bounds for length \{max_units}")
+  }
+  unit
+}
+
+///|
+fn tag_to_string_tag(tag : Tag, max_units : Int32) -> StringTag {
+  {
+    range: (
+      byte_to_utf16_unit(tag.range.0, max_units),
+      byte_to_utf16_unit(tag.range.1, max_units),
+    ),
+    name_range: (
+      byte_to_utf16_unit(tag.name_range.0, max_units),
+      byte_to_utf16_unit(tag.name_range.1, max_units),
+    ),
+    line_range: (
+      byte_to_utf16_unit(tag.line_range.0, max_units),
+      byte_to_utf16_unit(tag.line_range.1, max_units),
+    ),
+    span: (
+      {
+        row: tag.span.0.row,
+        column: byte_to_utf16_unit(tag.span.0.column, max_units),
+      },
+      {
+        row: tag.span.1.row,
+        column: byte_to_utf16_unit(tag.span.1.column, max_units),
+      },
+    ),
+    docs: tag.docs,
+    is_definition: tag.is_definition,
+    syntax_type_id: tag.syntax_type_id,
+  }
 }
 
 ///|
@@ -387,7 +539,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
             for i = self.scopes.length() - 1; i >= 0; i = i - 1 {
               let scope = self.scopes[i]
               if scope.range.0 <= range.0 && scope.range.1 >= range.1 {
-                scope.local_defs.push({ name: self.source[range.0:range.1], })
+                scope.local_defs.push({ name: self.source.slice(range), })
                 break
               }
             }
@@ -431,7 +583,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           }
           if pattern_info.name_must_be_non_local {
             let mut is_local = false
-            let name = self.source[name_range.0:name_range.1]
+            let name = self.source.slice(name_range)
             for i = self.scopes.length() - 1; i >= 0; i = i - 1 {
               let scope = self.scopes[i]
               if scope.range.0 <= name_range.0 && scope.range.1 >= name_range.1 {
@@ -472,22 +624,58 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           // regexes.
           let mut docs_builder : StringBuilder? = None
           for doc_node in doc_nodes[docs_start_index:] {
-            let (start, end) = doc_node.byte_range()
-            let bytes = self.source[start:end]
-            let decoded = @utf8.decode(bytes) catch { _ => continue }
-            let content = match pattern_info.doc_strip_regex {
-              None => decoded
-              Some(regex) => strip_matches(regex, bytes)
-            }
-            match docs_builder {
-              None => {
-                let d = StringBuilder()
-                d.write_string(content)
-                docs_builder = Some(d)
+            match self.source {
+              BytesInput(bytes) => {
+                let (start, end) = doc_node.byte_range()
+                let slice = bytes[start:end]
+                let decoded = @utf8.decode(slice) catch { _ => continue }
+                let content = match pattern_info.doc_strip_regex {
+                  None => decoded
+                  Some(regex) => strip_matches(regex, slice)
+                }
+                match docs_builder {
+                  None => {
+                    let d = StringBuilder()
+                    d.write_string(content)
+                    docs_builder = Some(d)
+                  }
+                  Some(d) => {
+                    d.write_char('\n')
+                    d.write_string(content)
+                  }
+                }
               }
-              Some(d) => {
-                d.write_char('\n')
-                d.write_string(content)
+              StringInput(text) => {
+                let doc_view = doc_node.string_text(text)
+                match pattern_info.doc_strip_regex {
+                  None =>
+                    match docs_builder {
+                      None => {
+                        let d = StringBuilder()
+                        d.write_stringview(doc_view)
+                        docs_builder = Some(d)
+                      }
+                      Some(d) => {
+                        d.write_char('\n')
+                        d.write_stringview(doc_view)
+                      }
+                    }
+                  Some(regex) => {
+                    let encoded = @utf8.encode(doc_view)
+                    let content = strip_matches(regex, encoded[:])
+                    match docs_builder {
+                      None => {
+                        let d = StringBuilder()
+                        d.write_string(content)
+                        docs_builder = Some(d)
+                      }
+                      Some(d) => {
+                        d.write_char('\n')
+                        d.write_string(content)
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -502,29 +690,55 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
           // Compute tag properties that depend on the text of the containing line. If
           // the previous tag occurred on the same line, then
           // reuse results from the previous tag.
-          let mut prev_utf16_column = 0
-          let mut prev_utf8_byte = name_range.0 - span.0.column
-          let line_range = if self.prev_line_info is Some(line_info) &&
-            line_info.utf8_position.row == span.0.row {
-            if line_info.utf8_position.column <= span.0.column {
-              prev_utf8_byte = line_info.utf8_byte
-              prev_utf16_column = line_info.utf16_column
+          let (line_range, utf16_column_range) = match self.source {
+            BytesInput(bytes) => {
+              let mut prev_utf16_column = 0
+              let mut prev_utf8_byte = name_range.0 - span.0.column
+              let line_range = if self.prev_line_info is Some(line_info) &&
+                line_info.utf8_position.row == span.0.row {
+                if line_info.utf8_position.column <= span.0.column {
+                  prev_utf8_byte = line_info.utf8_byte
+                  prev_utf16_column = line_info.utf16_column
+                }
+                line_info.line_range
+              } else {
+                line_range(bytes, name_range.0, span.0, max_line_len)
+              }
+              let utf16_start_column = prev_utf16_column +
+                utf16_len(bytes[prev_utf8_byte:name_range.0])
+              let utf16_end_column = utf16_start_column +
+                utf16_len(bytes[name_range.0:name_range.1])
+              let utf16_column_range = (utf16_start_column, utf16_end_column)
+              self.prev_line_info = Some({
+                utf8_position: span.1,
+                utf8_byte: name_range.1,
+                utf16_column: utf16_end_column,
+                line_range,
+              })
+              (line_range, utf16_column_range)
             }
-            line_info.line_range
-          } else {
-            line_range(self.source, name_range.0, span.0, max_line_len)
+            StringInput(text) => {
+              let line_range_units = if self.prev_string_line
+                is Some((prev_row, prev_range)) &&
+                prev_row == span.0.row {
+                prev_range
+              } else {
+                let start_unit = byte_to_utf16_unit(name_range.0, text.length())
+                let start_col_units = byte_to_utf16_unit(
+                  span.0.column,
+                  text.length(),
+                )
+                let lr = string_line_range(
+                  text, start_unit, start_col_units, max_line_len,
+                )
+                self.prev_string_line = Some((span.0.row, lr))
+                lr
+              }
+              // Store as UTF-16LE byte offsets so all internal `Tag` ranges
+              // share uniform parser-byte coordinates until conversion.
+              ((line_range_units.0 * 2, line_range_units.1 * 2), (0, 0))
+            }
           }
-          let utf16_start_column = prev_utf16_column +
-            utf16_len(self.source[prev_utf8_byte:name_range.0])
-          let utf16_end_column = utf16_start_column +
-            utf16_len(self.source[name_range.0:name_range.1])
-          let utf16_column_range = (utf16_start_column, utf16_end_column)
-          self.prev_line_info = Some({
-            utf8_position: span.1,
-            utf8_byte: name_range.1,
-            utf16_column: utf16_end_column,
-            line_range,
-          })
           {
             range,
             name_range,
@@ -631,6 +845,56 @@ fn line_range(
     line_end_byte -= 1
   }
   (line_start_byte, line_end_byte)
+}
+
+///|
+/// `u8::is_ascii_whitespace` for UTF-16 code units: space, tab, line feed,
+/// form feed or carriage return.
+fn is_ascii_whitespace_u16(u : UInt16) -> Bool {
+  u == 0x20 || u == 0x09 || u == 0x0A || u == 0x0C || u == 0x0D
+}
+
+///|
+/// Compute the trimmed line range in UTF-16 code units for a well-formed
+/// `StringView`, preserving the same 180 UTF-8-byte preview budget as
+/// `line_range` without splitting surrogate pairs or transcoding the line.
+fn string_line_range(
+  text : StringView,
+  start_unit : Int32,
+  start_column_units : Int32,
+  max_utf8_bytes : Int32,
+) -> (Int32, Int32) {
+  let len = text.length()
+  let mut line_start = start_unit - start_column_units
+  while line_start < len && is_ascii_whitespace_u16(text[line_start]) {
+    line_start += 1
+  }
+  let mut line_end = line_start
+  let mut utf8_budget = max_utf8_bytes
+  while line_end < len {
+    let u = text[line_end]
+    if u == 0x0A {
+      break
+    }
+    let (utf8_w, utf16_w) = if u < 0x80 {
+      (1, 1)
+    } else if u < 0x800 {
+      (2, 1)
+    } else if u >= 0xD800 && u <= 0xDBFF && line_end + 1 < len {
+      (4, 2)
+    } else {
+      (3, 1)
+    }
+    if utf8_w > utf8_budget {
+      break
+    }
+    utf8_budget -= utf8_w
+    line_end += utf16_w
+  }
+  while line_end > line_start && is_ascii_whitespace_u16(text[line_end - 1]) {
+    line_end -= 1
+  }
+  (line_start, line_end)
 }
 
 ///|
