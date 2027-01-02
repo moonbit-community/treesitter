@@ -77,7 +77,7 @@ pub fn Source::slice_string(
       "UTF-16 range (\{start}, \{end}) out of bounds for length \{text.length()}",
     )
   }
-  text[start:end]
+  text.exact_view(start~, end~)
 }
 
 ///|

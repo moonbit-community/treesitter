@@ -29,3 +29,10 @@ test "Source::slice_string aborts on out of bounds" {
   let str_src = Source::StringInput("abc"[:])
   ignore(str_src.slice_string(0, 8))
 }
+
+///|
+#panic
+test "Source::slice_string aborts on split surrogate pair" {
+  let str_src = Source::StringInput("😀"[:])
+  ignore(str_src.slice_string(0, 2))
+}

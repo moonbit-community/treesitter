@@ -79,7 +79,7 @@ fn mini_config() -> @highlight.HighlightConfiguration {
     #|(string) @string
     #|(number) @number
     #|(ident) @variable
-    #|((ident) @constant (#not-local?))
+    #|((ident) @constant (#is-not? local))
   let locals =
     #|(block) @local.scope
     #|(let_stmt name: (ident) @local.definition value: (_) @local.definition-value)
@@ -197,8 +197,21 @@ fn assert_string_matches_utf8(
 test "highlight_string matches UTF-8 across Unicode, BOM, emoji, combining chars, and locals" {
   let highlighter = @highlight.Highlighter()
   let config = mini_config()
-  let unicode_code = "\u{FEFF}// 注释 😀 e\u{0301}\nlet 变量 = \"a😀中<>&'\\\"\";\nlet α = 变量 + global_const;\n{\n  let 变量 = 变量 + 1;\n  变量 + α + other_global;\n}\n变量 + 42;\n"
+  let unicode_code = "\u{FEFF}// 注释 😀 e\u{0301} \"quote\"\nlet 变量 = \"a😀中<>&'\";\nlet α = 变量 + global_const;\n{\n  let 变量 = 变量 + 1;\n  变量 + α + other_global;\n}\n变量 + 42;\n"
   assert_string_matches_utf8(highlighter, config, unicode_code[:], _ => None)
+
+  // Explicitly assert local vs non-local highlight distinction:
+  // "variable" is index 4, "constant" is index 5 in `mini_config()`.
+  let renderer = @highlight.HtmlRenderer()
+  let events = highlighter.highlight_string(config, unicode_code[:], _ => None)
+  renderer.render_string(events, attr_cb)
+  let html = renderer.lines().collect().join("")
+  assert_true(html.contains("<span class=\"h4\">变量</span>"))
+  assert_true(html.contains("<span class=\"h4\">α</span>"))
+  assert_true(html.contains("<span class=\"h5\">global_const</span>"))
+  assert_true(html.contains("<span class=\"h5\">other_global</span>"))
+  assert_false(html.contains("<span class=\"h5\">变量</span>"))
+  assert_false(html.contains("<span class=\"h5\">α</span>"))
 }
 
 ///|
