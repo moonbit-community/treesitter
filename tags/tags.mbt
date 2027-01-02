@@ -41,7 +41,7 @@ pub(all) struct NamedCapture {
 ///|
 struct TagsContext {
   mut parser : @treesitter.Parser?
-  cursor : @treesitter.QueryCursor
+  cursors : Array[@treesitter.QueryCursor]
 }
 
 ///|
@@ -100,6 +100,7 @@ pub(all) suberror TagsError {
   Cancelled
   InvalidLanguage(@treesitter.LanguageError)
   InvalidCapture(String)
+  SourceTooLarge
 }
 
 ///|
@@ -112,6 +113,10 @@ pub impl Show for TagsError with fn output(self, logger) {
     InvalidCapture(name) =>
       logger.write_string(
         "Invalid capture @\{name}. Expected one of: @definition.*, @reference.*, @doc, @name, @local.(scope|definition|reference).",
+      )
+    SourceTooLarge =>
+      logger.write_string(
+        "Source exceeds maximum supported length for UTF-16 byte coordinates",
       )
   }
 }
@@ -139,6 +144,8 @@ priv struct LocalScope {
 ///|
 /// The iterator of tags returned by [`TagsContext::generate_tags`].
 struct TagsIter {
+  context : TagsContext
+  mut cursor : @treesitter.QueryCursor?
   matches : @treesitter.QueryMatches[@source.Source]
   tree : @treesitter.Tree
   source : @source.Source
@@ -293,7 +300,30 @@ pub fn TagsConfiguration::syntax_type_name(
 
 ///|
 pub fn TagsContext::TagsContext(parser? : @treesitter.Parser) -> TagsContext {
-  { parser, cursor: QueryCursor(), }
+  { parser, cursors: [], }
+}
+
+///|
+fn TagsContext::take_cursor(self : TagsContext) -> @treesitter.QueryCursor {
+  match self.cursors.pop() {
+    Some(cursor) => cursor
+    None => QueryCursor()
+  }
+}
+
+///|
+fn TagsIter::release_cursor(self : TagsIter) -> Unit {
+  if self.cursor is Some(cursor) {
+    self.cursor = None
+    self.context.cursors.push(cursor)
+  }
+}
+
+///|
+fn validate_string_len(len : Int32) -> Unit raise TagsError {
+  if len > @source.max_string_units {
+    raise SourceTooLarge
+  }
 }
 
 ///|
@@ -357,9 +387,12 @@ pub fn TagsContext::generate_tags(
   )
   guard tree is Some(tree) else { raise Cancelled }
   let input = @source.Source::BytesInput(source)
-  let matches = self.cursor.matches(config.query, tree.root_node(), input)
+  let cursor = self.take_cursor()
+  let matches = cursor.matches(config.query, tree.root_node(), input)
   (
     {
+      context: self,
+      cursor: Some(cursor),
       tree,
       matches,
       source: input,
@@ -389,6 +422,7 @@ pub fn TagsContext::generate_tags_string(
   source : StringView,
   cancellation_flag? : Ref[Int32],
 ) -> (Iter[Result[StringTag, TagsError]], Bool) raise TagsError {
+  validate_string_len(source.length())
   let input = @source.Source::StringInput(source)
   let byte_len = input.byte_length()
   let parser = self.prepare_parser(config.language)
@@ -403,8 +437,11 @@ pub fn TagsContext::generate_tags_string(
     options=make_parse_options(cancellation_flag),
   )
   guard tree is Some(tree) else { raise Cancelled }
-  let matches = self.cursor.matches(config.query, tree.root_node(), input)
+  let cursor = self.take_cursor()
+  let matches = cursor.matches(config.query, tree.root_node(), input)
   let inner : TagsIter = {
+    context: self,
+    cursor: Some(cursor),
     tree,
     matches,
     source: input,
@@ -775,6 +812,7 @@ pub fn TagsIter::next(self : TagsIter) -> Result[Tag, TagsError]? {
     } else if !self.tag_queue.is_empty() {
       return Some(Ok(self.tag_queue.remove(0).0))
     } else {
+      self.release_cursor()
       return None
     }
   }

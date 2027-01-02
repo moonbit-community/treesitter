@@ -308,3 +308,41 @@ test "generate_tags_string handles empty input, cancellation, and context reuse"
   cancel.val = 0
   ignore(assert_tags_match_utf8(ctx, config, "fn ok() { run(); }"[:]))
 }
+
+///|
+test "overlapping tag iterators from the same TagsContext stay isolated" {
+  let ctx = @tags.TagsContext()
+  let config = tags_test_config()
+  let src_a = "alpha(); gamma();"
+  let src_b = b"bar(); baz();"
+  let src_c = "😀(); delta();"
+
+  // Obtain three live iterators from the same context before consuming any of them.
+  let (iter_a, _) = ctx.generate_tags_string(config, src_a[:])
+  let (iter_b, _) = ctx.generate_tags(config, src_b)
+  let (iter_c, _) = ctx.generate_tags_string(config, src_c[:])
+
+  let names_a = iter_a
+    .collect()
+    .map(r => {
+      let t = r.unwrap()
+      src_a[t.name_range.0:t.name_range.1].to_owned()
+    })
+  let names_b = iter_b
+    .iter()
+    .collect()
+    .map(r => {
+      let t = r.unwrap()
+      @utf8.decode(src_b[t.name_range.0:t.name_range.1])
+    })
+  let names_c = iter_c
+    .collect()
+    .map(r => {
+      let t = r.unwrap()
+      src_c[t.name_range.0:t.name_range.1].to_owned()
+    })
+
+  assert_eq(names_a, ["alpha", "gamma"])
+  assert_eq(names_b, ["bar", "baz"])
+  assert_eq(names_c, ["delta"])
+}

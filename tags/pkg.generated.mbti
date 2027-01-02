@@ -18,6 +18,7 @@ pub(all) suberror TagsError {
   Cancelled
   InvalidLanguage(@treesitter.LanguageError)
   InvalidCapture(String)
+  SourceTooLarge
 }
 pub impl Show for TagsError
 

@@ -49,3 +49,18 @@ test "string_line_range matches UTF-8 line_range across BMP, emoji, and slices" 
   let r = string_line_range(view, 0, 0, 14)
   assert_eq(view.exact_view(start=r.0, end=r.1), "func foo")
 }
+
+///|
+test "validate_string_len rejects oversized inputs with SourceTooLarge" {
+  validate_string_len(@source.max_string_units)
+  try validate_string_len(@source.max_string_units + 1) catch {
+    SourceTooLarge as err =>
+      assert_eq(
+        Show::to_string(err),
+        "Source exceeds maximum supported length for UTF-16 byte coordinates",
+      )
+    other => fail("expected SourceTooLarge, got \{other}")
+  } noraise {
+    _ => fail("expected SourceTooLarge error")
+  }
+}
